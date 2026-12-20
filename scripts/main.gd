@@ -1,25 +1,37 @@
 extends Node3D
-## Phase 1: Probefahrt auf der Teststrecke in der Wüste vor Las Vegas.
-## Baut die Welt im Code auf und zählt Runden und Bestzeiten.
+## Fast and Life, Phase 2: Stadtviertel mit Verkehr und Ampeln,
+## Rennstrecke mit Bots, Geld verdienen und Autos kaufen.
+## Baut die Welt im Code auf und verbindet alle Teile.
 
-const SAVE_PATH := "user://fast_and_life.cfg"
+const NEW_BEST_BONUS := 250
+const ZONE_RADIUS := 9.0
 
+var save := SaveGame.new()
 var track: Track
+var city: City
+var traffic: Traffic
 var car: Car
 var cam: ChaseCamera
 var hud: Hud
+var race: Race
+var dealer_ui: DealerUI
 
+var race_zone := Vector3.ZERO
+var dealer_zone := Vector3.ZERO
+var _zone := ""          # "race", "dealer" oder ""
+
+# Freies Fahren: Rundenzeit auf der Strecke
 var _lap_running := false
 var _lap_time := 0.0
 var _last_lap := -1.0
-var _best_lap := -1.0
 var _laps := 0
 var _last_offset := 0.0
-var _checkpoints := [false, false, false]  # bei 25 %, 50 %, 75 % der Runde
+var _checkpoints := [false, false, false]
 
 
 func _ready() -> void:
 	InputSetup.setup()
+	save.load_game()
 	_build_environment()
 	_build_ground()
 
@@ -27,31 +39,90 @@ func _ready() -> void:
 	track.name = "Track"
 	add_child(track)
 
+	city = City.new()
+	city.name = "City"
+	add_child(city)
+
 	var deco := Decoration.new()
 	deco.track = track
+	deco.city = city
 	add_child(deco)
 
-	car = Car.new()
-	car.name = "Car"
-	car.track = track
-	add_child(car)
-	var start := track.sample(track.length - 25.0)
-	car.place_at(start.pos, start.dir)
-	_last_offset = track.length - 25.0
-
-	cam = ChaseCamera.new()
-	cam.target = car
-	add_child(cam)
-	cam.current = true
-	cam.snap()
-
 	hud = Hud.new()
-	hud.car = car
 	add_child(hud)
 
-	_load_best()
+	cam = ChaseCamera.new()
+	add_child(cam)
+	cam.current = true
+
+	var start := track.sample(track.length - 25.0)
+	_spawn_car(save.current, start.pos, start.dir)
+	_last_offset = track.length - 25.0
+
+	traffic = Traffic.new()
+	traffic.city = city
+	traffic.player = car
+	add_child(traffic)
+
+	race = Race.new()
+	race.track = track
+	race.player = car
+	race.hud = hud
+	race.world = self
+	race.finished.connect(_on_race_finished)
+	add_child(race)
+
+	# Orte zum Hinfahren
+	var rz := track.sample(track.length - 60.0)
+	race_zone = rz.pos
+	dealer_zone = city.dealer_pos
+	_build_zone_marker(race_zone, Color(0.3, 1, 0.4), "RENNEN\n3 Runden gegen 5 Bots")
+	_build_zone_marker(dealer_zone, Color(0.3, 0.8, 1), "AUTOHAUS")
+	hud.add_minimap(track, city, car, [
+		{"pos": race_zone, "color": Color(0.3, 1, 0.4)},
+		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1)},
+	])
+	hud.set_money(save.money)
 	_update_lap_text()
 
+
+## Erzeugt das Auto des Spielers (oder tauscht es aus).
+func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
+	if car:
+		car.queue_free()
+	car = Car.new()
+	car.name = "PlayerCar"
+	car.model_id = model_id
+	car.roads = self
+	add_child(car)
+	car.place_at(pos, dir)
+	cam.target = car
+	cam.snap()
+	hud.car = car
+	if traffic:
+		traffic.player = car
+	if race:
+		race.player = car
+	if hud.minimap:
+		hud.minimap.player = car
+
+
+# ---------------------------------------------------------------- Straßen (für Auto und Reset)
+
+func is_on_road(p: Vector3) -> bool:
+	return track.is_on_road(p) or city.is_on_road(p)
+
+
+func nearest_road_pose(p: Vector3) -> Dictionary:
+	var c := city.nearest_road_pose(p)
+	var off := track.offset_of(p)
+	var t := track.sample(off)
+	if p.distance_to(t.pos) < c.d:
+		return t
+	return c
+
+
+# ---------------------------------------------------------------- Welt
 
 func _build_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -73,7 +144,7 @@ func _build_environment() -> void:
 	env.glow_hdr_threshold = 1.3
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.86, 0.74, 0.62)
-	env.fog_density = 0.0018
+	env.fog_density = 0.0014
 	env.fog_sky_affect = 0.2
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -123,8 +194,125 @@ func _build_ground() -> void:
 	add_child(body)
 
 
+func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = ZONE_RADIUS - 0.6
+	tm.outer_radius = ZONE_RADIUS
+	tm.rings = 32
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 2.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = m
+	ring.position = pos + Vector3.UP * 0.15
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.font_size = 72
+	lbl.outline_size = 14
+	lbl.pixel_size = 0.02
+	lbl.modulate = col
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.shaded = false
+	lbl.position = pos + Vector3.UP * 5.0
+	add_child(lbl)
+
+
+# ---------------------------------------------------------------- Spielablauf
+
+func _process(_delta: float) -> void:
+	if dealer_ui:
+		return
+	_zone = ""
+	if not race.is_active():
+		var p := car.global_position
+		if p.distance_to(race_zone) < ZONE_RADIUS:
+			_zone = "race"
+		elif p.distance_to(dealer_zone) < ZONE_RADIUS * 1.5:
+			_zone = "dealer"
+	match _zone:
+		"race":
+			hud.set_prompt("Rennen starten (Startgeld %s)" % SaveGame.fmt_money(Race.ENTRY_FEE))
+		"dealer":
+			hud.set_prompt("Autohaus betreten")
+		_:
+			hud.set_prompt("")
+	if Input.is_action_just_pressed("interact") and _zone != "":
+		if _zone == "race":
+			_start_race()
+		else:
+			_open_dealer()
+
+
+func _start_race() -> void:
+	if save.money < Race.ENTRY_FEE:
+		hud.show_toast("Zu wenig Geld für das Startgeld", 2.5)
+		return
+	save.money -= Race.ENTRY_FEE
+	save.save_game()
+	hud.set_money(save.money)
+	_lap_running = false
+	race.start()
+	hud.set_prompt("")
+
+
+func _on_race_finished(place: int, prize: int) -> void:
+	save.money += prize
+	if place == 1:
+		save.races_won += 1
+	save.save_game()
+	hud.set_money(save.money)
+
+
+func _open_dealer() -> void:
+	car.controls_enabled = false
+	hud.set_prompt("")
+	dealer_ui = DealerUI.new()
+	dealer_ui.save = save
+	dealer_ui.buy_requested.connect(_on_buy)
+	dealer_ui.select_requested.connect(_on_select)
+	dealer_ui.closed.connect(_close_dealer)
+	add_child(dealer_ui)
+
+
+func _close_dealer() -> void:
+	if dealer_ui:
+		dealer_ui.queue_free()
+		dealer_ui = null
+	car.controls_enabled = true
+
+
+func _on_buy(id: String) -> void:
+	var price: int = CarData.get_model(id).price
+	if save.money < price or save.owned.has(id):
+		return
+	save.money -= price
+	save.owned.append(id)
+	hud.set_money(save.money)
+	hud.show_toast("Gekauft: " + CarData.full_name(id), 3.0)
+	_on_select(id)
+
+
+func _on_select(id: String) -> void:
+	save.current = id
+	save.save_game()
+	# Neues Auto vor dem Autohaus auf die Straße stellen
+	var pose := city.nearest_road_pose(dealer_zone)
+	_spawn_car(id, pose.pos, pose.dir)
+	car.controls_enabled = false
+	if dealer_ui:
+		dealer_ui.refresh()
+
+
 func _physics_process(delta: float) -> void:
-	_update_laps(delta)
+	if not race.is_active():
+		_update_laps(delta)
 
 
 func _update_laps(delta: float) -> void:
@@ -132,20 +320,21 @@ func _update_laps(delta: float) -> void:
 		_lap_time += delta
 	var off := track.offset_of(car.global_position)
 	var frac := off / track.length
+	var on_track := track.is_on_road(car.global_position)
 	for i in 3:
 		var mark := (i + 1) * 0.25
-		if absf(frac - mark) < 0.03 and _lap_running:
+		if absf(frac - mark) < 0.03 and _lap_running and on_track:
 			_checkpoints[i] = true
 	# Ziellinie überquert: Abstand springt von "fast Ende" auf "fast Anfang"
 	var crossed := _last_offset > track.length * 0.9 and off < track.length * 0.1
-	if crossed and track.is_on_road(car.global_position):
+	if crossed and on_track:
 		if _lap_running and not _checkpoints.has(false):
 			_finish_lap()
-		elif not _lap_running:
-			hud.show_toast("Los geht's!", 1.5)
 		_lap_running = true
 		_lap_time = 0.0
 		_checkpoints = [false, false, false]
+	if not on_track and track.distance_to_center(car.global_position) > 40.0:
+		_lap_running = false
 	_last_offset = off
 	_update_lap_text()
 
@@ -153,10 +342,12 @@ func _update_laps(delta: float) -> void:
 func _finish_lap() -> void:
 	_laps += 1
 	_last_lap = _lap_time
-	if _best_lap < 0.0 or _lap_time < _best_lap:
-		_best_lap = _lap_time
-		hud.show_toast("Neue Bestzeit!  " + _fmt(_lap_time), 3.0)
-		_save_best()
+	if save.best_lap < 0.0 or _lap_time < save.best_lap:
+		save.best_lap = _lap_time
+		save.money += NEW_BEST_BONUS
+		hud.set_money(save.money)
+		hud.show_toast("Neue Bestzeit!  %s  (+%s)" % [_fmt(_lap_time), SaveGame.fmt_money(NEW_BEST_BONUS)], 3.0)
+		save.save_game()
 	else:
 		hud.show_toast("Runde " + _fmt(_lap_time), 2.5)
 
@@ -164,8 +355,8 @@ func _finish_lap() -> void:
 func _update_lap_text() -> void:
 	var t := "Runde  %s\n" % (_fmt(_lap_time) if _lap_running else "--:--.--")
 	t += "Letzte  %s\n" % (_fmt(_last_lap) if _last_lap >= 0.0 else "--:--.--")
-	t += "Beste   %s\n" % (_fmt(_best_lap) if _best_lap >= 0.0 else "--:--.--")
-	t += "Runden  %d" % _laps
+	t += "Beste   %s\n" % (_fmt(save.best_lap) if save.best_lap >= 0.0 else "--:--.--")
+	t += CarData.full_name(car.model_id)
 	hud.set_lap_text(t)
 
 
@@ -173,16 +364,3 @@ func _fmt(t: float) -> String:
 	var m := int(t) / 60
 	var s := fmod(t, 60.0)
 	return "%d:%05.2f" % [m, s]
-
-
-func _load_best() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		_best_lap = cfg.get_value("laps", "best", -1.0)
-
-
-func _save_best() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	cfg.set_value("laps", "best", _best_lap)
-	cfg.save(SAVE_PATH)

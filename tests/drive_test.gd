@@ -29,9 +29,10 @@ func _release_all() -> void:
 func _open_area() -> void:
 	# Deko entfernen und Auto auf freie Fläche stellen
 	for c in main.get_children():
-		if c is Decoration:
+		if c is Decoration or c is Traffic:
 			c.queue_free()
-	car.track = null
+	main.traffic = null
+	car.roads = null
 	car.place_at(Vector3(0, 0, -260), Vector3(0, 0, -1))
 
 
@@ -134,17 +135,31 @@ func _physics_process(delta: float) -> bool:
 				log_data["bot_lap_time"] = main._last_lap
 				log_data["bot_total_t"] = t
 				log_data["bot_offroad_frames"] = log_data.get("bot_offroad_frames", 0)
-				return _finish()
+				main.save.money = 1000
+				var before: int = main.save.money
+				main._start_race()
+				log_data["race_fee_paid"] = before - main.save.money
+				_next("race")
 			if car.off_road:
 				log_data["bot_offroad_frames"] = log_data.get("bot_offroad_frames", 0) + 1
 			if t > 240.0:
 				fails.append("Bot hat keine Runde geschafft")
 				return _finish()
+		"race":
+			_bot_drive()
+			if main.race.state == Race.State.DONE:
+				log_data["race_time"] = t
+				log_data["race_money_after"] = main.save.money
+				log_data["race_bots_alive"] = main.race.racers.size()
+				return _finish()
+			if t > 400.0:
+				fails.append("Rennen wurde nicht beendet (Zustand %d)" % main.race.state)
+				return _finish()
 	return false
 
 
 func _start_lap() -> void:
-	car.track = track
+	car.roads = main
 	var s := track.sample(track.length - 30.0)
 	car.place_at(s.pos, s.dir)
 	main._last_offset = track.length - 30.0

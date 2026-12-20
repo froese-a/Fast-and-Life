@@ -1,6 +1,6 @@
 class_name Car
 extends VehicleBody3D
-## Das Auto des Spielers: "Sim-Arcade"-Fahrphysik.
+## Ein Auto mit "Sim-Arcade"-Fahrphysik. Gesteuert vom Spieler oder von einem Bot.
 ## Ein Pedal für Gas, ein Pedal für Bremse und Rückwärts, Handbremse zum Driften.
 
 # --- Werte zum Feintunen des Fahrgefühls ---
@@ -22,7 +22,18 @@ extends VehicleBody3D
 
 const STOP_SPEED := 0.6  # m/s, darunter gilt das Auto als stehend
 
-var track: Track
+## Etwas, das Straßen kennt: is_on_road(pos) und nearest_road_pose(pos) -> {pos, dir}
+var roads: Object
+var model_id := "vortex_gt"
+var is_player := true
+var paint_override := Color(0, 0, 0, 0)   ## Andere Lackfarbe (z. B. für Bots)
+var top_speed_scale := 1.0    ## Bots: etwas langsamer oder schneller
+
+# Eingaben eines Bots (0..1, Lenkung -1..1, positiv = links)
+var ai_gas := 0.0
+var ai_brake := 0.0
+var ai_steer := 0.0
+var ai_handbrake := false
 var front_wheels: Array[VehicleWheel3D] = []
 var rear_wheels: Array[VehicleWheel3D] = []
 
@@ -50,14 +61,27 @@ var _mat_blink_off: StandardMaterial3D
 var _mat_brake_on: StandardMaterial3D
 var _mat_brake_off: StandardMaterial3D
 var _upside_down_time := 0.0
+var _hl := 2.2
+var _hw := 0.93
 
 ## Wird vom Spiel gesetzt, z. B. von den Touch-Buttons (0..1).
 var touch_gas := 0.0
 var touch_brake := 0.0
+## Während Countdown oder Menü: Spieler kann nicht fahren
+var controls_enabled := true
+var _handbrake_now := false
 
 
 func _ready() -> void:
-	mass = 1250.0
+	var m := CarData.get_model(model_id)
+	engine_force_max = m.engine
+	reverse_force_max = m.engine * 0.4
+	top_speed_kmh = m.top_kmh * top_speed_scale
+	brake_force = m.brake
+	grip_front = m.grip_front
+	grip_rear = m.grip_rear
+	grip_rear_handbrake = m.grip_rear * 0.52
+	mass = m.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.18, 0.05)
 	angular_damp = 0.6
@@ -82,16 +106,24 @@ func _build_body() -> void:
 	glass.metallic = 0.8
 	glass.roughness = 0.08
 
-	# Karosserie (Sportcoupé der erfundenen Marke "Vortex")
-	_add_box(Vector3(1.86, 0.5, 4.4), Vector3(0, 0.62, 0), paint)        # Unterteil
-	_add_box(Vector3(1.8, 0.16, 1.4), Vector3(0, 0.93, 1.35), paint)     # Motorhaube
-	_add_box(Vector3(1.55, 0.5, 2.0), Vector3(0, 1.1, -0.3), glass)      # Kabine
-	_add_box(Vector3(1.5, 0.08, 1.7), Vector3(0, 1.38, -0.35), paint)    # Dach
-	_add_box(Vector3(1.9, 0.18, 0.3), Vector3(0, 0.42, 2.18), dark)      # Frontschürze
-	_add_box(Vector3(1.9, 0.22, 0.3), Vector3(0, 0.45, -2.18), dark)     # Heckschürze
-	_add_box(Vector3(1.7, 0.06, 0.4), Vector3(0, 1.2, -2.0), dark)       # Spoiler
-	for x in [-0.7, 0.7]:
-		_add_box(Vector3(0.08, 0.3, 0.08), Vector3(x, 1.0, -2.0), dark)  # Spoilerhalter
+	# Karosserie aus Bausteinen, Maße aus CarData
+	var m := CarData.get_model(model_id)
+	paint.albedo_color = m.color if paint_override.a == 0.0 else paint_override
+	var sz: Vector3 = m.size
+	var cab: Vector3 = m.cabin
+	var hl := sz.z * 0.5
+	_hl = hl
+	_hw = sz.x * 0.5
+	_add_box(sz, Vector3(0, 0.37 + sz.y * 0.5, 0), paint)                              # Unterteil
+	var body_top := 0.37 + sz.y
+	_add_box(Vector3(cab.x, cab.y, cab.z), Vector3(0, body_top + cab.y * 0.5, m.cabin_z), glass)  # Kabine
+	_add_box(Vector3(cab.x - 0.05, 0.08, cab.z - 0.3), Vector3(0, body_top + cab.y, m.cabin_z - 0.05), paint)  # Dach
+	_add_box(Vector3(sz.x + 0.04, 0.18, 0.3), Vector3(0, 0.42, hl - 0.02), dark)      # Frontschürze
+	_add_box(Vector3(sz.x + 0.04, 0.22, 0.3), Vector3(0, 0.45, -hl + 0.02), dark)     # Heckschürze
+	if m.spoiler:
+		_add_box(Vector3(sz.x - 0.15, 0.06, 0.4), Vector3(0, body_top + 0.32, -hl + 0.2), dark)
+		for x in [-0.7, 0.7]:
+			_add_box(Vector3(0.08, 0.3, 0.08), Vector3(x, body_top + 0.15, -hl + 0.2), dark)
 
 	# Scheinwerfer, Rücklichter, Blinker
 	var head := StandardMaterial3D.new()
@@ -117,16 +149,16 @@ func _build_body() -> void:
 
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
 	for side in [1, -1]:
-		_add_box(Vector3(0.45, 0.14, 0.05), Vector3(side * 0.62, 0.72, 2.21), head)
-		_brake_lights.append(_add_box(Vector3(0.5, 0.12, 0.05), Vector3(side * 0.6, 0.76, -2.21), _mat_brake_off))
-		var bf := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * 0.86, 0.6, 2.2), _mat_blink_off)
-		var br := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * 0.86, 0.6, -2.2), _mat_blink_off)
+		_add_box(Vector3(0.45, 0.14, 0.05), Vector3(side * (_hw - 0.31), 0.72, _hl + 0.01), head)
+		_brake_lights.append(_add_box(Vector3(0.5, 0.12, 0.05), Vector3(side * (_hw - 0.33), 0.76, -_hl - 0.01), _mat_brake_off))
+		var bf := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * (_hw - 0.07), 0.6, _hl), _mat_blink_off)
+		var br := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * (_hw - 0.07), 0.6, -_hl), _mat_blink_off)
 		if side == 1:
 			_blinker_l.append_array([bf, br])
 		else:
 			_blinker_r.append_array([bf, br])
 		var spot := SpotLight3D.new()
-		spot.position = Vector3(side * 0.62, 0.72, 2.3)
+		spot.position = Vector3(side * (_hw - 0.31), 0.72, _hl + 0.1)
 		spot.rotation = Vector3(deg_to_rad(-8), PI, 0)
 		spot.spot_range = 45.0
 		spot.spot_angle = 28.0
@@ -139,7 +171,7 @@ func _build_body() -> void:
 	# Kollisionsform der Karosserie
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.86, 0.8, 4.4)
+	shape.size = Vector3(sz.x, 0.8, sz.z)
 	cs.shape = shape
 	cs.position = Vector3(0, 0.8, 0)
 	add_child(cs)
@@ -164,8 +196,8 @@ func _build_wheels() -> void:
 	rim.albedo_color = Color(0.75, 0.75, 0.78)
 	rim.metallic = 0.9
 	rim.roughness = 0.25
-	for z in [1.38, -1.32]:
-		for x in [0.82, -0.82]:
+	for z in [_hl - 0.82, -_hl + 0.88]:
+		for x in [_hw - 0.11, -_hw + 0.11]:
 			var w := VehicleWheel3D.new()
 			w.position = Vector3(x, 0.5, z)
 			w.wheel_radius = 0.35
@@ -216,12 +248,28 @@ func _physics_process(delta: float) -> void:
 	var speed := linear_velocity.length()
 	speed_kmh = v_fwd * 3.6
 
-	var gas := maxf(Input.get_action_strength("gas"), touch_gas)
-	var brake_in := maxf(Input.get_action_strength("brake"), touch_brake)
-	var handbrake := Input.is_action_pressed("handbrake")
-	var steer_in := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+	var gas := ai_gas
+	var brake_in := ai_brake
+	var handbrake := ai_handbrake
+	var steer_in := ai_steer
+	if is_player and controls_enabled:
+		gas = maxf(Input.get_action_strength("gas"), touch_gas)
+		brake_in = maxf(Input.get_action_strength("brake"), touch_brake)
+		handbrake = Input.is_action_pressed("handbrake")
+		steer_in = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+	elif is_player:
+		gas = 0.0
+		brake_in = 0.0
+		handbrake = true      # Im Menü oder beim Countdown: Auto steht fest
+		steer_in = 0.0
+	_handbrake_now = handbrake
 
-	_update_reverse_logic(gas, brake_in, absf(v_fwd))
+	if is_player and not controls_enabled:
+		reverse_mode = false
+		_brake_held_at_stop = false
+		_released_at_stop = false
+	else:
+		_update_reverse_logic(gas, brake_in, absf(v_fwd))
 
 	# --- Antrieb und Bremse ---
 	var drive := 0.0
@@ -246,7 +294,7 @@ func _physics_process(delta: float) -> void:
 		w.brake = handbrake_force if handbrake else braking
 		w.wheel_friction_slip = lerpf(w.wheel_friction_slip, grip_rear_handbrake if handbrake else grip_rear, 1.0 - exp(-delta * 10.0))
 	for w in front_wheels:
-		w.brake = braking
+		w.brake = handbrake_force if (is_player and not controls_enabled) else braking
 
 	# --- Lenkung: bei hohem Tempo weniger Einschlag ---
 	var t := clampf(absf(v_fwd) / (top_speed_kmh / 3.6), 0.0, 1.0)
@@ -258,7 +306,7 @@ func _physics_process(delta: float) -> void:
 
 	# --- Luftwiderstand und Sand ---
 	var drag := -linear_velocity * speed * air_drag
-	off_road = track != null and not track.is_on_road(global_position)
+	off_road = roads != null and not roads.is_on_road(global_position)
 	if off_road and speed > 0.5:
 		drag += -linear_velocity.normalized() * offroad_drag * clampf(speed / 10.0, 0.3, 1.0)
 	drag.y = 0.0
@@ -324,7 +372,7 @@ func _update_gearbox(v_fwd: float, gas: float, brake_in: float) -> void:
 		rpm = lerpf(base, 7000.0, frac)
 		if gas > 0.1 and kmh < 3.0:
 			rpm = 2500.0
-	var braking_now := (not reverse_mode and brake_in > 0.1) or (reverse_mode and gas > 0.1) or Input.is_action_pressed("handbrake")
+	var braking_now := (not reverse_mode and brake_in > 0.1) or (reverse_mode and gas > 0.1) or _handbrake_now
 	for m in _brake_lights:
 		m.material_override = _mat_brake_on if braking_now else _mat_brake_off
 
@@ -340,6 +388,17 @@ func _check_upside_down(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_player:
+		_player_toggles()
+	_blink_time += delta
+	var on := fmod(_blink_time, 0.8) < 0.4
+	for m in _blinker_l:
+		m.material_override = _mat_blink_on if on and (blinker == -1 or blinker == 2) else _mat_blink_off
+	for m in _blinker_r:
+		m.material_override = _mat_blink_on if on and (blinker == 1 or blinker == 2) else _mat_blink_off
+
+
+func _player_toggles() -> void:
 	if Input.is_action_just_pressed("blinker_left"):
 		blinker = 0 if blinker == -1 else -1
 	if Input.is_action_just_pressed("blinker_right"):
@@ -353,19 +412,13 @@ func _process(delta: float) -> void:
 	horn = Input.is_action_pressed("horn")
 	if Input.is_action_just_pressed("reset_car"):
 		reset_to_track()
-	_blink_time += delta
-	var on := fmod(_blink_time, 0.8) < 0.4
-	for m in _blinker_l:
-		m.material_override = _mat_blink_on if on and (blinker == -1 or blinker == 2) else _mat_blink_off
-	for m in _blinker_r:
-		m.material_override = _mat_blink_on if on and (blinker == 1 or blinker == 2) else _mat_blink_off
 
 
-## Stellt das Auto zurück auf die Straße, an die nächste Stelle der Strecke.
+## Stellt das Auto zurück auf die nächste Straße.
 func reset_to_track() -> void:
-	if track == null:
+	if roads == null:
 		return
-	var s := track.sample(track.offset_of(global_position))
+	var s: Dictionary = roads.nearest_road_pose(global_position)
 	place_at(s.pos, s.dir)
 
 

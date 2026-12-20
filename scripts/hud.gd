@@ -9,6 +9,11 @@ var _gear: Label
 var _lap: Label
 var _toast: Label
 var _offroad: Label
+var _money: Label
+var _race: Label
+var _prompt: Label
+var minimap: Minimap
+var _root: Control
 var _help: PanelContainer
 var _touch_root: Node2D
 var _touch_buttons := {}   # Name -> TouchScreenButton
@@ -44,7 +49,8 @@ func _process(delta: float) -> void:
 	_speed.text = "%d" % roundi(absf(car.speed_kmh))
 	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
 	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
-	_offroad.visible = car.off_road
+	_offroad.visible = car.off_road and _race.text == ""
+	_touch_buttons["interact"].visible = _prompt.visible
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
@@ -52,6 +58,31 @@ func _process(delta: float) -> void:
 
 func set_lap_text(text: String) -> void:
 	_lap.text = text
+
+
+func add_minimap(track: Track, city: City, player: Node3D, markers: Array) -> void:
+	minimap.track = track
+	minimap.city = city
+	minimap.player = player
+	minimap.markers = markers
+	_root.add_child(minimap)
+	_layout_minimap()
+
+
+func set_money(v: int) -> void:
+	_money.text = SaveGame.fmt_money(v)
+
+
+func set_race_text(text: String) -> void:
+	_race.text = text
+	_race.visible = text != ""
+
+
+## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
+func set_prompt(text: String) -> void:
+	_prompt.visible = text != ""
+	var key := "Enter" if not _show_touch else "Tippen"
+	_prompt.text = "[%s]  %s" % [key, text]
 
 
 func show_toast(text: String, seconds := 2.5) -> void:
@@ -77,6 +108,7 @@ func _build_labels() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_root = root
 
 	_lap = _label(24)
 	_lap.position = Vector2(20, 14)
@@ -116,6 +148,38 @@ func _build_labels() -> void:
 	_toast.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	root.add_child(_toast)
 
+	_money = _label(28)
+	_money.position = Vector2(20, 168)
+	_money.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
+	root.add_child(_money)
+
+	_race = _label(28, HORIZONTAL_ALIGNMENT_CENTER)
+	_race.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_race.offset_left = -400
+	_race.offset_right = 400
+	_race.offset_top = 70
+	_race.offset_bottom = 110
+	_race.add_theme_color_override("font_color", Color(1, 0.5, 0.85))
+	_race.visible = false
+	root.add_child(_race)
+
+	_prompt = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.offset_left = -400
+	_prompt.offset_right = 400
+	_prompt.offset_top = -200
+	_prompt.offset_bottom = -160
+	_prompt.add_theme_color_override("font_color", Color(0.4, 1, 1))
+	_prompt.visible = false
+	root.add_child(_prompt)
+
+	minimap = Minimap.new()
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.offset_left = -170
+	minimap.offset_right = -20
+	minimap.offset_top = 80
+	minimap.offset_bottom = 380
+
 	_offroad = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_offroad.text = "Sand! Zurück auf die Straße"
 	_offroad.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -138,7 +202,7 @@ func _build_help() -> void:
 	_help.add_theme_stylebox_override("panel", sb)
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := _label(19)
-	l.text = """FAST AND LIFE  ·  Phase 1: Probefahrt
+	l.text = """FAST AND LIFE  ·  Phase 2: Stadt und Rennen
 
 Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
 Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
@@ -147,11 +211,13 @@ Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C,  Auto zurücksetzen:  R
+Aktion am Ort (Rennen, Autohaus):  Enter
 Diese Hilfe:  F1 oder Esc
 
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 
-Fahr eine schnelle Runde! Gib Gas, um zu starten."""
+Phase 2: Fahr in die Stadt (Norden), zum Autohaus (blauer Punkt)
+oder starte ein Rennen an der Rennstrecke (grüner Punkt). Gib Gas!"""
 	_help.add_child(l)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -293,6 +359,8 @@ func _build_touch() -> void:
 	_add_touch("cam", "camera", Vector2i(70, 56), "Kamera", glass)
 	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
+	_add_touch("interact", "interact", Vector2i(220, 64), "LOS", Color(0.2, 0.8, 1.0, 0.3))
+	_touch_buttons["interact"].visible = false
 
 
 func _layout_touch() -> void:
@@ -308,3 +376,23 @@ func _layout_touch() -> void:
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
+	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 110, s.y - 270)
+	_layout_minimap()
+
+
+func _layout_minimap() -> void:
+	if minimap == null:
+		return
+	if _show_touch:
+		# Auf Handy und Tablet links unter dem Kontostand, damit rechts Platz für die Pedale bleibt
+		minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		minimap.offset_left = 20
+		minimap.offset_right = 130
+		minimap.offset_top = 215
+		minimap.offset_bottom = 435
+	else:
+		minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		minimap.offset_left = -170
+		minimap.offset_right = -20
+		minimap.offset_top = 80
+		minimap.offset_bottom = 380

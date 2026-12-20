@@ -1,9 +1,10 @@
 class_name Decoration
 extends Node3D
 ## Wüsten-Deko rund um die Strecke: Felsen, Kakteen, Reifenstapel
-## und in der Ferne die Skyline des erfundenen Las Vegas.
+## (die Stadt selbst baut City).
 
 var track: Track
+var city: City
 var _rng := RandomNumberGenerator.new()
 
 
@@ -11,14 +12,18 @@ func _ready() -> void:
 	_rng.seed = 2026
 	_build_rocks_and_cacti()
 	_build_tire_stacks()
-	_build_skyline()
 
 
 func _free_spot(min_dist: float, radius: float) -> Vector3:
 	for attempt in 30:
 		var p := Vector3(_rng.randf_range(-radius, radius), 0, _rng.randf_range(-radius, radius))
-		if track.distance_to_center(p) > min_dist:
-			return p
+		if track.distance_to_center(p) <= min_dist:
+			continue
+		if city and city.bounds().grow(25.0).has_point(Vector2(p.x, p.z)):
+			continue
+		if city and absf(p.x - City.CONNECTOR_X) < min_dist and p.z < City.CONNECTOR_Z_END + 10.0:
+			continue
+		return p
 	return Vector3(radius, 0, radius)
 
 
@@ -128,41 +133,3 @@ func _build_tire_stacks() -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	add_child(mi)
-
-
-func _build_skyline() -> void:
-	# Hochhäuser und Kasino-Türme am Horizont (nur Kulisse, ohne Kollision)
-	var neon := [Color(1, 0.2, 0.7), Color(0.2, 0.8, 1), Color(1, 0.75, 0.2), Color(0.6, 0.3, 1)]
-	var tower_mat := StandardMaterial3D.new()
-	tower_mat.albedo_color = Color(0.32, 0.35, 0.42)
-	tower_mat.metallic = 0.5
-	tower_mat.roughness = 0.3
-	for i in 34:
-		var ang := deg_to_rad(_rng.randf_range(-40, 40)) - PI * 0.5
-		var dist := _rng.randf_range(520, 700)
-		var p := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		var w := _rng.randf_range(18, 40)
-		var h := _rng.randf_range(40, 160)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(w, h, w * _rng.randf_range(0.6, 1.2))
-		mi.mesh = bm
-		mi.material_override = tower_mat
-		mi.position = p + Vector3.UP * h * 0.5
-		mi.rotation.y = _rng.randf() * TAU
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
-		# Leuchtband oben
-		var band := MeshInstance3D.new()
-		var bb := BoxMesh.new()
-		bb.size = Vector3(w + 0.6, 3.0, bm.size.z + 0.6)
-		band.mesh = bb
-		var nm := StandardMaterial3D.new()
-		var c: Color = neon[i % neon.size()]
-		nm.albedo_color = c
-		nm.emission_enabled = true
-		nm.emission = c
-		nm.emission_energy_multiplier = 2.5
-		band.material_override = nm
-		band.position = Vector3(0, h * 0.5 - 4.0, 0)
-		mi.add_child(band)

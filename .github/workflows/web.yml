@@ -49,7 +49,7 @@ jobs:
       - name: Automatischer Fahrtest
         run: |
           ~/godot/godot --headless --import || true
-          ~/godot/godot --headless -s tests/drive_test.gd | tee test.log
+          ~/godot/godot --headless --fixed-fps 120 -s tests/drive_test.gd | tee test.log
           grep -q "FEHLER: keine" test.log
 
       - name: Web-Version exportieren

@@ -1,0 +1,40 @@
+class_name InputSetup
+extends RefCounted
+## Legt alle Steuerungs-Aktionen im Code an (Tastatur, Controller).
+## Die Touch-Buttons im HUD lösen dieselben Aktionen aus.
+
+
+static func setup() -> void:
+	# Aktion: [Tasten], [Controller-Knöpfe], [Controller-Achse, Richtung]
+	_add("gas", [KEY_W, KEY_UP], [], [JOY_AXIS_TRIGGER_RIGHT, 1.0])
+	_add("brake", [KEY_S, KEY_DOWN], [], [JOY_AXIS_TRIGGER_LEFT, 1.0])
+	_add("steer_left", [KEY_A, KEY_LEFT], [], [JOY_AXIS_LEFT_X, -1.0])
+	_add("steer_right", [KEY_D, KEY_RIGHT], [], [JOY_AXIS_LEFT_X, 1.0])
+	_add("handbrake", [KEY_SPACE], [JOY_BUTTON_A], [])
+	_add("blinker_left", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], [])
+	_add("blinker_right", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add("hazard", [KEY_X], [JOY_BUTTON_X], [])
+	_add("lights", [KEY_L], [JOY_BUTTON_DPAD_LEFT], [])
+	_add("horn", [KEY_H], [JOY_BUTTON_DPAD_RIGHT], [])
+	_add("camera", [KEY_C], [JOY_BUTTON_DPAD_UP], [])
+	_add("reset_car", [KEY_R], [JOY_BUTTON_Y], [])
+	_add("help", [KEY_F1, KEY_ESCAPE], [JOY_BUTTON_START], [])
+
+
+static func _add(action: String, keys: Array, buttons: Array, axis: Array) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.15)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action, ev)
+	for b in buttons:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = b
+		InputMap.action_add_event(action, jb)
+	if axis.size() == 2:
+		var jm := InputEventJoypadMotion.new()
+		jm.axis = axis[0]
+		jm.axis_value = axis[1]
+		InputMap.action_add_event(action, jm)

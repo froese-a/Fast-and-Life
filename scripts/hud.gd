@@ -1,0 +1,240 @@
+class_name Hud
+extends CanvasLayer
+## Anzeige (Tacho, Rundenzeiten) und Touch-Steuerung für Handy und Tablet.
+
+var car: Car
+
+var _speed: Label
+var _gear: Label
+var _lap: Label
+var _toast: Label
+var _offroad: Label
+var _help: PanelContainer
+var _touch_root: Node2D
+var _touch_buttons := {}   # Name -> TouchScreenButton
+var _toast_time := 0.0
+var _show_touch := false
+
+
+func _ready() -> void:
+	_build_labels()
+	_build_help()
+	_build_touch()
+	_show_touch = DisplayServer.is_touchscreen_available()
+	_touch_root.visible = _show_touch
+	get_viewport().size_changed.connect(_layout_touch)
+	_layout_touch()
+
+
+func _input(event: InputEvent) -> void:
+	# Sobald jemand den Bildschirm berührt, Touch-Steuerung einblenden
+	if event is InputEventScreenTouch and not _show_touch:
+		_show_touch = true
+		_touch_root.visible = true
+		_layout_touch()
+
+
+func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("help"):
+		_help.visible = not _help.visible
+	if _help.visible and (Input.is_action_pressed("gas") or (car and car.touch_gas > 0.0)):
+		_help.visible = false
+	if car == null:
+		return
+	_speed.text = "%d" % roundi(absf(car.speed_kmh))
+	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
+	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
+	_offroad.visible = car.off_road
+	if _toast_time > 0.0:
+		_toast_time -= delta
+		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
+
+
+func set_lap_text(text: String) -> void:
+	_lap.text = text
+
+
+func show_toast(text: String, seconds := 2.5) -> void:
+	_toast.text = text
+	_toast_time = seconds
+	_toast.modulate.a = 1.0
+
+
+# ---------------------------------------------------------------- Aufbau
+
+func _label(size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", maxi(4, size / 8))
+	l.horizontal_alignment = align
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _build_labels() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_lap = _label(24)
+	_lap.position = Vector2(20, 14)
+	root.add_child(_lap)
+
+	_speed = _label(64, HORIZONTAL_ALIGNMENT_CENTER)
+	_speed.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_speed.offset_left = -120
+	_speed.offset_right = 120
+	_speed.offset_top = -120
+	_speed.offset_bottom = -40
+	root.add_child(_speed)
+
+	var unit := _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	unit.text = "km/h"
+	unit.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	unit.offset_left = -60
+	unit.offset_right = 60
+	unit.offset_top = -44
+	unit.offset_bottom = -16
+	root.add_child(unit)
+
+	_gear = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	_gear.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_gear.offset_left = 70
+	_gear.offset_right = 150
+	_gear.offset_top = -100
+	_gear.offset_bottom = -60
+	root.add_child(_gear)
+
+	_toast = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
+	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_toast.offset_left = -400
+	_toast.offset_right = 400
+	_toast.offset_top = 90
+	_toast.offset_bottom = 150
+	_toast.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	root.add_child(_toast)
+
+	_offroad = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
+	_offroad.text = "Sand! Zurück auf die Straße"
+	_offroad.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_offroad.offset_left = -300
+	_offroad.offset_right = 300
+	_offroad.offset_top = 150
+	_offroad.offset_bottom = 190
+	_offroad.add_theme_color_override("font_color", Color(1, 0.75, 0.4))
+	root.add_child(_offroad)
+
+
+func _build_help() -> void:
+	_help = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.03, 0.08, 0.85)
+	sb.border_color = Color(1, 0.25, 0.75)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(22)
+	_help.add_theme_stylebox_override("panel", sb)
+	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label(19)
+	l.text = """FAST AND LIFE  ·  Phase 1: Probefahrt
+
+Gas:  W / Pfeil hoch  (Touch: rechtes Pedal)
+Bremse:  S / Pfeil runter  (Touch: linkes Pedal)
+   Im Stand loslassen und nochmal drücken = Rückwärts
+Lenken:  A / D  oder Pfeile
+Handbremse (Drift):  Leertaste
+Blinker:  Q / E,  Warnblinker:  X
+Licht:  L,  Kamera:  C,  Auto zurücksetzen:  R
+Diese Hilfe:  F1 oder Esc
+
+Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
+
+Fahr eine schnelle Runde! Gib Gas, um zu starten."""
+	_help.add_child(l)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(_help)
+	add_child(center)
+
+
+# ---------------------------------------------------------------- Touch
+
+func _make_tex(w: int, h: int, col: Color, radius: int) -> ImageTexture:
+	# Abgerundetes Rechteck mit hellem Rand (schnell: nur die Ecken pixelweise)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var border := col.lightened(0.5)
+	border.a = minf(1.0, col.a + 0.3)
+	var bw := 3
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(radius, 0, w - 2 * radius, h), border)
+	img.fill_rect(Rect2i(0, radius, w, h - 2 * radius), border)
+	img.fill_rect(Rect2i(radius, bw, w - 2 * radius, h - 2 * bw), col)
+	img.fill_rect(Rect2i(bw, radius, w - 2 * bw, h - 2 * radius), col)
+	var centers := [Vector2(radius, radius), Vector2(w - 1 - radius, radius),
+		Vector2(radius, h - 1 - radius), Vector2(w - 1 - radius, h - 1 - radius)]
+	for c in centers:
+		var x0 := 0 if c.x < w * 0.5 else w - radius - 1
+		var y0 := 0 if c.y < h * 0.5 else h - radius - 1
+		for y in range(y0, y0 + radius + 1):
+			for x in range(x0, x0 + radius + 1):
+				var d := Vector2(x, y).distance_to(c)
+				if d > radius:
+					img.set_pixel(x, y, Color(0, 0, 0, 0))
+				elif d > radius - bw:
+					img.set_pixel(x, y, border)
+				else:
+					img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+func _add_touch(name: String, action: String, size: Vector2i, text: String, col: Color) -> void:
+	var b := TouchScreenButton.new()
+	b.texture_normal = _make_tex(size.x, size.y, col, mini(24, size.x / 4))
+	var pressed_col := col.lightened(0.35)
+	pressed_col.a = minf(1.0, col.a + 0.25)
+	b.texture_pressed = _make_tex(size.x, size.y, pressed_col, mini(24, size.x / 4))
+	b.action = action
+	b.passby_press = action.begins_with("steer") or action == "gas" or action == "brake"
+	var l := _label(22 if size.x > 90 else 16, HORIZONTAL_ALIGNMENT_CENTER)
+	l.text = text
+	l.size = Vector2(size)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(l)
+	_touch_root.add_child(b)
+	_touch_buttons[name] = b
+
+
+func _build_touch() -> void:
+	_touch_root = Node2D.new()
+	add_child(_touch_root)
+	var glass := Color(1, 1, 1, 0.16)
+	_add_touch("left", "steer_left", Vector2i(150, 150), "<\nLINKS", glass)
+	_add_touch("right", "steer_right", Vector2i(150, 150), ">\nRECHTS", glass)
+	_add_touch("brake", "brake", Vector2i(130, 190), "BREMSE", Color(0.9, 0.2, 0.2, 0.25))
+	_add_touch("gas", "gas", Vector2i(130, 230), "GAS", Color(0.2, 0.9, 0.3, 0.25))
+	_add_touch("handbrake", "handbrake", Vector2i(90, 150), "HAND-\nBREMSE", Color(1, 0.6, 0.1, 0.25))
+	_add_touch("bl", "blinker_left", Vector2i(70, 56), "< Blink", glass)
+	_add_touch("hz", "hazard", Vector2i(70, 56), "Warn", glass)
+	_add_touch("br", "blinker_right", Vector2i(70, 56), "Blink >", glass)
+	_add_touch("lights", "lights", Vector2i(70, 56), "Licht", glass)
+	_add_touch("cam", "camera", Vector2i(70, 56), "Kamera", glass)
+	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
+	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
+
+
+func _layout_touch() -> void:
+	var s := get_viewport().get_visible_rect().size
+	var m := 24.0
+	_touch_buttons["left"].position = Vector2(m, s.y - 150 - m)
+	_touch_buttons["right"].position = Vector2(m + 170, s.y - 150 - m)
+	_touch_buttons["gas"].position = Vector2(s.x - 130 - m, s.y - 230 - m)
+	_touch_buttons["brake"].position = Vector2(s.x - 130 * 2 - m - 20, s.y - 190 - m)
+	_touch_buttons["handbrake"].position = Vector2(s.x - 90 - m, s.y - 230 - m - 170)
+	var top := ["bl", "hz", "br", "lights", "cam", "reset"]
+	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
+	for i in top.size():
+		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
+	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)

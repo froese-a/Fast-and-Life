@@ -1,0 +1,191 @@
+extends SceneTree
+## Automatischer Fahrtest ohne Bildschirm:
+##   godot --headless -s tests/drive_test.gd
+## Misst Beschleunigung, Bremsweg, Rückwärtsgang, Kurvenfahrt, Drift
+## und fährt mit einem einfachen Bot eine ganze Runde.
+
+var main: Node3D
+var car: Car
+var track: Track
+var step := 0
+var t := 0.0
+var phase := "accel"
+var log_data := {}
+var start_pos := Vector3.ZERO
+var max_yaw := 0.0
+var fails: Array[String] = []
+
+
+func _initialize() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+
+
+func _release_all() -> void:
+	for a in ["gas", "brake", "steer_left", "steer_right", "handbrake"]:
+		Input.action_release(a)
+
+
+func _open_area() -> void:
+	# Deko entfernen und Auto auf freie Fläche stellen
+	for c in main.get_children():
+		if c is Decoration:
+			c.queue_free()
+	car.track = null
+	car.place_at(Vector3(0, 0, -260), Vector3(0, 0, -1))
+
+
+func _physics_process(delta: float) -> bool:
+	if car == null:
+		car = main.car
+		track = main.track
+		if car == null:
+			return false
+		_open_area()
+		return false
+	t += delta
+	var kmh := car.speed_kmh
+	match phase:
+		"accel":
+			Input.action_press("gas", 1.0)
+			if kmh >= 100.0 and not log_data.has("0-100"):
+				log_data["0-100"] = t
+			if t >= 12.0:
+				log_data["speed_12s"] = kmh
+				log_data["dist_12s"] = car.global_position.distance_to(Vector3(0, 0, -260))
+				_release_all()
+				Input.action_press("brake", 1.0)
+				start_pos = car.global_position
+				_next("brake_from_top")
+		"brake_from_top":
+			if absf(car.speed_kmh) < 1.0:
+				log_data["brake_dist_from_top"] = car.global_position.distance_to(start_pos)
+				log_data["brake_time_from_top"] = t
+				_release_all()
+				_next("rev_release")
+			if t > 20:
+				fails.append("Bremsen dauert zu lange")
+				_next("rev_release")
+		"rev_release":
+			if t > 0.3:
+				car.place_at(Vector3(0, 0, -260), Vector3(0, 0, -1))
+				Input.action_press("brake", 1.0)
+				_next("rev_drive")
+		"rev_drive":
+			if t > 4.0:
+				log_data["reverse_mode"] = car.reverse_mode
+				log_data["reverse_kmh"] = kmh
+				_release_all()
+				Input.action_press("gas", 1.0)  # bremst im Rückwärtsgang
+				_next("rev_stop")
+		"rev_stop":
+			if absf(kmh) < 0.5 and t > 0.2:
+				pass
+			if t > 3.0:
+				log_data["forward_again"] = not car.reverse_mode
+				_release_all()
+				car.place_at(Vector3(0, 0, -400), Vector3(0, 0, -1))
+				_next("circle")
+		"circle":
+			# Auf 60 km/h halten, voll einlenken
+			if kmh < 60.0:
+				Input.action_press("gas", 1.0)
+			else:
+				Input.action_release("gas")
+			if t > 3.0:
+				Input.action_press("steer_left", 1.0)
+			if t > 3.0:
+				max_yaw = maxf(max_yaw, absf(car.angular_velocity.y))
+			if car.global_basis.y.dot(Vector3.UP) < 0.5 and not log_data.has("circle_flip_t"):
+				log_data["circle_flip_t"] = t
+				log_data["circle_flip_kmh"] = kmh
+			if t > 12.0:
+				log_data["circle_kmh"] = kmh
+				log_data["circle_yaw_rate"] = car.angular_velocity.y
+				log_data["circle_radius"] = absf(kmh / 3.6 / maxf(absf(car.angular_velocity.y), 0.001))
+				log_data["circle_upright"] = car.global_basis.y.dot(Vector3.UP)
+				_release_all()
+				car.place_at(Vector3(0, 0, -400), Vector3(0, 0, -1))
+				_next("drift_prep")
+		"drift_prep":
+			Input.action_press("gas", 1.0)
+			if kmh > 85.0:
+				Input.action_press("steer_left", 1.0)
+				Input.action_press("handbrake")
+				_next("drift")
+		"drift":
+			var vel := car.linear_velocity
+			vel.y = 0
+			if vel.length() > 1.0:
+				var ang := rad_to_deg(car.global_basis.z.signed_angle_to(vel.normalized(), Vector3.UP))
+				log_data["drift_max_angle"] = maxf(log_data.get("drift_max_angle", 0.0), absf(ang))
+			if t > 0.8:
+				Input.action_release("handbrake")
+			if t > 1.2:
+				Input.action_release("steer_left")
+			if t > 3.5:
+				log_data["drift_upright"] = car.global_basis.y.dot(Vector3.UP)
+				_release_all()
+				_start_lap()
+				_next("lap")
+		"lap":
+			_bot_drive()
+			if main._laps >= 1:
+				log_data["bot_lap_time"] = main._last_lap
+				log_data["bot_total_t"] = t
+				log_data["bot_offroad_frames"] = log_data.get("bot_offroad_frames", 0)
+				return _finish()
+			if car.off_road:
+				log_data["bot_offroad_frames"] = log_data.get("bot_offroad_frames", 0) + 1
+			if t > 240.0:
+				fails.append("Bot hat keine Runde geschafft")
+				return _finish()
+	return false
+
+
+func _start_lap() -> void:
+	car.track = track
+	var s := track.sample(track.length - 30.0)
+	car.place_at(s.pos, s.dir)
+	main._last_offset = track.length - 30.0
+	main._lap_running = false
+
+
+func _bot_drive() -> void:
+	# Einfacher Bot: schaut 18 m voraus, bremst vor engen Kurven
+	var off := track.offset_of(car.global_position)
+	var look := 10.0 + absf(car.speed_kmh) * 0.12
+	var target: Vector3 = track.sample(off + look).pos
+	var to := car.to_local(target)
+	var angle := atan2(to.x, to.z)  # positiv = links
+	var steer := clampf(angle * 2.5, -1.0, 1.0)
+	_release_all()
+	if steer > 0:
+		Input.action_press("steer_left", steer)
+	else:
+		Input.action_press("steer_right", -steer)
+	# Kurvenstärke voraus
+	var a: Vector3 = track.sample(off + 10.0).dir
+	var b: Vector3 = track.sample(off + 45.0).dir
+	var curv := absf(a.signed_angle_to(b, Vector3.UP))
+	var target_kmh := clampf(200.0 - curv * 260.0, 55.0, 200.0)
+	if car.speed_kmh < target_kmh:
+		Input.action_press("gas", 1.0)
+	elif car.speed_kmh > target_kmh + 8.0:
+		Input.action_press("brake", 1.0)
+
+
+func _next(p: String) -> void:
+	phase = p
+	t = 0.0
+
+
+func _finish() -> bool:
+	print("=== Fahrtest ===")
+	for k in log_data:
+		print("%-22s %s" % [k, str(log_data[k])])
+	if fails.is_empty():
+		print("FEHLER: keine")
+	else:
+		print("FEHLER: ", fails)
+	return true

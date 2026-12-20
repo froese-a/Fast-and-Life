@@ -2,7 +2,7 @@
 
 Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, gebaut mit der Engine **Godot 4**. Ab 16, ohne Echtgeld.
 
-**Jetzt spielen (Web-Version):** https://froese-a.github.io/fast-and-life/
+**Jetzt spielen (Web-Version):** https://froese-a.github.io/Fast-and-Life/
 
 ## Stand: Phase 1, der fahrbare Prototyp
 

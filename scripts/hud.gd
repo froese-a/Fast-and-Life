@@ -140,11 +140,11 @@ func _build_help() -> void:
 	var l := _label(19)
 	l.text = """FAST AND LIFE  ·  Phase 1: Probefahrt
 
-Gas:  W / Pfeil hoch  (Touch: rechtes Pedal)
-Bremse:  S / Pfeil runter  (Touch: linkes Pedal)
+Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
+Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Im Stand loslassen und nochmal drücken = Rückwärts
 Lenken:  A / D  oder Pfeile
-Handbremse (Drift):  Leertaste
+Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C,  Auto zurücksetzen:  R
 Diese Hilfe:  F1 oder Esc
@@ -190,19 +190,79 @@ func _make_tex(w: int, h: int, col: Color, radius: int) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+func _make_pedal(w: int, h: int, pressed: bool) -> ImageTexture:
+	# Pedal wie im echten Auto: graues Metall, Gummirillen, unten etwas schmaler
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var a := 0.62 if pressed else 0.42
+	var light := 0.78 if pressed else 0.62
+	var r := 18.0
+	for y in h:
+		var t := float(y) / (h - 1)
+		var hw := lerpf(w * 0.5 - 1.0, w * 0.40, t)
+		var dy := minf(float(y), float(h - 1 - y))
+		if dy < r:
+			hw -= r - sqrt(maxf(r * r - (r - dy) * (r - dy), 0.0))
+		var cx := w * 0.5
+		var shade := light - t * 0.12
+		for x in w:
+			var dx := absf(x + 0.5 - cx)
+			if dx > hw:
+				continue
+			var edge := minf(hw - dx, dy)
+			var col := Color(shade, shade, shade + 0.03, a)
+			if edge < 4.0:
+				col = Color(0.9, 0.9, 0.92, a + 0.2)       # heller Rand
+			elif edge > 12.0 and int(y - 14) % 18 < 7:
+				col = Color(shade * 0.45, shade * 0.45, shade * 0.48, a + 0.1)  # Gummirille
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+func _make_handbrake_icon(size: int, pressed: bool) -> ImageTexture:
+	# Symbol der Feststellbremse: Kreis mit Klammern, das "P" kommt als Text darauf
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var a := 0.75 if pressed else 0.5
+	var g := 0.85 if pressed else 0.7
+	var c := Vector2(size, size) * 0.5
+	var ring_r := size * 0.27
+	var arc_r := size * 0.40
+	for y in size:
+		for x in size:
+			var v := Vector2(x + 0.5, y + 0.5) - c
+			var d := v.length()
+			var col := Color(0, 0, 0, 0)
+			if d < size * 0.48:
+				col = Color(0.5, 0.5, 0.52, 0.12 if not pressed else 0.25)   # leichte Fläche zum Tippen
+			if absf(d - ring_r) < size * 0.035:
+				col = Color(g, g, g, a)
+			var ang := absf(atan2(v.y, absf(v.x)))
+			if absf(d - arc_r) < size * 0.03 and ang < deg_to_rad(48):
+				col = Color(g, g, g, a)
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
 func _add_touch(name: String, action: String, size: Vector2i, text: String, col: Color) -> void:
 	var b := TouchScreenButton.new()
 	b.texture_normal = _make_tex(size.x, size.y, col, mini(24, size.x / 4))
 	var pressed_col := col.lightened(0.35)
 	pressed_col.a = minf(1.0, col.a + 0.25)
 	b.texture_pressed = _make_tex(size.x, size.y, pressed_col, mini(24, size.x / 4))
+	_add_touch_tex(name, action, b, size, text, 22 if size.x > 90 else 16)
+
+
+func _add_touch_tex(name: String, action: String, b: TouchScreenButton, size: Vector2i, text: String, font: int, text_col := Color(1, 1, 1)) -> void:
 	b.action = action
 	b.passby_press = action.begins_with("steer") or action == "gas" or action == "brake"
-	var l := _label(22 if size.x > 90 else 16, HORIZONTAL_ALIGNMENT_CENTER)
-	l.text = text
-	l.size = Vector2(size)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_child(l)
+	if text != "":
+		var l := _label(font, HORIZONTAL_ALIGNMENT_CENTER)
+		l.text = text
+		l.size = Vector2(size)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", text_col)
+		b.add_child(l)
 	_touch_root.add_child(b)
 	_touch_buttons[name] = b
 
@@ -213,9 +273,19 @@ func _build_touch() -> void:
 	var glass := Color(1, 1, 1, 0.16)
 	_add_touch("left", "steer_left", Vector2i(150, 150), "<\nLINKS", glass)
 	_add_touch("right", "steer_right", Vector2i(150, 150), ">\nRECHTS", glass)
-	_add_touch("brake", "brake", Vector2i(130, 190), "BREMSE", Color(0.9, 0.2, 0.2, 0.25))
-	_add_touch("gas", "gas", Vector2i(130, 230), "GAS", Color(0.2, 0.9, 0.3, 0.25))
-	_add_touch("handbrake", "handbrake", Vector2i(90, 150), "HAND-\nBREMSE", Color(1, 0.6, 0.1, 0.25))
+	# Pedale: Bremse breiter, Gas schmal und hoch – wie im echten Auto
+	var brake := TouchScreenButton.new()
+	brake.texture_normal = _make_pedal(150, 170, false)
+	brake.texture_pressed = _make_pedal(150, 170, true)
+	_add_touch_tex("brake", "brake", brake, Vector2i(150, 170), "", 0)
+	var gas := TouchScreenButton.new()
+	gas.texture_normal = _make_pedal(105, 230, false)
+	gas.texture_pressed = _make_pedal(105, 230, true)
+	_add_touch_tex("gas", "gas", gas, Vector2i(105, 230), "", 0)
+	var hb := TouchScreenButton.new()
+	hb.texture_normal = _make_handbrake_icon(140, false)
+	hb.texture_pressed = _make_handbrake_icon(140, true)
+	_add_touch_tex("handbrake", "handbrake", hb, Vector2i(140, 140), "P", 40, Color(0.78, 0.78, 0.8, 0.75))
 	_add_touch("bl", "blinker_left", Vector2i(70, 56), "< Blink", glass)
 	_add_touch("hz", "hazard", Vector2i(70, 56), "Warn", glass)
 	_add_touch("br", "blinker_right", Vector2i(70, 56), "Blink >", glass)
@@ -230,9 +300,9 @@ func _layout_touch() -> void:
 	var m := 24.0
 	_touch_buttons["left"].position = Vector2(m, s.y - 150 - m)
 	_touch_buttons["right"].position = Vector2(m + 170, s.y - 150 - m)
-	_touch_buttons["gas"].position = Vector2(s.x - 130 - m, s.y - 230 - m)
-	_touch_buttons["brake"].position = Vector2(s.x - 130 * 2 - m - 20, s.y - 190 - m)
-	_touch_buttons["handbrake"].position = Vector2(s.x - 90 - m, s.y - 230 - m - 170)
+	_touch_buttons["gas"].position = Vector2(s.x - 105 - m, s.y - 230 - m)
+	_touch_buttons["brake"].position = Vector2(s.x - 105 - 150 - m - 30, s.y - 170 - m)
+	_touch_buttons["handbrake"].position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
 	var top := ["bl", "hz", "br", "lights", "cam", "reset"]
 	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
 	for i in top.size():

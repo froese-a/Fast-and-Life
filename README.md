@@ -15,6 +15,14 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 - **Geld und Autokauf:** Startkapital 3.000 $ mit einem Pico Città (Kleinwagen). Im Autohaus „Sunset Motors“ (blauer Ring in der Stadt) gibt es 4 erfundene Autos bis zum Vortex Apex für 140.000 $. Neue Bestzeit auf der Strecke bringt 250 $.
 - **Minikarte** mit Strecke, Stadt, Zielen und deinem Auto. Der Spielstand wird im Browser gespeichert.
 
+**Nachbesserungen nach Phase 2:**
+- Autohaus zeigt jedes Auto in 3D auf einer Drehscheibe, mit Preis, Leistung (PS), Gewicht, Spitze, 0–100 km/h, Klasse, Antrieb und **Seltenheit** (Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär). Neu: Voltline Spark (Elektro) und Halcyon Phantom (Hypercar, legendär).
+- Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein **Play-Button**.
+- **Runde Minikarte** oben rechts, dreht sich mit dem Auto, zeigt Gebäude, Orte, die Route und im Rennen die Gegner als rote Punkte.
+- **Große Karte mit Navi:** Minikarte antippen (oder M), Ziel antippen, der Weg wird berechnet und grün auf Karte und Straße angezeigt.
+- **Kamera drehen** durch Wischen (Touch) oder Ziehen mit der Maus, sie gleitet beim Fahren von selbst zurück hinter das Auto.
+- **Rückwärts:** Bremse einfach gedrückt halten.
+
 Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.**
 
 ## Steuerung
@@ -28,11 +36,13 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.**
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |
 | Kamera (hinten / Motorhaube) | C | „Kamera“ | Steuerkreuz oben |
+| Kamera drehen | Maus ziehen | auf dem Bild wischen | – |
+| Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
-| Aktion am Ort (Rennen, Autohaus) | Enter oder F | Button in der Mitte | B |
+| Betreten (Play-Symbol) | Enter oder F | Play-Button | B |
 | Hilfe | F1 oder Esc | „?“ | Start |
 
-**Rückwärtsfahren:** Bremse halten bis das Auto steht, Pedal kurz loslassen und noch einmal drücken. Mit Gas im Stand geht es wieder vorwärts.
+**Rückwärtsfahren:** Bremse einfach gedrückt halten. Das Auto bremst bis zum Stillstand und fährt dann von selbst rückwärts. Mit Gas im Stand geht es wieder vorwärts.
 
 ## So ist das Projekt aufgebaut
 
@@ -51,7 +61,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
-| `scripts/minimap.gd` | Minikarte |
+| `scripts/minimap.gd` | runde Minikarte |
+| `scripts/world_map.gd` | große Karte zum Ziel wählen |
+| `scripts/navigation.gd` | Straßennetz und Routenberechnung |
 | `scripts/decoration.gd` | Felsen, Kakteen, Reifenstapel |
 | `scripts/chase_camera.gd` | Kamera |
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |

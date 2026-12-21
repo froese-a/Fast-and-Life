@@ -4,7 +4,6 @@ extends SceneTree
 
 var main: Node3D
 var frame := 0
-var shots := []
 var out_dir := "user://shots"
 
 
@@ -24,34 +23,43 @@ func _process(_delta: float) -> bool:
 	match frame:
 		5:
 			main.hud._help.visible = false
-			var c := city.node_pos(1, 2)
-			car.place_at(c + Vector3(-3.5, 0, 30), Vector3(0, 0, -1))
+			# Vor einem Gebäude parken, damit das Namensbanner erscheint
+			var b: Dictionary = city.buildings[3]
+			var r: Rect2 = b.rect
+			var p := Vector3(r.get_center().x, 0, r.end.y + 6.0)
+			car.place_at(p, Vector3(1, 0, 0))
 			main.cam.snap()
 		90:
-			_save("city_street")
+			_save("building_banner")
 			car.place_at(main.dealer_zone + Vector3(0, 0, 25), Vector3(0, 0, -1))
 			main.cam.snap()
-		160:
-			_save("dealer_outside")
+		150:
+			_save("dealer_banner")
+			main.save.money = 60000
 			main._open_dealer()
 		200:
 			_save("dealer_menu")
+			main.dealer_ui._select("halcyon_phantom")
+		240:
+			_save("dealer_menu_legendary")
 			main._close_dealer()
-			var c2 := city.node_pos(2, 1)
-			car.place_at(c2 + Vector3(25, 0, -3.5), Vector3(-1, 0, 0))
+			var s: Dictionary = main.track.sample(main.track.length * 0.5)
+			car.place_at(s.pos, s.dir)
 			main.cam.snap()
-		280:
-			_save("intersection")
+			main.nav.set_target(main.dealer_zone, "Autohaus Sunset Motors")
+		300:
+			_save("route_on_road")
+			main._open_map()
+		340:
+			_save("world_map")
+			main._close_map()
 			main.save.money = 5000
 			car.place_at(main.race_zone, main.track.sample(main.track.length - 60.0).dir)
 			main.cam.snap()
-		330:
-			_save("race_zone")
+		380:
 			main._start_race()
-		420:
-			_save("race_grid")
-		560:
-			_save("race_running")
+		520:
+			_save("race_minimap")
 			return true
 	return false
 

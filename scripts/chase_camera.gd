@@ -8,11 +8,42 @@ var distance := 6.8
 var height := 2.3
 var _dir := Vector3.FORWARD
 
+## Kamera per Wischen drehen (Touch) oder mit gedrückter Maus ziehen
+var hud: Hud
+var look_yaw := 0.0          # zusätzliche Drehung um das Auto (rad)
+var look_pitch := 0.0        # zusätzliche Höhe (rad)
+var _drag_index := -1        # Finger, der gerade die Kamera dreht
+var _mouse_drag := false
+var _since_drag := 99.0      # Sekunden seit dem letzten Wischen
+const RETURN_DELAY_MOVING := 0.8
+const RETURN_DELAY_STANDING := 3.0
+
 
 func _ready() -> void:
 	fov = 70.0
 	near = 0.1
 	far = 1500.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and _drag_index < 0 and (hud == null or not hud.is_on_touch_control(event.position)):
+			_drag_index = event.index
+		elif not event.pressed and event.index == _drag_index:
+			_drag_index = -1
+	elif event is InputEventScreenDrag and event.index == _drag_index:
+		_rotate_by(event.relative)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		# Auf Touch-Geräten erzeugt der erste Finger auch Mausereignisse: die hier ignorieren
+		_mouse_drag = event.pressed and not (hud and hud.touch_active())
+	elif event is InputEventMouseMotion and _mouse_drag:
+		_rotate_by(event.relative)
+
+
+func _rotate_by(rel: Vector2) -> void:
+	look_yaw = wrapf(look_yaw - rel.x * 0.008, -PI, PI)
+	look_pitch = clampf(look_pitch + rel.y * 0.004, -0.15, 0.6)
+	_since_drag = 0.0
 
 
 func snap() -> void:
@@ -30,6 +61,17 @@ func _physics_process(delta: float) -> void:
 		cockpit = not cockpit
 		snap()
 	var kmh := absf(target.speed_kmh)
+	# Nach dem Wischen gleitet die Kamera wieder hinter das Auto
+	# Als "am Wischen" gilt nur, wer sich gerade bewegt hat (robust, falls ein
+	# Loslassen-Ereignis verloren geht)
+	_since_drag += delta
+	var dragging := _since_drag < 0.25
+	if not dragging:
+		var wait := RETURN_DELAY_MOVING if kmh > 5.0 else RETURN_DELAY_STANDING
+		if _since_drag > wait:
+			var k := 1.0 - exp(-delta * 2.5)
+			look_yaw = lerp_angle(look_yaw, 0.0, k)
+			look_pitch = lerpf(look_pitch, 0.0, k)
 	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0, 1.0 - exp(-delta * 3.0))
 
 	if cockpit:
@@ -45,11 +87,12 @@ func _physics_process(delta: float) -> void:
 	if vel.length() > 4.0 and vel.dot(car_fwd) > 0.0:
 		want = car_fwd.lerp(vel.normalized(), 0.35).normalized()
 	_dir = _flat(_dir.lerp(want, 1.0 - exp(-delta * 4.0)))
-	var desired := target.global_position - _dir * distance + Vector3.UP * height
-	global_position = global_position.lerp(desired, 1.0 - exp(-delta * 8.0))
+	var view_dir := _dir.rotated(Vector3.UP, look_yaw)
+	var desired := target.global_position - view_dir * distance * cos(look_pitch) + Vector3.UP * (height + sin(look_pitch) * distance)
+	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
 	if global_position.y < 0.5:
 		global_position.y = 0.5
-	look_at(target.global_position + Vector3.UP * 1.1 + _dir * 2.0, Vector3.UP)
+	look_at(target.global_position + Vector3.UP * 1.1 + view_dir * 2.0, Vector3.UP)
 
 
 func _flat(v: Vector3) -> Vector3:

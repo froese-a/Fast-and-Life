@@ -26,6 +26,20 @@ var _mat_green: StandardMaterial3D
 
 ## Ort des Autohändlers (Parkplatz) und Blickrichtung zur Straße
 var dealer_pos := Vector3.ZERO
+## Alle Gebäude: {name, kind, rect (Rect2 in x/z), color}
+## kind: "dealer", "exchange", "garage", "police", "casino", "hotel", "office"
+var buildings: Array = []
+## Besondere Gebäude in bestimmten Blöcken: [Block i, Block j, Name, Art]
+const LANDMARKS := [
+	[1, 1, "Vegas Exchange (Börse & Bank)", "exchange"],
+	[0, 2, "Turbo Garage (Tuning)", "garage"],
+	[3, 0, "Polizeipräsidium", "police"],
+	[1, 3, "Golden Dune Casino", "casino"],
+]
+const NAME_A := ["Golden", "Silver", "Neon", "Desert", "Lucky", "Royal", "Sunset", "Crystal", "Cactus",
+	"Coyote", "Diamond", "Velvet", "Starlight", "Copper", "Flamingo", "Comet", "Mesa", "Oasis", "Canyon", "Jackpot"]
+const NAME_B := [["Tower", "office"], ["Plaza", "office"], ["Hotel", "hotel"], ["Casino", "casino"],
+	["Suites", "hotel"], ["Center", "office"], ["Lofts", "office"], ["Palace", "casino"], ["Inn", "hotel"]]
 var _rng := RandomNumberGenerator.new()
 
 
@@ -41,6 +55,11 @@ func _ready() -> void:
 
 func node_pos(i: int, j: int) -> Vector3:
 	return Vector3(ORIGIN.x + i * SPACING, 0, ORIGIN.y + j * SPACING)
+
+
+func block_rect(i: int, j: int) -> Rect2:
+	var c := node_pos(i, j)
+	return Rect2(c.x, c.z, SPACING, SPACING)
 
 
 func bounds() -> Rect2:
@@ -190,8 +209,6 @@ func _build_blocks() -> void:
 	mats.append(glass)
 	var body := StaticBody3D.new()
 	add_child(body)
-	var names := ["GOLDEN DUNE", "NEON PALMS", "LUCKY COMET", "DESERT STAR", "SILVER MESA", "PINK FLAMINGO HOTEL"]
-	var name_i := 0
 	var h := ROAD_W * 0.5 + SIDEWALK
 	for i in NX - 1:
 		for j in NZ - 1:
@@ -207,7 +224,7 @@ func _build_blocks() -> void:
 			var half := size * 0.5
 			for gx in 2:
 				for gz in 2:
-					if _rng.randf() < 0.12:
+					if _rng.randf() < 0.12 and not (gx == 0 and gz == 1 and not _landmark(i, j).is_empty()):
 						continue   # kleiner Platz
 					var w := half - _rng.randf_range(2.0, 6.0)
 					var d := half - _rng.randf_range(2.0, 6.0)
@@ -229,6 +246,21 @@ func _build_blocks() -> void:
 					cs.shape = shape
 					cs.position = mi.position
 					body.add_child(cs)
+					# Name und Art des Gebäudes, Neonlicht am Boden
+					var bname := ""
+					var kind := ""
+					var lm := _landmark(i, j)
+					if not lm.is_empty() and gx == 0 and gz == 1:
+						bname = lm[2]
+						kind = lm[3]
+					else:
+						var nb: Array = NAME_B[_rng.randi() % NAME_B.size()]
+						bname = "%s %s" % [NAME_A[_rng.randi() % NAME_A.size()], nb[0]]
+						kind = nb[1]
+					var ncol: Color = neon[_rng.randi() % neon.size()]
+					_add_ground_neon(Vector3(cx, 0, cz), w, d, ncol)
+					buildings.append({"name": bname, "kind": kind, "color": ncol,
+						"rect": Rect2(cx - w * 0.5, cz - d * 0.5, w, d)})
 					# Neonband und Fensterbänder
 					if _rng.randf() < 0.55:
 						var col: Color = neon[_rng.randi() % neon.size()]
@@ -240,22 +272,66 @@ func _build_blocks() -> void:
 						var stripe := _neon_box(Vector3(0.6, bh * 0.7, d + 0.4), col2)
 						stripe.position = Vector3(w * 0.5, -bh * 0.1, 0)
 						mi.add_child(stripe)
-			# Kasino-Schriftzug an einem Teil der Blöcke
-			if (i + j) % 3 == 0 and name_i < names.size():
-				var lbl := Label3D.new()
-				lbl.text = names[name_i]
-				name_i += 1
-				lbl.font_size = 160
-				lbl.outline_size = 24
-				lbl.pixel_size = 0.03
-				lbl.modulate = neon[name_i % neon.size()]
-				lbl.outline_modulate = Color(0.1, 0, 0.1)
-				lbl.shaded = false
-				lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-				lbl.position = Vector3(x0 + size * 0.5, 34.0, z0 + size * 0.5)
-				add_child(lbl)
+			# Schriftzug über dem Kasino des Blocks (falls es eins gibt)
+			for bd in buildings:
+				if bd.kind == "casino" and not bd.has("label") and block_rect(i, j).encloses(bd.rect):
+					bd["label"] = true
+					var lbl := Label3D.new()
+					lbl.text = bd.name.to_upper()
+					lbl.font_size = 140
+					lbl.outline_size = 24
+					lbl.pixel_size = 0.03
+					lbl.modulate = bd.color
+					lbl.outline_modulate = Color(0.1, 0, 0.1)
+					lbl.shaded = false
+					lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+					var rc: Vector2 = bd.rect.get_center()
+					lbl.position = Vector3(rc.x, 30.0, rc.y)
+					add_child(lbl)
+					break
 	# Laternen-Palmen an den Gehwegen der Hauptstraße (Zubringer-Achse)
 	_build_palms()
+
+
+func _landmark(i: int, j: int) -> Array:
+	for lm in LANDMARKS:
+		if lm[0] == i and lm[1] == j:
+			return lm
+	return []
+
+
+## Leuchtender Neonstreifen rund um den Fuß eines Gebäudes, mit Lichtschein auf dem Gehweg
+func _add_ground_neon(center: Vector3, w: float, d: float, col: Color) -> void:
+	var strip := _neon_box(Vector3(w + 0.5, 0.35, d + 0.5), col)
+	strip.position = center + Vector3.UP * 0.17
+	add_child(strip)
+	var glow := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w + 5.0, d + 5.0)
+	glow.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col.r, col.g, col.b, 0.28)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.material_override = m
+	glow.position = center + Vector3.UP * 0.06
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glow)
+
+
+## Gebäude in der Nähe eines Punktes (Abstand zur Grundfläche), oder {} wenn keins nah genug
+func building_near(p: Vector3, max_dist: float) -> Dictionary:
+	var best := {}
+	var best_d := max_dist
+	for b in buildings:
+		var r: Rect2 = b.rect
+		var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
+		var dz := maxf(maxf(r.position.y - p.z, 0.0), p.z - r.end.y)
+		var dist := Vector2(dx, dz).length()
+		if dist < best_d:
+			best_d = dist
+			best = b
+	return best
 
 
 func _neon_box(size: Vector3, col: Color) -> MeshInstance3D:
@@ -327,6 +403,9 @@ func _build_palms() -> void:
 
 func _build_dealer(center: Vector3, size: float) -> void:
 	dealer_pos = center
+	buildings.append({"name": "Autohaus Sunset Motors", "kind": "dealer", "color": Color(0.3, 0.9, 1.0),
+		"rect": Rect2(center.x - size * 0.5, center.z - size * 0.5, size, size)})
+	_add_ground_neon(center + Vector3(0, 0, -size * 0.5 + 9.0), size * 0.8, 14.0, Color(0.3, 0.9, 1.0))
 	# Parkplatz
 	var lot := MeshInstance3D.new()
 	var pm := PlaneMesh.new()

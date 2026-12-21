@@ -15,10 +15,14 @@ var cam: ChaseCamera
 var hud: Hud
 var race: Race
 var dealer_ui: DealerUI
+var nav: Navigation
+var world_map: WorldMap
+var markers: Array = []
 
 var race_zone := Vector3.ZERO
 var dealer_zone := Vector3.ZERO
 var _zone := ""          # "race", "dealer" oder ""
+var _near_building := {}
 
 # Freies Fahren: Rundenzeit auf der Strecke
 var _lap_running := false
@@ -52,6 +56,7 @@ func _ready() -> void:
 	add_child(hud)
 
 	cam = ChaseCamera.new()
+	cam.hud = hud
 	add_child(cam)
 	cam.current = true
 
@@ -78,10 +83,24 @@ func _ready() -> void:
 	dealer_zone = city.dealer_pos
 	_build_zone_marker(race_zone, Color(0.3, 1, 0.4), "RENNEN\n3 Runden gegen 5 Bots")
 	_build_zone_marker(dealer_zone, Color(0.3, 0.8, 1), "AUTOHAUS")
-	hud.add_minimap(track, city, car, [
-		{"pos": race_zone, "color": Color(0.3, 1, 0.4)},
-		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1)},
-	])
+	nav = Navigation.new()
+	nav.city = city
+	nav.track = track
+	nav.player = car
+	nav.arrived.connect(func(): hud.show_toast("Ziel erreicht!", 2.0))
+	add_child(nav)
+
+	# Orte für Karten und Navi
+	markers = [
+		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
+		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors"},
+	]
+	for b in city.buildings:
+		if b.kind in ["exchange", "garage", "police", "casino"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
+			var rc: Vector2 = b.rect.get_center()
+			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
+	hud.add_minimap(track, city, car, markers, nav, race)
+	hud.minimap.open_map.connect(_open_map)
 	hud.set_money(save.money)
 	_update_lap_text()
 
@@ -105,6 +124,8 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 		race.player = car
 	if hud.minimap:
 		hud.minimap.player = car
+	if nav:
+		nav.player = car
 
 
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
@@ -227,27 +248,73 @@ func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
 # ---------------------------------------------------------------- Spielablauf
 
 func _process(_delta: float) -> void:
-	if dealer_ui:
+	if dealer_ui or world_map:
+		return
+	if Input.is_action_just_pressed("map"):
+		_open_map()
 		return
 	_zone = ""
+	_near_building = {}
 	if not race.is_active():
 		var p := car.global_position
-		if p.distance_to(race_zone) < ZONE_RADIUS:
+		if p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
 			_zone = "race"
-		elif p.distance_to(dealer_zone) < ZONE_RADIUS * 1.5:
-			_zone = "dealer"
-	match _zone:
-		"race":
-			hud.set_prompt("Rennen starten (Startgeld %s)" % SaveGame.fmt_money(Race.ENTRY_FEE))
-		"dealer":
-			hud.set_prompt("Autohaus betreten")
-		_:
-			hud.set_prompt("")
+		else:
+			_near_building = city.building_near(p, 10.0)
+			if _near_building.get("kind", "") == "dealer":
+				_zone = "dealer"
+	if _zone == "race":
+		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true)
+	elif not _near_building.is_empty():
+		var b := _near_building
+		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "")
+	else:
+		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":
 		if _zone == "race":
 			_start_race()
 		else:
 			_open_dealer()
+
+
+func _building_subtitle(b: Dictionary) -> String:
+	match b.kind:
+		"dealer":
+			return "Neuwagen kaufen und ansehen"
+		"exchange":
+			return "Aktien und Sparkonto  ·  öffnet bald"
+		"garage":
+			return "Tuning und Reparatur  ·  öffnet bald"
+		"police":
+			return "Polizei von Las Vegas"
+		"casino":
+			return "Kasino  ·  öffnet bald"
+		"hotel":
+			return "Hotel"
+	return "Bürogebäude"
+
+
+func _open_map() -> void:
+	if world_map:
+		return
+	car.controls_enabled = false
+	world_map = WorldMap.new()
+	world_map.track = track
+	world_map.city = city
+	world_map.player = car
+	world_map.nav = nav
+	world_map.markers = markers
+	world_map.closed.connect(_close_map)
+	add_child(world_map)
+	hud.visible = false
+
+
+func _close_map() -> void:
+	if world_map:
+		world_map.queue_free()
+		world_map = null
+	hud.visible = true
+	car.controls_enabled = true
 
 
 func _start_race() -> void:
@@ -259,7 +326,7 @@ func _start_race() -> void:
 	hud.set_money(save.money)
 	_lap_running = false
 	race.start()
-	hud.set_prompt("")
+	hud.set_banner("")
 
 
 func _on_race_finished(place: int, prize: int) -> void:
@@ -272,19 +339,21 @@ func _on_race_finished(place: int, prize: int) -> void:
 
 func _open_dealer() -> void:
 	car.controls_enabled = false
-	hud.set_prompt("")
+	hud.set_banner("")
 	dealer_ui = DealerUI.new()
 	dealer_ui.save = save
 	dealer_ui.buy_requested.connect(_on_buy)
 	dealer_ui.select_requested.connect(_on_select)
 	dealer_ui.closed.connect(_close_dealer)
 	add_child(dealer_ui)
+	hud.visible = false
 
 
 func _close_dealer() -> void:
 	if dealer_ui:
 		dealer_ui.queue_free()
 		dealer_ui = null
+	hud.visible = true
 	car.controls_enabled = true
 
 

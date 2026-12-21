@@ -21,6 +21,7 @@ extends VehicleBody3D
 @export var offroad_drag := 900.0          ## Bremsender Sand neben der Straße
 
 const STOP_SPEED := 0.6  # m/s, darunter gilt das Auto als stehend
+const REVERSE_DELAY := 0.35  # s im Stand mit gehaltener Bremse, dann Rückwärtsgang
 
 ## Etwas, das Straßen kennt: is_on_road(pos) und nearest_road_pose(pos) -> {pos, dir}
 var roads: Object
@@ -46,9 +47,8 @@ var lights_on := false
 var blinker := 0              # -1 links, 1 rechts, 2 Warnblinker, 0 aus
 var horn := false
 
-# Zustand für "Bremse halten bis Stillstand, loslassen, nochmal drücken = Rückwärts"
-var _brake_held_at_stop := false
-var _released_at_stop := false
+# Zustand für "Bremse halten: bremsen, im Stand Rückwärts"
+var _stop_hold_time := 0.0
 
 var _steer := 0.0
 var _blink_time := 0.0
@@ -210,7 +210,7 @@ func _build_wheels() -> void:
 			w.wheel_roll_influence = 0.04
 			var front: bool = z > 0
 			w.use_as_steering = front
-			w.use_as_traction = not front   # Heckantrieb, gut zum Driften
+			w.use_as_traction = (not front) or CarData.get_model(model_id).drive == "Allrad"
 			w.wheel_friction_slip = grip_front if front else grip_rear
 			add_child(w)
 			# Sichtbares Rad
@@ -266,8 +266,7 @@ func _physics_process(delta: float) -> void:
 
 	if is_player and not controls_enabled:
 		reverse_mode = false
-		_brake_held_at_stop = false
-		_released_at_stop = false
+		_stop_hold_time = 0.0
 	else:
 		_update_reverse_logic(gas, brake_in, absf(v_fwd))
 
@@ -289,8 +288,11 @@ func _physics_process(delta: float) -> void:
 	if gas < 0.05 and brake_in < 0.05 and speed < 2.0:
 		braking = maxf(braking, 4.0)
 
+	var awd := front_wheels.size() > 0 and front_wheels[0].use_as_traction
+	for w in front_wheels:
+		w.engine_force = drive * 0.2 if awd else 0.0
 	for w in rear_wheels:
-		w.engine_force = drive * 0.5
+		w.engine_force = drive * (0.3 if awd else 0.5)
 		w.brake = handbrake_force if handbrake else braking
 		w.wheel_friction_slip = lerpf(w.wheel_friction_slip, grip_rear_handbrake if handbrake else grip_rear, 1.0 - exp(-delta * 10.0))
 	for w in front_wheels:
@@ -327,30 +329,23 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_reverse_logic(gas: float, brake_in: float, abs_speed: float) -> void:
+	# Bremse einfach gedrückt halten: erst bremsen bis zum Stillstand,
+	# nach kurzer Pause fährt das Auto von selbst rückwärts.
 	var stopped := abs_speed < STOP_SPEED
+	var dt := get_physics_process_delta_time()
 	if not reverse_mode:
-		if stopped and brake_in > 0.1:
-			if _released_at_stop:
-				# Zweites Drücken im Stillstand: Rückwärtsgang
+		if stopped and brake_in > 0.1 and gas < 0.1:
+			_stop_hold_time += dt
+			if _stop_hold_time >= REVERSE_DELAY:
 				reverse_mode = true
-				_released_at_stop = false
-				_brake_held_at_stop = false
-			else:
-				_brake_held_at_stop = true
-		elif stopped and brake_in <= 0.1 and _brake_held_at_stop:
-			_released_at_stop = true
-		elif not stopped:
-			_brake_held_at_stop = false
-			_released_at_stop = false
-		if gas > 0.1:
-			_brake_held_at_stop = false
-			_released_at_stop = false
+				_stop_hold_time = 0.0
+		else:
+			_stop_hold_time = 0.0
 	else:
 		# Im Rückwärtsgang: Gas im Stillstand schaltet wieder auf Vorwärts
 		if stopped and gas > 0.1:
 			reverse_mode = false
-			_brake_held_at_stop = false
-			_released_at_stop = false
+			_stop_hold_time = 0.0
 
 
 func _update_gearbox(v_fwd: float, gas: float, brake_in: float) -> void:

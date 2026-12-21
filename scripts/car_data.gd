@@ -6,7 +6,8 @@ extends RefCounted
 const MODELS := {
 	"pico": {
 		"brand": "Pico", "name": "Città", "kind": "Kleinwagen", "class": "D",
-		"price": 9000,
+		"price": 9000, "ps": 90, "rarity": 0, "drive": "Heck", "seats": 4,
+		"info": "Klein, wendig, sparsam. Perfekt für die ersten Runden.",
 		"engine": 5400.0, "top_kmh": 165.0, "mass": 980.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 22.0,
 		"size": Vector3(1.7, 0.55, 3.7), "cabin": Vector3(1.5, 0.6, 2.1), "cabin_z": -0.15,
@@ -14,7 +15,8 @@ const MODELS := {
 	},
 	"ranger": {
 		"brand": "Ranger", "name": "Tourer", "kind": "Kombi", "class": "C",
-		"price": 22000,
+		"price": 22000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 5,
+		"info": "Viel Platz, ruhiger Lauf, gutmütig im Grenzbereich.",
 		"engine": 7000.0, "top_kmh": 190.0, "mass": 1400.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
 		"size": Vector3(1.85, 0.55, 4.7), "cabin": Vector3(1.65, 0.55, 3.0), "cabin_z": -0.55,
@@ -22,7 +24,8 @@ const MODELS := {
 	},
 	"vortex_gt": {
 		"brand": "Vortex", "name": "GT", "kind": "Sportcoupé", "class": "B",
-		"price": 48000,
+		"price": 48000, "ps": 380, "rarity": 2, "drive": "Heck", "seats": 2,
+		"info": "Der Klassiker unter den Sportwagen. Driftet wunderbar.",
 		"engine": 9500.0, "top_kmh": 220.0, "mass": 1250.0,
 		"grip_front": 2.7, "grip_rear": 2.9, "brake": 26.0,
 		"size": Vector3(1.86, 0.5, 4.4), "cabin": Vector3(1.55, 0.5, 2.0), "cabin_z": -0.3,
@@ -30,20 +33,58 @@ const MODELS := {
 	},
 	"vortex_apex": {
 		"brand": "Vortex", "name": "Apex", "kind": "Supersportler", "class": "A",
-		"price": 140000,
+		"price": 140000, "ps": 620, "rarity": 3, "drive": "Heck", "seats": 2,
+		"info": "Flach, laut, brutal schnell. Nur für geübte Fahrer.",
 		"engine": 13500.0, "top_kmh": 275.0, "mass": 1350.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
 		"size": Vector3(2.0, 0.45, 4.6), "cabin": Vector3(1.5, 0.42, 1.8), "cabin_z": -0.2,
 		"color": Color(0.1, 0.1, 0.12), "spoiler": true,
 	},
+	"voltline_spark": {
+		"brand": "Voltline", "name": "Spark", "kind": "Elektro-Limousine", "class": "B",
+		"price": 36000, "ps": 300, "rarity": 1, "drive": "Heck", "seats": 5,
+		"info": "Elektroauto: zieht sofort kräftig an, oben heraus etwas zahmer.",
+		"engine": 10500.0, "top_kmh": 200.0, "mass": 1700.0,
+		"grip_front": 2.7, "grip_rear": 2.9, "brake": 27.0,
+		"size": Vector3(1.9, 0.55, 4.7), "cabin": Vector3(1.65, 0.5, 2.6), "cabin_z": -0.3,
+		"color": Color(0.85, 0.88, 0.9), "spoiler": false,
+	},
+	"halcyon_phantom": {
+		"brand": "Halcyon", "name": "Phantom", "kind": "Hypercar", "class": "S",
+		"price": 900000, "ps": 1100, "rarity": 4, "drive": "Allrad", "seats": 2,
+		"info": "Das schnellste Auto der Stadt. Wer es fährt, hat es geschafft.",
+		"engine": 17000.0, "top_kmh": 330.0, "mass": 1400.0,
+		"grip_front": 3.3, "grip_rear": 3.5, "brake": 34.0,
+		"size": Vector3(2.05, 0.42, 4.8), "cabin": Vector3(1.45, 0.4, 1.7), "cabin_z": -0.1,
+		"color": Color(0.95, 0.7, 0.15), "spoiler": true,
+	},
 }
 
+## Seltenheit: Name und Farbe
+const RARITY_NAMES := ["Gewöhnlich", "Ungewöhnlich", "Selten", "Episch", "Legendär"]
+const RARITY_COLORS := [Color(0.75, 0.75, 0.78), Color(0.35, 0.85, 0.35), Color(0.3, 0.6, 1.0), Color(0.7, 0.35, 1.0), Color(1.0, 0.72, 0.15)]
+
 ## Reihenfolge im Autohändler
-const ORDER := ["pico", "ranger", "vortex_gt", "vortex_apex"]
+const ORDER := ["pico", "ranger", "voltline_spark", "vortex_gt", "vortex_apex", "halcyon_phantom"]
 
 
 static func get_model(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS["pico"])
+
+
+static func rarity_name(id: String) -> String:
+	return RARITY_NAMES[get_model(id).rarity]
+
+
+static func rarity_color(id: String) -> Color:
+	return RARITY_COLORS[get_model(id).rarity]
+
+
+## Geschätzte Zeit von 0 auf 100 km/h (aus Kraft und Gewicht)
+static func zero_to_100(id: String) -> float:
+	var m := get_model(id)
+	var a: float = m.engine / m.mass * 0.62
+	return 27.8 / a
 
 
 static func full_name(id: String) -> String:

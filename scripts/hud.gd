@@ -12,6 +12,11 @@ var _offroad: Label
 var _money: Label
 var _race: Label
 var _prompt: Label
+var _banner: PanelContainer
+var _banner_name: Label
+var _banner_sub: Label
+var _banner_style: StyleBoxFlat
+var _can_enter := false
 var minimap: Minimap
 var _root: Control
 var _help: PanelContainer
@@ -50,7 +55,8 @@ func _process(delta: float) -> void:
 	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
 	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
 	_offroad.visible = car.off_road and _race.text == ""
-	_touch_buttons["interact"].visible = _prompt.visible
+	_touch_buttons["interact"].visible = _can_enter and _banner.visible
+	_prompt.visible = _can_enter and _banner.visible and not _show_touch
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
@@ -60,13 +66,34 @@ func set_lap_text(text: String) -> void:
 	_lap.text = text
 
 
-func add_minimap(track: Track, city: City, player: Node3D, markers: Array) -> void:
+func add_minimap(track: Track, city: City, player: Node3D, markers: Array, nav: Navigation, race: Race) -> void:
 	minimap.track = track
 	minimap.city = city
 	minimap.player = player
 	minimap.markers = markers
+	minimap.nav = nav
+	minimap.race = race
 	_root.add_child(minimap)
 	_layout_minimap()
+
+
+func touch_active() -> bool:
+	return _show_touch
+
+
+## Liegt ein Touch-Punkt auf einem Button, Pedal oder der Minikarte?
+func is_on_touch_control(pos: Vector2) -> bool:
+	if minimap and minimap.get_global_rect().has_point(pos):
+		return true
+	if not _touch_root.visible:
+		return false
+	for b in _touch_buttons.values():
+		if not b.visible or b.texture_normal == null:
+			continue
+		var r := Rect2(b.global_position, b.texture_normal.get_size() * b.global_scale)
+		if r.grow(10.0).has_point(pos):
+			return true
+	return false
 
 
 func set_money(v: int) -> void:
@@ -79,10 +106,18 @@ func set_race_text(text: String) -> void:
 
 
 ## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
-func set_prompt(text: String) -> void:
-	_prompt.visible = text != ""
-	var key := "Enter" if not _show_touch else "Tippen"
-	_prompt.text = "[%s]  %s" % [key, text]
+## Banner mit dem Namen eines Gebäudes oder Ortes in der Nähe. name leer = ausblenden.
+## can_enter: Play-Button zum Betreten anzeigen.
+func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false) -> void:
+	_banner.visible = name != ""
+	_can_enter = can_enter
+	if name == "":
+		return
+	_banner_name.text = name
+	_banner_name.add_theme_color_override("font_color", col.lightened(0.2))
+	_banner_sub.text = subtitle
+	_banner_sub.visible = subtitle != ""
+	_banner_style.border_color = col
 
 
 func show_toast(text: String, seconds := 2.5) -> void:
@@ -163,22 +198,51 @@ func _build_labels() -> void:
 	_race.visible = false
 	root.add_child(_race)
 
-	_prompt = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt.text = "[Enter] Betreten"
 	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.offset_left = -400
-	_prompt.offset_right = 400
-	_prompt.offset_top = -200
-	_prompt.offset_bottom = -160
+	_prompt.offset_left = -200
+	_prompt.offset_right = 200
+	_prompt.offset_top = -168
+	_prompt.offset_bottom = -138
 	_prompt.add_theme_color_override("font_color", Color(0.4, 1, 1))
 	_prompt.visible = false
 	root.add_child(_prompt)
 
+	# Banner mit Gebäudenamen
+	var bc := CenterContainer.new()
+	bc.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	bc.offset_left = -400
+	bc.offset_right = 400
+	bc.offset_top = 112
+	bc.offset_bottom = 190
+	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bc)
+	_banner = PanelContainer.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner_style = StyleBoxFlat.new()
+	_banner_style.bg_color = Color(0.03, 0.03, 0.07, 0.8)
+	_banner_style.set_border_width_all(0)
+	_banner_style.border_width_bottom = 4
+	_banner_style.set_corner_radius_all(10)
+	_banner_style.content_margin_left = 26
+	_banner_style.content_margin_right = 26
+	_banner_style.content_margin_top = 6
+	_banner_style.content_margin_bottom = 8
+	_banner.add_theme_stylebox_override("panel", _banner_style)
+	var bv := VBoxContainer.new()
+	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bv.add_theme_constant_override("separation", 0)
+	_banner.add_child(bv)
+	_banner_name = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	bv.add_child(_banner_name)
+	_banner_sub = _label(17, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
+	bv.add_child(_banner_sub)
+	_banner.visible = false
+	bc.add_child(_banner)
+
 	minimap = Minimap.new()
-	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	minimap.offset_left = -170
-	minimap.offset_right = -20
-	minimap.offset_top = 80
-	minimap.offset_bottom = 380
 
 	_offroad = _label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	_offroad.text = "Sand! Zurück auf die Straße"
@@ -206,18 +270,18 @@ func _build_help() -> void:
 
 Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
 Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
-   Im Stand loslassen und nochmal drücken = Rückwärts
+   Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
 Blinker:  Q / E,  Warnblinker:  X
-Licht:  L,  Kamera:  C,  Auto zurücksetzen:  R
-Aktion am Ort (Rennen, Autohaus):  Enter
+Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R
+Betreten (Play-Symbol):  Enter,  Karte:  M oder Minikarte antippen
 Diese Hilfe:  F1 oder Esc
 
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 
-Phase 2: Fahr in die Stadt (Norden), zum Autohaus (blauer Punkt)
-oder starte ein Rennen an der Rennstrecke (grüner Punkt). Gib Gas!"""
+Tippe auf die Minikarte, wähle ein Ziel und folge der grünen Linie.
+Autohaus (blau) und Rennstrecke (grün) haben einen Play-Button. Gib Gas!"""
 	_help.add_child(l)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -281,6 +345,30 @@ func _make_pedal(w: int, h: int, pressed: bool) -> ImageTexture:
 				col = Color(0.9, 0.9, 0.92, a + 0.2)       # heller Rand
 			elif edge > 12.0 and int(y - 14) % 18 < 7:
 				col = Color(shade * 0.45, shade * 0.45, shade * 0.48, a + 0.1)  # Gummirille
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+func _make_play_icon(size: int, pressed: bool) -> ImageTexture:
+	# Runder Play-Button: Kreis mit Dreieck
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(size, size) * 0.5
+	var rad := size * 0.47
+	var fill := Color(0.15, 0.75, 1.0, 0.75 if pressed else 0.55)
+	var ring := Color(1, 1, 1, 0.9)
+	var tri := PackedVector2Array([c + Vector2(-size * 0.13, -size * 0.2), c + Vector2(size * 0.22, 0), c + Vector2(-size * 0.13, size * 0.2)])
+	for y in size:
+		for x in size:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(c)
+			if d > rad:
+				continue
+			var col := fill
+			if d > rad - 4.0:
+				col = ring
+			if Geometry2D.is_point_in_polygon(p, tri):
+				col = Color(1, 1, 1, 0.95)
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
@@ -359,7 +447,10 @@ func _build_touch() -> void:
 	_add_touch("cam", "camera", Vector2i(70, 56), "Kamera", glass)
 	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
-	_add_touch("interact", "interact", Vector2i(220, 64), "LOS", Color(0.2, 0.8, 1.0, 0.3))
+	var play := TouchScreenButton.new()
+	play.texture_normal = _make_play_icon(110, false)
+	play.texture_pressed = _make_play_icon(110, true)
+	_add_touch_tex("interact", "interact", play, Vector2i(110, 110), "", 0)
 	_touch_buttons["interact"].visible = false
 
 
@@ -376,23 +467,17 @@ func _layout_touch() -> void:
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
-	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 110, s.y - 270)
+	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
 	_layout_minimap()
 
 
 func _layout_minimap() -> void:
+	# Runde Karte oben rechts (unter dem Hilfe-Button)
 	if minimap == null:
 		return
-	if _show_touch:
-		# Auf Handy und Tablet links unter dem Kontostand, damit rechts Platz für die Pedale bleibt
-		minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		minimap.offset_left = 20
-		minimap.offset_right = 130
-		minimap.offset_top = 215
-		minimap.offset_bottom = 435
-	else:
-		minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		minimap.offset_left = -170
-		minimap.offset_right = -20
-		minimap.offset_top = 80
-		minimap.offset_bottom = 380
+	var d := 160.0 if _show_touch else 190.0
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.offset_left = -d - 16
+	minimap.offset_right = -16
+	minimap.offset_top = 76
+	minimap.offset_bottom = 76 + d

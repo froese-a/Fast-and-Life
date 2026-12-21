@@ -1,59 +1,153 @@
 class_name Minimap
 extends Control
-## Kleine Karte oben rechts: Rennstrecke, Stadtstraßen, Ziele und der Spieler.
+## Runde Minikarte: dreht sich mit dem Auto (Fahrtrichtung zeigt nach oben).
+## Zeigt Straßen, Gebäude, Orte (Rennen, Autohaus, ...), die grüne Navi-Route
+## und im Rennen die Gegner als rote Punkte. Antippen öffnet die große Karte.
+
+signal open_map
 
 var track: Track
 var city: City
 var player: Node3D
-var markers: Array = []   # [{pos: Vector3, color: Color}]
+var nav: Navigation
+var race: Race
+## Orte: [{pos, color, name}]
+var markers: Array = []
 
-const WORLD_RECT := Rect2(-240, -800, 480, 1020)   # x, z Bereich der Karte
-var _track_pts := PackedVector2Array()
+var meters := 260.0      # Sichtweite: Radius in Metern
+var _track_pts: Array[Vector2] = []
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	if track:
-		var n := 120
+		var n := 160
 		for k in n + 1:
 			var p: Vector3 = track.sample(track.length * k / n).pos
 			_track_pts.append(Vector2(p.x, p.z))
 
 
-func _map(p: Vector2) -> Vector2:
-	return (p - WORLD_RECT.position) / WORLD_RECT.size * size
+func _gui_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+		open_map.emit()
+		accept_event()
 
 
 func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _radius() -> float:
+	return minf(size.x, size.y) * 0.5
+
+
+## Weltpunkt (x, z) auf die Karte (relativ zum Mittelpunkt, ungeschnitten)
+func _to_map(w: Vector2) -> Vector2:
+	var pp := Vector2(player.global_position.x, player.global_position.z)
+	var f3: Vector3 = player.global_basis.z
+	var f := Vector2(f3.x, f3.z).normalized()
+	var r := Vector2(-f.y, f.x)
+	var rel := w - pp
+	var s := _radius() / meters
+	return Vector2(rel.dot(r), -rel.dot(f)) * s
+
+
+## Strecke a-b auf den Kreis zuschneiden. Leer = ganz außerhalb.
+func _clip(a: Vector2, b: Vector2, rad: float) -> Array:
+	if a.length() <= rad and b.length() <= rad:
+		return [a, b]
+	var d := b - a
+	var qa := d.dot(d)
+	if qa < 0.0001:
+		return []
+	var qb := 2.0 * a.dot(d)
+	var qc := a.dot(a) - rad * rad
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc <= 0.0:
+		return []
+	var sq := sqrt(disc)
+	var t1 := clampf((-qb - sq) / (2.0 * qa), 0.0, 1.0)
+	var t2 := clampf((-qb + sq) / (2.0 * qa), 0.0, 1.0)
+	if t2 <= t1:
+		return []
+	return [a + d * t1, a + d * t2]
+
+
+func _line(c: Vector2, a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	var seg := _clip(_to_map(a), _to_map(b), _radius() - 2.0)
+	if seg.size() == 2:
+		draw_line(c + seg[0], c + seg[1], col, w)
+
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
-	var road := Color(0.85, 0.85, 0.85, 0.85)
+	if player == null:
+		return
+	var rad := _radius()
+	var c := size * 0.5
+	draw_circle(c, rad, Color(0.04, 0.05, 0.08, 0.72))
+	var road := Color(0.8, 0.8, 0.82, 0.9)
+	var rw := 3.0
 	if city:
+		# Gebäude als kleine Flächen in ihrer Neonfarbe
+		for b in city.buildings:
+			var r: Rect2 = b.rect
+			var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+			var poly := PackedVector2Array()
+			var inside := true
+			for q in corners:
+				var m := _to_map(q)
+				if m.length() > rad - 3.0:
+					inside = false
+					break
+				poly.append(c + m)
+			if inside:
+				var col: Color = b.color
+				col.a = 0.55
+				draw_colored_polygon(poly, col)
 		var a := city.node_pos(0, 0)
-		var b := city.node_pos(City.NX - 1, City.NZ - 1)
+		var e := city.node_pos(City.NX - 1, City.NZ - 1)
 		for j in City.NZ:
 			var z := a.z + j * City.SPACING
-			draw_line(_map(Vector2(a.x, z)), _map(Vector2(b.x, z)), road, 2.0)
+			_line(c, Vector2(a.x, z), Vector2(e.x, z), road, rw)
 		for i in City.NX:
 			var x := a.x + i * City.SPACING
-			draw_line(_map(Vector2(x, a.z)), _map(Vector2(x, b.z)), road, 2.0)
-		draw_line(_map(Vector2(City.CONNECTOR_X, b.z)), _map(Vector2(City.CONNECTOR_X, City.CONNECTOR_Z_END)), road, 2.0)
-	if _track_pts.size() > 1:
-		var pts := PackedVector2Array()
-		for p in _track_pts:
-			pts.append(_map(p))
-		draw_polyline(pts, Color(1, 0.35, 0.35, 0.9), 2.5)
+			_line(c, Vector2(x, a.z), Vector2(x, e.z), road, rw)
+		_line(c, Vector2(City.CONNECTOR_X, e.z), Vector2(City.CONNECTOR_X, City.CONNECTOR_Z_END), road, rw)
+	for k in range(1, _track_pts.size()):
+		_line(c, _track_pts[k - 1], _track_pts[k], Color(1, 0.4, 0.4, 0.95), rw)
+	# Navi-Route
+	if nav and nav.has_target and nav.route.size() > 1:
+		for k in range(1, nav.route.size()):
+			var p0 := nav.route[k - 1]
+			var p1 := nav.route[k]
+			_line(c, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z), Color(0.2, 1, 0.35), 5.0)
+		_edge_dot(c, Vector2(nav.target.x, nav.target.z), Color(0.2, 1, 0.35), 6.0)
+	# Orte
 	for m in markers:
 		var mp: Vector3 = m.pos
-		draw_circle(_map(Vector2(mp.x, mp.z)), 5.0, m.color)
-	if player:
-		var pp := _map(Vector2(player.global_position.x, player.global_position.z))
-		var f: Vector3 = player.global_basis.z
-		var d := Vector2(f.x, f.z).normalized()
-		var r := Vector2(-d.y, d.x)
-		var tri := PackedVector2Array([pp + d * 8.0, pp - d * 5.0 + r * 5.0, pp - d * 5.0 - r * 5.0])
-		draw_colored_polygon(tri, Color(1, 0.9, 0.2))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.4), false, 1.0)
+		_edge_dot(c, Vector2(mp.x, mp.z), m.color, 6.0)
+	# Gegner im Rennen als rote Punkte
+	if race and race.is_active():
+		for r in race.racers:
+			if r.car != player and is_instance_valid(r.car):
+				var gp: Vector3 = r.car.global_position
+				_edge_dot(c, Vector2(gp.x, gp.z), Color(1, 0.15, 0.15), 5.0)
+	# Spieler: Pfeil in der Mitte, zeigt immer nach oben
+	var tri := PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 7), c + Vector2(-7, 7)])
+	draw_colored_polygon(tri, Color(1, 0.9, 0.2))
+	# Norden am Rand
+	var n := _to_map(Vector2(player.global_position.x, player.global_position.z - 1000.0))
+	var np := c + n.normalized() * (rad - 10.0)
+	draw_circle(np, 9.0, Color(0, 0, 0, 0.7))
+	draw_string(ThemeDB.fallback_font, np + Vector2(-5, 6), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
+	draw_arc(c, rad, 0, TAU, 64, Color(1, 1, 1, 0.55), 2.0, true)
+
+
+## Punkt zeichnen; liegt er außerhalb, wird er an den Rand gesetzt (zeigt die Richtung)
+func _edge_dot(c: Vector2, w: Vector2, col: Color, r: float) -> void:
+	var m := _to_map(w)
+	var rad := _radius() - r - 2.0
+	if m.length() > rad:
+		m = m.normalized() * rad
+	draw_circle(c + m, r, col)
+	draw_arc(c + m, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)

@@ -255,10 +255,16 @@ func _drive_cops(delta: float) -> void:
 		c.ai_steer = clampf(angle * 2.2, -1.0, 1.0)
 		var sharp := absf(angle) > 0.7
 		var want_kmh := 70.0 if sharp else 160.0
-		if d < 20.0:
-			want_kmh = maxf(absf(player.speed_kmh) + 10.0, 25.0)
+		if d < 6.0:
+			# Direkt dran: nicht schieben, sondern abbremsen und dich stellen
+			want_kmh = maxf(absf(player.speed_kmh) - 8.0, 0.0)
+		elif d < 20.0:
+			want_kmh = maxf(absf(player.speed_kmh) + 8.0, 15.0)
 		if to.z < 0.0 and d < 25.0:
 			# Ziel hinter dem Streifenwagen: rückwärts drehen lassen
+			c.ai_gas = 0.0
+			c.ai_brake = 1.0
+		elif want_kmh <= 0.0:
 			c.ai_gas = 0.0
 			c.ai_brake = 1.0
 		elif c.speed_kmh < want_kmh:

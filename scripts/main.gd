@@ -19,6 +19,9 @@ var garage_ui: GarageUI
 var nav: Navigation
 var stvo: StVO
 var crime: Crime
+var market: Market
+var home_ui: HomeUI
+var exchange_ui: ExchangeUI
 var crack_ui: CrackUI
 var _steal_target: Car
 var world_map: WorldMap
@@ -109,6 +112,10 @@ func _ready() -> void:
 	nav.arrived.connect(func(): hud.show_toast("Ziel erreicht!", 2.0))
 	add_child(nav)
 	add_child(crime)
+	market = Market.new()
+	market.save = save
+	market.news.connect(_on_market_news)
+	add_child(market)
 
 	# Orte für Karten und Navi
 	markers = [
@@ -325,7 +332,7 @@ func _process(_delta: float) -> void:
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = GarageUI.total_levels(save.tuning.get(car.model_id, {})) > GarageUI.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
-	if dealer_ui or world_map or garage_ui or crack_ui:
+	if dealer_ui or world_map or garage_ui or crack_ui or home_ui or exchange_ui:
 		return
 	if Input.is_action_just_pressed("stvo_toggle"):
 		save.stvo_on = not save.stvo_on
@@ -349,7 +356,7 @@ func _process(_delta: float) -> void:
 			_near_building = city.building_near(p, 10.0)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage"] and not busy:
+			if kind in ["dealer", "garage", "home", "exchange"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
@@ -374,12 +381,17 @@ func _process(_delta: float) -> void:
 			_start_race()
 		elif _zone == "garage":
 			_open_garage()
+		elif _zone == "home":
+			_open_home()
+		elif _zone == "exchange":
+			_open_exchange()
 		elif _zone == "steal":
 			_open_crack()
 		elif _zone == "fence":
 			var pay := crime.sell_to_fence()
 			save.money += pay
 			save.cars_stolen += 1
+			market.game_event("car_stolen")
 			save.save_game()
 			hud.set_money(save.money)
 			hud.show_toast("Rusty Joe zahlt %s. Dein eigenes Auto steht bereit." % SaveGame.fmt_money(pay), 4.0, Color(0.5, 1, 0.55))
@@ -453,19 +465,19 @@ func _open_crack() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
-	if crime.wanted > 0 and b.kind in ["dealer", "garage"]:
+	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange"]:
 		return "Geschlossen, solange die Polizei dich sucht"
-	if crime.stolen_car != null and b.kind in ["dealer", "garage"]:
+	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange"]:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
 			return "Hehler: geklautes Auto verkaufen" if crime.stolen_car else "Hehler: bring geklaute Autos hierher"
 		"home":
-			return "Deine Sammlung"
+			return "Deine Sammlung  ·  %d/%d Stellplätze" % [save.owned.size(), save.garage_slots]
 		"dealer":
 			return "Neuwagen kaufen und ansehen"
 		"exchange":
-			return "Aktien und Sparkonto  ·  öffnet bald"
+			return "Börse und Bank  ·  Aktien und Sparkonto"
 		"garage":
 			return "Tuning, Lack und Reparatur"
 		"police":
@@ -519,6 +531,7 @@ func _on_race_finished(place: int, prize: int) -> void:
 	save.money += prize
 	if place == 1:
 		save.races_won += 1
+		market.game_event("race_won")
 	save.save_game()
 	hud.set_money(save.money)
 
@@ -545,10 +558,11 @@ func _close_dealer() -> void:
 
 func _on_buy(id: String) -> void:
 	var price: int = CarData.get_model(id).price
-	if save.money < price or save.owned.has(id):
+	if save.money < price or save.owned.has(id) or save.owned.size() >= save.garage_slots:
 		return
 	save.money -= price
 	save.owned.append(id)
+	market.game_event("car_bought")
 	hud.set_money(save.money)
 	hud.show_toast("Gekauft: " + CarData.full_name(id), 3.0)
 	_on_select(id)
@@ -557,12 +571,17 @@ func _on_buy(id: String) -> void:
 func _on_select(id: String) -> void:
 	save.current = id
 	save.save_game()
-	# Neues Auto vor dem Autohaus auf die Straße stellen
-	var pose := city.nearest_road_pose(dealer_zone)
+	# Neues Auto vor dem Autohaus (oder deinem eigenen) auf die Straße stellen
+	var near := dealer_zone
+	if home_ui:
+		near = _building_pos("home")
+	var pose := city.nearest_road_pose(near)
 	_spawn_car(id, pose.pos, pose.dir)
 	car.controls_enabled = false
 	if dealer_ui:
 		dealer_ui.refresh()
+	if home_ui:
+		home_ui.refresh()
 
 
 func _physics_process(delta: float) -> void:
@@ -619,3 +638,60 @@ func _fmt(t: float) -> String:
 	var m := int(t) / 60
 	var s := fmod(t, 60.0)
 	return "%d:%05.2f" % [m, s]
+
+
+# ---------------------------------------------------------------- Eigenes Autohaus und Börse
+
+func _building_pos(kind: String) -> Vector3:
+	for b in city.buildings:
+		if b.kind == kind:
+			var rc: Vector2 = b.rect.get_center()
+			return Vector3(rc.x, 0, rc.y)
+	return Vector3.ZERO
+
+
+func _open_home() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	home_ui = HomeUI.new()
+	home_ui.save = save
+	home_ui.select_requested.connect(_on_select)
+	home_ui.changed.connect(func(): hud.set_money(save.money))
+	home_ui.closed.connect(_close_home)
+	add_child(home_ui)
+	hud.visible = false
+
+
+func _close_home() -> void:
+	if home_ui:
+		home_ui.queue_free()
+		home_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
+func _open_exchange() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	exchange_ui = ExchangeUI.new()
+	exchange_ui.save = save
+	exchange_ui.market = market
+	exchange_ui.changed.connect(func(): hud.set_money(save.money))
+	exchange_ui.closed.connect(_close_exchange)
+	add_child(exchange_ui)
+	hud.visible = false
+
+
+func _close_exchange() -> void:
+	if exchange_ui:
+		exchange_ui.queue_free()
+		exchange_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
+func _on_market_news(text: String, col: Color) -> void:
+	hud.set_money(save.money)
+	# Börsennachrichten nur zeigen, wenn du Aktien hast (sonst nervt es beim Fahren)
+	if exchange_ui == null and not save.shares.is_empty():
+		hud.show_toast("Börse: " + text, 3.0, col)

@@ -188,6 +188,9 @@ func _update_details() -> void:
 	elif save.owned.has(id):
 		_action.text = "Fahren"
 		_action.disabled = false
+	elif save.owned.size() >= save.garage_slots:
+		_action.text = "Autohaus voll"
+		_action.disabled = true
 	elif save.money < m.price:
 		_action.text = "Zu teuer"
 		_action.disabled = true

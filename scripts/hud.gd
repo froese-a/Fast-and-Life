@@ -347,7 +347,7 @@ func _build_help() -> void:
 	_help.add_theme_stylebox_override("panel", sb)
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := _label(19)
-	l.text = """FAST AND LIFE  ·  Phase 2: Stadt und Rennen
+	l.text = """FAST AND LIFE  ·  Phase 3: Stadtleben
 
 Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
 Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
@@ -362,7 +362,9 @@ Diese Hilfe:  F1 oder Esc
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 
 Tippe auf die Minikarte, wähle ein Ziel und folge der grünen Linie.
-Autohaus (blau) und Rennstrecke (grün) haben einen Play-Button. Gib Gas!"""
+Orte mit Play-Button: Autohaus, Rennstrecke, Turbo Garage (Tuning),
+Dein Autohaus (Sammlung), Vegas Exchange (Börse), Hehler (geklaute Autos).
+Geparkte Autos kannst du im Stand knacken, aber Vorsicht vor der Polizei!"""
 	_help.add_child(l)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)

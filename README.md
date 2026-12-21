@@ -4,7 +4,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 
 **Jetzt spielen (Web-Version):** https://froese-a.github.io/Fast-and-Life/
 
-## Stand: Phase 2, Stadt und Rennen
+## Stand: Phase 3, Stadtleben
 
 **Phase 1 (fertig):** fahrbares Auto mit Sim-Arcade-Physik, Teststrecke mit Rundenzeiten, Steuerung per Tastatur, Touch und Controller, Web-Version auf GitHub Pages.
 
@@ -23,7 +23,15 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 - **Kamera drehen** durch Wischen (Touch) oder Ziehen mit der Maus, sie gleitet beim Fahren von selbst zurück hinter das Auto.
 - **Rückwärts:** Bremse einfach gedrückt halten.
 
-Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.**
+Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
+
+**Phase 3 (neu):**
+- **StVO-Modus** (Taste V oder Button „StVO“): Tempolimits (Stadt 50, Zubringer 70, außerorts 100, Rennstrecke frei), Blitzer, rote Ampeln, Blinkerpflicht beim Abbiegen. Bußgelder nach deutschem Katalog, Punkte in „Flensburg“, ab 8 Punkten 3 Minuten Fahrverbot in der Stadt. Wer sauber fährt, bekommt einen kleinen Bonus.
+- **Turbo Garage:** Motor, Bremsen, Reifen, Fahrwerk und Leichtbau in Stufen, Lackfarben und Reparatur. Zu viel Tuning: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
+- **Schaden:** Unfälle machen das Auto langsamer und zerkratzen den Lack.
+- **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 4 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
+- **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
+- **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
 
 ## Steuerung
 
@@ -40,6 +48,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.**
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
 | Betreten (Play-Symbol) | Enter oder F | Play-Button | B |
+| StVO-Modus an/aus | V | „StVO“ | – |
 | Hilfe | F1 oder Esc | „?“ | Start |
 
 **Rückwärtsfahren:** Bremse einfach gedrückt halten. Das Auto bremst bis zum Stillstand und fährt dann von selbst rückwärts. Mit Gas im Stand geht es wieder vorwärts.
@@ -61,6 +70,14 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
+| `scripts/showroom.gd` | 3D-Drehscheibe für Autos in Menüs |
+| `scripts/garage_ui.gd` | Tuning-Garage |
+| `scripts/home_ui.gd` | dein eigenes Autohaus (Sammlung) |
+| `scripts/market.gd` | Börse und Sparkonto (Kurse, Nachrichten, Zinsen) |
+| `scripts/exchange_ui.gd` | Menü der Börse |
+| `scripts/stvo.gd` | StVO-Modus: Tempolimits, Blitzer, Ampeln, Punkte |
+| `scripts/crime.gd` | geparkte Autos, Diebstahl, Polizei, Hehler |
+| `scripts/crack_ui.gd` | Schloss-knacken-Spiel |
 | `scripts/minimap.gd` | runde Minikarte |
 | `scripts/world_map.gd` | große Karte zum Ziel wählen |
 | `scripts/navigation.gd` | Straßennetz und Routenberechnung |
@@ -68,8 +85,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/chase_camera.gd` | Kamera |
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
-| `tests/drive_test.gd` | automatischer Test: Fahren, Runde, ganzes Rennen |
+| `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
+| `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Börse |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |
 
 ## Selbst am Computer öffnen (optional)

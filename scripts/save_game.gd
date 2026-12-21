@@ -6,6 +6,9 @@ extends RefCounted
 const PATH := "user://fast_and_life.cfg"
 const START_MONEY := 3000
 
+## Für automatische Tests: nichts laden und nichts speichern
+static var disabled := false
+
 var money := START_MONEY
 var owned: Array = ["pico"]
 var current := "pico"
@@ -25,6 +28,8 @@ var cars_stolen := 0
 
 
 func load_game() -> void:
+	if disabled:
+		return
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
@@ -48,6 +53,8 @@ func load_game() -> void:
 
 
 func save_game() -> void:
+	if disabled:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "money", money)
 	cfg.set_value("player", "owned", owned)

@@ -223,3 +223,14 @@ func _on_repair() -> void:
 	save.save_game()
 	changed.emit()
 	refresh()
+
+
+## Was in ein Auto an Tuning investiert wurde (für den Wiederverkauf)
+static func tuning_spent(id: String, tune: Dictionary) -> int:
+	var factor := clampf(CarData.get_model(id).price / 48000.0, 0.4, 6.0)
+	var sum := 0
+	for p in PARTS:
+		var lv := int(tune.get(p[0], 0))
+		for i in mini(lv, p[3].size()):
+			sum += int(round(p[3][i] * factor / 50.0) * 50)
+	return sum

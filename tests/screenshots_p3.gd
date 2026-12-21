@@ -11,6 +11,7 @@ func _initialize() -> void:
 	if args.size() > 0:
 		out_dir = args[0]
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	SaveGame.disabled = true
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 
@@ -39,6 +40,24 @@ func _process(_delta: float) -> bool:
 			main.crack_ui.finished.emit(true, true)
 		260:
 			_save("wanted")
+			main.crime.set_wanted(0)
+			main.save.owned = ["pico", "vortex_gt", "halcyon_phantom"]
+			main.save.tune("vortex_gt")["engine"] = 2
+			main._open_home()
+			main.home_ui._select("halcyon_phantom")
+		320:
+			_save("home")
+			main._close_home()
+			main.market.buy("VOLT", 40)
+			main.market.buy("VG6", 20)
+			main._open_exchange()
+			main.exchange_ui._pick("VOLT")
+		370:
+			_save("exchange")
+			main.market.deposit(20000)
+			main.exchange_ui._show_page(false)
+		400:
+			_save("bank")
 			return true
 	return false
 

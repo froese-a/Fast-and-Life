@@ -57,6 +57,7 @@ var world_map: WorldMap
 var markers: Array = []
 var missions: Missions
 var missions_ui: MissionsUI
+var pause_question: PauseQuestion
 var _giver := {}
 
 var race_zone := Vector3.ZERO
@@ -963,6 +964,12 @@ func _open_start_menu() -> void:
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	add_child(start_menu)
+	# Läuft ein Auftrag oder sind Tagesaufgaben angefangen: fragen, ob pausieren oder abbrechen
+	if missions and PauseQuestion.needed(missions):
+		pause_question = PauseQuestion.new()
+		pause_question.missions = missions
+		pause_question.done.connect(_close_pause_question)
+		add_child(pause_question)
 	menu_cam = Camera3D.new()
 	add_child(menu_cam)
 	menu_cam.current = true
@@ -1011,8 +1018,15 @@ func _menu_center() -> Vector3:
 
 
 ## Normal "Spielen": ohne StVO-Modus (dafür gibt es "StVO Practice")
+func _close_pause_question() -> void:
+	if pause_question:
+		pause_question.queue_free()
+		pause_question = null
+
+
 func _start_normal(show_help: bool) -> void:
-	if save.stvo_on:
+	# Fahrschul-Mission läuft weiter: StVO-Modus bleibt dann an
+	if save.stvo_on and missions.active.get("type", "") != "stvo":
 		save.stvo_on = false
 		save.save_game()
 	_close_start_menu(show_help)
@@ -1035,6 +1049,7 @@ func _start_practice() -> void:
 
 
 func _close_start_menu(show_help: bool) -> void:
+	_close_pause_question()
 	get_tree().paused = false
 	_menu_pause_pending = false
 	GameSettings.save_settings()

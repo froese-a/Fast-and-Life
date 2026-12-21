@@ -228,15 +228,47 @@ static func new_day(date: String, recent: Array, salt: int, q: Dictionary) -> Di
 			if tasks.any(func(t): return t.id == d[0]):
 				continue
 			cats.append(d[1])
-			var steps := int((d[4] - d[3]) / d[5])
-			var target: int = d[3] + rng.randi_range(0, steps) * d[5]
-			var money := clampi(int(round(float(d[6]) * target / 50.0)) * 50, 300, 2500)
-			var r := {"money": money}
-			# Manchmal gibt es zusätzlich etwas Besonderes
-			if rng.randf() < 0.2:
-				r.merge(_random_item(rng, q, true))
-			tasks.append({"id": d[0], "target": target, "progress": 0.0, "done": false, "reward": r})
-	return {"date": date, "tasks": tasks, "bonus": false, "places": [], "cars": []}
+			tasks.append(_make_task(d, rng, q))
+	return {"date": date, "tasks": tasks, "bonus": false, "places": [], "cars": [], "swaps": 0}
+
+
+## Eine Aufgabe aus einer Vorlage würfeln (Ziel, Geld, manchmal etwas Besonderes)
+static func _make_task(d: Array, rng: RandomNumberGenerator, q: Dictionary) -> Dictionary:
+	var steps := int((d[4] - d[3]) / d[5])
+	var target: int = d[3] + rng.randi_range(0, steps) * d[5]
+	var money := clampi(int(round(float(d[6]) * target / 50.0)) * 50, 300, 2500)
+	var r := {"money": money}
+	if rng.randf() < 0.2:
+		r.merge(_random_item(rng, q, true))
+	return {"id": d[0], "target": target, "progress": 0.0, "done": false, "reward": r}
+
+
+const MAX_SWAPS := 3      ## so oft am Tag kann man eine Tagesaufgabe abbrechen (es kommt eine neue)
+
+
+func swaps_left() -> int:
+	return MAX_SWAPS - int(daily().get("swaps", 0))
+
+
+## Tagesaufgabe abbrechen: sie fällt weg, dafür kommt eine neue aus einer anderen Kategorie
+func cancel_task(i: int) -> void:
+	var ts := tasks()
+	if i < 0 or i >= ts.size() or ts[i].done or swaps_left() <= 0:
+		return
+	var used_ids := []
+	var used_cats := []
+	for t in ts:
+		used_ids.append(t.id)
+		used_cats.append(template(t.id)[1])
+	var pool := DAILY.filter(func(d): return not used_ids.has(d[0]) and not used_cats.has(d[1]))
+	if pool.is_empty():
+		pool = DAILY.filter(func(d): return not used_ids.has(d[0]))
+	var d: Array = pool[_rng.randi() % pool.size()]
+	ts[i] = _make_task(d, _rng, Rewards.data(save))
+	daily()["swaps"] = int(daily().get("swaps", 0)) + 1
+	_dirty = true
+	save.save_game()
+	changed.emit()
 
 
 ## Zufälliger Gegenstand: Sonderlack oder Unterboden, den man noch nicht hat, sonst Gutschein
@@ -962,9 +994,7 @@ func _fail() -> void:
 func cancel() -> void:
 	if active.is_empty():
 		return
-	if String(active.type) == "escape":
-		return   # Polizei lässt sich nicht abbestellen
-	_end()
+	_end()   # bei der Flucht bleibt die Polizei natürlich hinter dir
 	changed.emit()
 
 

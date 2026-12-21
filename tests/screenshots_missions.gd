@@ -47,6 +47,11 @@ func _process(_delta: float) -> bool:
 			m.accept(_giver("s_courier"))
 		200:
 			_save("mission_running")
+			main._open_start_menu()
+		215:
+			_save("pause_question")
+			main._start_normal(false)
+		220:
 			main._open_missions()
 		240:
 			_save("missions_list")

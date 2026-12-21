@@ -44,6 +44,7 @@ var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
 var exchange_ui: ExchangeUI
+var clothes_ui: ClothesUI
 var casino_ui: CasinoUI
 var poker_ui: PokerUI
 var pedestrians: Pedestrians
@@ -101,10 +102,12 @@ func _ready() -> void:
 	cam.current = true
 
 	GameSettings.load_settings()
+	if not save.shirts.has(GameSettings.shirt):
+		save.shirts.append(GameSettings.shirt)     # früher in den Einstellungen gewählt
 	var with_menu := not SaveGame.disabled or StartMenu.force
 	if with_menu:
 		# Start in der Stadt, mit Startbildschirm
-		var spawn: Dictionary = city.nearest_road_pose(city.node_pos(1, 1))
+		var spawn: Dictionary = city.nearest_road_pose(_building_pos("home"))
 		_spawn_car(save.current, spawn.pos, spawn.dir)
 		_last_offset = 0.0
 	else:
@@ -170,9 +173,22 @@ func _ready() -> void:
 	add_child(fuel)
 	var s0 := track.sample(track.length - 110.0)
 	var side0: Vector3 = s0.dir.cross(Vector3.UP).normalized()
-	var city_w := city.node_pos(0, 2) + Vector3(-26, 0, 0)
-	fuel.setup([s0.pos + side0 * 30.0, Vector3(City.CONNECTOR_X + 22.0, 0, -300.0), city_w] as Array[Vector3],
-		[s0.dir, Vector3(0, 0, 1), Vector3(0, 0, 1)] as Array[Vector3])
+	var f_conn := Vector3(City.CONNECTOR_X + 22.0, 0, -280.0)
+	if city.connector_edge >= 0:
+		var ce: Dictionary = city.edges[city.connector_edge]
+		var cs := 0.0
+		while cs < ce.len:
+			var cp: Dictionary = city.pose_at(city.connector_edge, cs)
+			if cp.pos.z > -280.0:
+				f_conn = Vector3(cp.pos.x + 22.0, 0, cp.pos.z)
+				break
+			cs += 4.0
+	var f_pos: Array[Vector3] = [s0.pos + side0 * 30.0, f_conn]
+	var f_dir: Array[Vector3] = [s0.dir, Vector3(0, 0, 1)]
+	for fs in city.fuel_spots:
+		f_pos.append(fs.pos)
+		f_dir.append(fs.dir)
+	fuel.setup(f_pos, f_dir)
 	# Seltene Reparaturpakete
 	packs = RepairPacks.new()
 	add_child(packs)
@@ -188,10 +204,10 @@ func _ready() -> void:
 	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
 	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
 	for b in city.buildings:
-		var landmark: bool = City.LANDMARKS.any(func(l): return l[2] == b.name)
+		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["exchange", "garage", "police", "fence", "home"] and landmark) or b.kind == "casino":
+		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
@@ -425,7 +441,7 @@ func _process(_delta: float) -> void:
 			_near_building = city.building_near(p, 10.0)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage", "home", "exchange", "casino"] and not busy:
+			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
@@ -460,6 +476,8 @@ func _process(_delta: float) -> void:
 			_enter_interior("home")
 		elif _zone == "exchange":
 			_open_exchange()
+		elif _zone == "clothes":
+			_open_clothes()
 		elif _zone == "casino":
 			_enter_interior("casino")
 		elif _zone == "steal":
@@ -540,9 +558,9 @@ func _open_crack() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
-	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange", "casino"]:
+	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
 		return "Geschlossen, solange die Polizei dich sucht"
-	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange", "casino"]:
+	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
@@ -567,6 +585,10 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Öffentlicher Parkplatz  ·  hier stehen viele Autos"
 		"park":
 			return "Park mit Brunnen"
+		"stunt":
+			return "Rampen zum Springen  ·  Anlauf nehmen!"
+		"clothes":
+			return "Kleiderladen  ·  neue Hemden kaufen und anziehen"
 	return "Bürogebäude"
 
 
@@ -764,6 +786,29 @@ func _open_exchange() -> void:
 	exchange_ui.closed.connect(_close_exchange)
 	add_child(exchange_ui)
 	hud.visible = false
+
+
+func _open_clothes() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	clothes_ui = ClothesUI.new()
+	clothes_ui.save = save
+	clothes_ui.changed.connect(func(): hud.set_money(save.money))
+	clothes_ui.shirt_changed.connect(func():
+		if walker:
+			walker.refresh_look()
+		hud.show_toast("Neues Hemd: %s" % GameSettings.SHIRT_NAMES[GameSettings.shirt], 2.5, Color(1.0, 0.6, 0.85)))
+	clothes_ui.closed.connect(_close_clothes)
+	add_child(clothes_ui)
+	hud.visible = false
+
+
+func _close_clothes() -> void:
+	if clothes_ui:
+		clothes_ui.queue_free()
+		clothes_ui = null
+	hud.visible = true
+	car.controls_enabled = true
 
 
 func _close_exchange() -> void:
@@ -1076,7 +1121,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null or poker_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

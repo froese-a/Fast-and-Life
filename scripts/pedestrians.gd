@@ -15,7 +15,7 @@ const PANTS := [Color(0.15, 0.15, 0.2), Color(0.25, 0.3, 0.45), Color(0.4, 0.35,
 var city: City
 var player: Node3D
 var main: Node
-var people: Array = []       # {node, axis ("x"/"z"), line, side, dir, pos, speed, flee, flee_dir}
+var people: Array = []       # {node, edge, s, side, dir, lat, pos, speed, flee, flee_dir}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -33,35 +33,34 @@ func _ready() -> void:
 
 ## Setzt einen Fußgänger auf ein zufälliges Gehwegstück in der Nähe des Spielers
 func _place(p: Dictionary, anywhere := false) -> void:
-	var center := player.global_position if player else city.node_pos(3, 3)
-	for t in 20:
-		var axis: String = "z" if _rng.randf() < 0.5 else "x"
-		var line: int = _rng.randi_range(0, (City.NX if axis == "z" else City.NZ) - 1)
+	var center := player.global_position if player else city.nodes[0]
+	for t in 30:
+		var ei := _rng.randi() % city.edges.size()
+		var e: Dictionary = city.edges[ei]
+		if e.kind != "street":
+			continue
+		var s := _rng.randf_range(4.0, e.len - 4.0)
 		var side := -1.0 if _rng.randf() < 0.5 else 1.0
-		var a := city.node_pos(0, 0)
-		var b := city.node_pos(City.NX - 1, City.NZ - 1)
-		var pos: Vector3
-		if axis == "z":
-			# Straße in Nord-Süd-Richtung: Gehweg bei x = Straße ± Abstand
-			var x := a.x + line * City.SPACING + side * WALK_OFFSET
-			var z := clampf(center.z + _rng.randf_range(-70, 70), a.z - 8.0, b.z + 8.0)
-			pos = Vector3(x, 0.03, z)
-		else:
-			var z2 := a.z + line * City.SPACING + side * WALK_OFFSET
-			var x2 := clampf(center.x + _rng.randf_range(-70, 70), a.x - 8.0, b.x + 8.0)
-			pos = Vector3(x2, 0.03, z2)
-		var d := pos.distance_to(Vector3(center.x, 0, center.z))
+		var pos := _walk_pos(ei, s, side, 0.0)
+		var d := pos.distance_to(Vector3(center.x, pos.y, center.z))
 		if d > NEAR - 10.0 or (not anywhere and d < 30.0):
 			continue
-		p.axis = axis
-		p.line = line
+		p.edge = ei
+		p.s = s
 		p.side = side
 		p.dir = -1.0 if _rng.randf() < 0.5 else 1.0
+		p.lat = 0.0
 		p.pos = pos
 		p.flee = 0.0
 		(p.node as Node3D).global_position = pos
 		return
 	(p.node as Node3D).visible = false
+
+
+## Punkt auf dem Gehweg: Straße ei, Bogenlänge s, Seite, seitlich verschoben um lat
+func _walk_pos(ei: int, s: float, side: float, lat: float) -> Vector3:
+	var ps: Dictionary = city.pose_at(ei, s)
+	return ps.pos + ps.right * (side * WALK_OFFSET + lat) + Vector3.UP * 0.03
 
 
 func _process(delta: float) -> void:
@@ -73,8 +72,6 @@ func _process(delta: float) -> void:
 	var threats := []
 	if main and main.car and not main.on_foot:
 		threats.append(main.car)
-	var a := city.node_pos(0, 0)
-	var b := city.node_pos(City.NX - 1, City.NZ - 1)
 	for p in people:
 		var n: Node3D = p.node
 		if not p.has("pos"):
@@ -95,7 +92,6 @@ func _process(delta: float) -> void:
 			ap.active = seen
 		if not seen:
 			continue
-		var fwd := Vector3(0, 0, p.dir) if p.axis == "z" else Vector3(p.dir, 0, 0)
 		var speed: float = p.speed
 		# Ausweichen: Auto kommt schnell näher
 		if p.flee <= 0.0:
@@ -105,26 +101,40 @@ func _process(delta: float) -> void:
 				rel.y = 0.0
 				if rel.length() < 9.0 and tv.length() > 3.0 and tv.normalized().dot(rel.normalized()) > 0.5:
 					p.flee = 1.4
-					var side := tv.cross(Vector3.UP).normalized()
-					p.flee_dir = side if side.dot(rel) > 0.0 else -side
+					var sd := tv.cross(Vector3.UP).normalized()
+					p.flee_dir = sd if sd.dot(rel) > 0.0 else -sd
+		var e: Dictionary = city.edges[p.edge]
+		var ps: Dictionary = city.pose_at(p.edge, p.s)
+		var fwd: Vector3 = ps.dir * p.dir
 		var move := fwd * speed
 		if p.flee > 0.0:
 			p.flee -= delta
 			move = p.flee_dir * 5.5
-		pos += move * delta
-		# Gehweg-Ende: an der Kreuzung umdrehen oder um die Ecke gehen
-		if p.axis == "z" and (pos.z < a.z - 10.0 or pos.z > b.z + 10.0):
-			p.dir = -p.dir
-		elif p.axis == "x" and (pos.x < a.x - 10.0 or pos.x > b.x + 10.0):
-			p.dir = -p.dir
-		# Nach dem Ausweichen zurück auf die Gehweglinie
-		if p.flee <= 0.0:
-			if p.axis == "z":
-				var lx: float = a.x + p.line * City.SPACING + p.side * WALK_OFFSET
-				pos.x = move_toward(pos.x, lx, delta * 1.5)
+			# seitliche Flucht als Verschiebung vom Gehweg merken
+			p.lat += (p.flee_dir as Vector3).dot(ps.right) * 5.5 * delta
+			p.s += (p.flee_dir as Vector3).dot(ps.dir) * 5.5 * delta
+		else:
+			p.s += speed * p.dir * delta
+			p.lat = move_toward(p.lat, 0.0, delta * 1.5)
+		# Ende des Gehwegs an der Kreuzung: um die Ecke auf die nächste Straße oder umdrehen
+		if p.s < 0.0 or p.s > e.len:
+			var at: int = e.a if p.s < 0.0 else e.b
+			var opts := []
+			for ei in city.node_edges[at]:
+				if ei != p.edge and city.edges[ei].kind == "street":
+					opts.append(ei)
+			if opts.is_empty():
+				p.dir = -p.dir
+				p.s = clampf(p.s, 0.0, e.len)
 			else:
-				var lz: float = a.z + p.line * City.SPACING + p.side * WALK_OFFSET
-				pos.z = move_toward(pos.z, lz, delta * 1.5)
+				var next: int = opts[_rng.randi() % opts.size()]
+				var ne: Dictionary = city.edges[next]
+				var travel_side: float = p.side * p.dir    # rechts oder links in Gehrichtung bleibt
+				p.edge = next
+				p.s = 0.5 if ne.a == at else ne.len - 0.5
+				p.dir = 1.0 if ne.a == at else -1.0
+				p.side = travel_side * p.dir
+		pos = _walk_pos(p.edge, clampf(p.s, 0.0, city.edges[p.edge].len), p.side, p.lat)
 		p.pos = pos
 		n.global_position = pos
 		var look := move if move.length() > 0.1 else fwd

@@ -34,6 +34,8 @@ func _open_area() -> void:
 			c.queue_free()
 	main.traffic = null
 	car.roads = null
+	# Freie Fläche: Häuser der Stadt für die Fahrmessungen ohne Kollision (Boden der Stadt ist eben)
+	main.city.set_collision_enabled(false)
 	car.place_at(Vector3(0, 0, -260), Vector3(0, 0, -1))
 
 
@@ -225,14 +227,28 @@ func _stvo_setup() -> void:
 		c.set_process(false)
 		c.set_meta("frozen", true)
 	c.light_phase = 2
-	var n := c.node_pos(1, 2)
-	car.place_at(n + Vector3(-City.LANE, 0, 40), Vector3(0, 0, -1))
-	log_data["stvo_limit_city"] = main.stvo.limit_at(n + Vector3(0, 0, 20))
+	# Eine Ampelkreuzung mit gerader Zufahrt in Nord-Süd-Richtung suchen
+	var ap := {}
+	for n in c.light_nodes:
+		for ei in c.node_edges[n]:
+			var e: Dictionary = c.edges[ei]
+			if e.kind != "street" or e.len < 70.0 or e.bridge.x >= 0.0:
+				continue
+			var a: Dictionary = c.approach_pose(n, ei, 40.0)
+			var near: Dictionary = c.approach_pose(n, ei, 12.0)
+			if a.axis == "ns" and a.dir.dot(near.dir) > 0.98 and absf(a.dir.z) > 0.9:
+				ap = a
+				break
+		if not ap.is_empty():
+			break
+	car.place_at(ap.pos, ap.dir)
+	log_data["stvo_limit_city"] = main.stvo.limit_at(ap.pos)
 	log_data["stvo_limit_track"] = main.stvo.limit_at(track.sample(10.0).pos)
 	log_data["stvo_fine_26_over"] = StVO.speeding_fine(26)
 
 
 func _start_lap() -> void:
+	main.city.set_collision_enabled(true)
 	car.roads = main
 	var s := track.sample(track.length - 30.0)
 	car.place_at(s.pos, s.dir)

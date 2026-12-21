@@ -132,6 +132,7 @@ func show_car(id: String, tune := {}, damage := 0.0) -> void:
 	_car = Car.new()
 	_car.model_id = id
 	_car.is_player = false
+	_car.high_detail = true
 	_car.tune = tune
 	_car.damage = damage
 	_car.freeze = true

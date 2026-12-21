@@ -3,6 +3,48 @@ extends RefCounted
 ## Hilfen für die 3D-Automodelle (Kenney Car Kit, CC0).
 
 const PAINT_SHADER := preload("res://scripts/car_paint.gdshader")
+## Realistisches Automodell (Khronos Car Concept, CC BY 4.0, aufbereitet mit tools/build_concept_car.gd).
+## Alle Autos nutzen es, in eigener Größe und Farbe. Die leichte Version ist für Verkehr und Bots.
+const REAL_PAINT_SHADER := preload("res://scripts/car_paint_real.gdshader")
+const REAL := "res://assets/models/cars/concept.glb"
+const REAL_LITE := "res://assets/models/cars/concept_lite.glb"
+
+
+## Pfad zum Automodell: detail = volles Modell mit Innenraum und Bremsen
+static func car_path(detail := true) -> String:
+	return REAL if detail else REAL_LITE
+
+
+static func is_real(scene: Node) -> bool:
+	return scene.find_child("chassis", true, false) != null
+
+
+## Eigene Kopie eines Materials der Karosserie (z. B. "Paint", "Brakelight") an allen Stellen einsetzen
+static func real_material(scene: Node, mat_name: String) -> StandardMaterial3D:
+	var out: StandardMaterial3D = null
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		for si in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(si) as StandardMaterial3D
+			if m and m.resource_name == mat_name:
+				if out == null:
+					out = m.duplicate()
+				mi.set_surface_override_material(si, out)
+	return out
+
+
+## Lackfarbe auf das realistische Modell (mit Schmutz und Beulen wie beim alten Lack)
+static func real_paint(scene: Node, col: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = REAL_PAINT_SHADER
+	m.set_shader_parameter("paint", col)
+	var found := false
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		for si in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(si)
+			if sm and sm.resource_name == "Paint":
+				mi.set_surface_override_material(si, m)
+				found = true
+	return m if found else null
 
 
 ## Umriss eines Modells (alle Meshes zusammen), in Modell-Koordinaten

@@ -35,6 +35,8 @@ var damage := 0.0
 signal damaged(amount: float)
 var _prev_vel := Vector3.ZERO
 var _paint: ShaderMaterial
+var _real_brake: StandardMaterial3D     ## Rücklichter beim realistischen Modell
+var high_detail := false                ## volles Modell auch ohne Spieler (Autohaus, Garage)
 var _model: Node3D
 var fuel_capacity := 45.0
 var fuel := 45.0                 ## Liter im Tank
@@ -50,6 +52,7 @@ var _police_red: MeshInstance3D
 var _police_blue: MeshInstance3D
 var _mat_police_red: StandardMaterial3D
 var _mat_police_blue: StandardMaterial3D
+var _mat_police_off: StandardMaterial3D
 var siren_on := false
 var top_speed_scale := 1.0    ## Bots: etwas langsamer oder schneller
 
@@ -141,7 +144,8 @@ func _ready() -> void:
 func _build_body() -> void:
 	var m := CarData.get_model(model_id)
 	# 3D-Modell laden (Kenney Car Kit, CC0) und auf die Länge aus CarData bringen
-	var scene: Node3D = load("res://assets/models/cars/%s.glb" % m.mesh).instantiate()
+	var scene: Node3D = load(CarModel.car_path(is_player or high_detail)).instantiate()
+	var real := CarModel.is_real(scene)
 	var box := CarModel.aabb(scene)
 	var sc: float = m.size.z / box.size.z
 	_scale = sc
@@ -154,13 +158,18 @@ func _build_body() -> void:
 	_height = box.size.y * sc
 
 	# Lack: Grundfarbe des Modells wird durch die eigene Farbe ersetzt
-	_paint = CarModel.paint_material(scene, m.key)
-	_update_damage_look()
-	for part in ["body", "spoiler"]:
-		var mi := scene.find_child(part, true, false) as MeshInstance3D
-		if mi:
-			mi.material_override = _paint
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if real:
+		_paint = CarModel.real_paint(scene, m.color)
+		_real_brake = CarModel.real_material(scene, "Brakelight")
+		_update_damage_look()
+	else:
+		_paint = CarModel.paint_material(scene, m.key)
+		_update_damage_look()
+		for part in ["body", "spoiler"]:
+			var mi := scene.find_child(part, true, false) as MeshInstance3D
+			if mi:
+				mi.material_override = _paint
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 	# Scheinwerfer, Rücklichter, Blinker (leuchtende Flächen vor dem Modell)
 	var head := StandardMaterial3D.new()
@@ -178,6 +187,11 @@ func _build_body() -> void:
 	_mat_brake_on.emission_energy_multiplier = 4.0
 	_mat_blink_off = StandardMaterial3D.new()
 	_mat_blink_off.albedo_color = Color(0.4, 0.25, 0.05)
+	if real:
+		# Blinker aus: unsichtbar (das Modell hat eigene Leuchten)
+		_mat_blink_off = StandardMaterial3D.new()
+		_mat_blink_off.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_blink_off.albedo_color = Color(0, 0, 0, 0)
 	_mat_blink_on = StandardMaterial3D.new()
 	_mat_blink_on.albedo_color = Color(1, 0.6, 0.1)
 	_mat_blink_on.emission_enabled = true
@@ -187,8 +201,9 @@ func _build_body() -> void:
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
 	var ly := 0.3 * sc + (_height - 0.3 * sc) * 0.3
 	for side in [1, -1]:
-		_add_box(Vector3(_hw * 0.32, 0.1, 0.03), Vector3(side * _hw * 0.55, ly, _hl + 0.005), head)
-		_brake_lights.append(_add_box(Vector3(_hw * 0.32, 0.09, 0.03), Vector3(side * _hw * 0.55, ly + 0.04, -_hl - 0.005), _mat_brake_off))
+		if not real:
+			_add_box(Vector3(_hw * 0.32, 0.1, 0.03), Vector3(side * _hw * 0.55, ly, _hl + 0.005), head)
+			_brake_lights.append(_add_box(Vector3(_hw * 0.32, 0.09, 0.03), Vector3(side * _hw * 0.55, ly + 0.04, -_hl - 0.005), _mat_brake_off))
 		var bf := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly, _hl - 0.01), _mat_blink_off)
 		var br := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly + 0.04, -_hl + 0.01), _mat_blink_off)
 		if side == 1:
@@ -208,8 +223,11 @@ func _build_body() -> void:
 
 	# Blaulicht auf dem Dach für Streifenwagen
 	if model_id == "police":
-		_police_red = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(0.22, _height - 0.03, 0.0), _mat_blink_off)
-		_police_blue = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(-0.22, _height - 0.03, 0.0), _mat_blink_off)
+		_mat_police_off = StandardMaterial3D.new()
+		_mat_police_off.albedo_color = Color(0.15, 0.15, 0.18)
+		_mat_police_off.roughness = 0.3
+		_police_red = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(0.22, _height - 0.03, 0.0), _mat_police_off)
+		_police_blue = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(-0.22, _height - 0.03, 0.0), _mat_police_off)
 		_mat_police_red = StandardMaterial3D.new()
 		_mat_police_red.albedo_color = Color(1, 0.1, 0.1)
 		_mat_police_red.emission_enabled = true
@@ -246,11 +264,14 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 func _build_wheels() -> void:
 	var sc := _scale
 	var radius := 0.3 * sc
+	var real := CarModel.is_real(_model)
 	var rest := 0.16
 	for node in _model.get_children():
 		if not String(node.name).begins_with("wheel"):
 			continue
 		var wn := node as Node3D
+		if real:
+			radius = CarModel.aabb(wn).size.y * 0.5 * sc
 		var mp: Vector3 = _model.transform * wn.position
 		var front: bool = mp.z > 0.0
 		var w := VehicleWheel3D.new()
@@ -446,9 +467,9 @@ func _on_hit(_body: Node) -> void:
 
 
 func _update_damage_look() -> void:
+	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
 	if _paint == null:
 		return
-	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
 	_paint.set_shader_parameter("paint", base)
 	var dmg := clampf(damage / 100.0, 0.0, 1.0)
 	_paint.set_shader_parameter("dirt", dmg * 0.12)
@@ -501,6 +522,9 @@ func _update_gearbox(v_fwd: float, gas: float, brake_in: float) -> void:
 	var braking_now := (not reverse_mode and brake_in > 0.1) or (reverse_mode and gas > 0.1) or _handbrake_now
 	for m in _brake_lights:
 		m.material_override = _mat_brake_on if braking_now else _mat_brake_off
+	if _real_brake:
+		_real_brake.emission = Color(1, 0.04, 0.03) if braking_now else Color(0.6, 0.02, 0.02)
+		_real_brake.emission_energy_multiplier = 4.0 if braking_now else 0.5
 
 
 func _check_upside_down(delta: float) -> void:
@@ -525,8 +549,8 @@ func _process(delta: float) -> void:
 		m.material_override = _mat_blink_on if on and (blinker == 1 or blinker == 2) else _mat_blink_off
 	if _police_red:
 		var fast := fmod(_blink_time, 0.3) < 0.15
-		_police_red.material_override = _mat_police_red if siren_on and fast else _mat_blink_off
-		_police_blue.material_override = _mat_police_blue if siren_on and not fast else _mat_blink_off
+		_police_red.material_override = _mat_police_red if siren_on and fast else _mat_police_off
+		_police_blue.material_override = _mat_police_blue if siren_on and not fast else _mat_police_off
 
 
 func _player_toggles() -> void:

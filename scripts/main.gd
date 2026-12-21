@@ -378,7 +378,7 @@ func _process(_delta: float) -> void:
 		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
-		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", "res://assets/models/cars/%s.glb" % CarData.get_model(sid).mesh)
+		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(false))
 	elif _zone == "race":
 		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten")
 	elif not _near_building.is_empty():

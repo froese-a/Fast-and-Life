@@ -143,22 +143,27 @@ class TrafficCar extends AnimatableBody3D:
 				kind = k
 				break
 		model_id = kind[4]
-		var scene: Node3D = load("res://assets/models/cars/%s.glb" % kind[0]).instantiate()
+		var scene: Node3D = load(CarModel.car_path(false)).instantiate()
 		var box := CarModel.aabb(scene)
 		var sc: float = kind[2] / box.size.z
 		scene.scale = Vector3.ONE * sc
 		scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
 		add_child(scene)
-		if kind[1] != "":
-			var col := Color.from_hsv(rng.randf(), rng.randf_range(0.2, 0.8), rng.randf_range(0.35, 0.9))
-			if kind[0] == "suv-luxury":
-				col = Color(0.95, 0.95, 0.95) if rng.randf() < 0.5 else Color(0.05, 0.05, 0.06)
-			paint = col
-			var mat := CarModel.paint_material(scene, kind[1])
-			mat.set_shader_parameter("paint", col)
-			var body := scene.find_child("body", true, false) as MeshInstance3D
-			if body:
-				body.material_override = mat
+		# Lackfarben wie im echten Stadtverkehr: viel Weiß, Schwarz, Silber, Grau, ab und zu Farbe
+		var col := Color(0.85, 0.85, 0.86)
+		match kind[0]:
+			"taxi":
+				col = Color(0.98, 0.72, 0.05)
+			"delivery":
+				col = Color(0.93, 0.93, 0.92)
+			"truck":
+				col = Color(0.2, 0.22, 0.25)
+			_:
+				var real_cols := [Color(0.92, 0.92, 0.92), Color(0.03, 0.03, 0.035), Color(0.55, 0.56, 0.58),
+					Color(0.25, 0.26, 0.28), Color(0.5, 0.04, 0.05), Color(0.06, 0.14, 0.35), Color(0.42, 0.36, 0.28)]
+				col = real_cols[rng.randi() % real_cols.size()]
+		paint = col
+		CarModel.real_paint(scene, col)
 		var size := box.size * sc
 		var cs := CollisionShape3D.new()
 		var shape := BoxShape3D.new()

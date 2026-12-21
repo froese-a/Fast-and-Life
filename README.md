@@ -114,3 +114,7 @@ Automatischer Fahrtest: `godot --headless --fixed-fps 120 -s tests/drive_test.gd
 ## Grafik-Quellen
 
 Die 3D-Modelle für Autos, Hochhäuser, Palmen, Kakteen und Felsen stammen von **Kenney** (www.kenney.nl): Car Kit, City Kit Commercial und Nature Kit. Sie stehen unter **CC0** (frei nutzbar, auch kommerziell). Die Lizenztexte liegen in `assets/models/*/License.txt`. Danke, Kenney!
+
+Alle Autos nutzen das realistische Modell **Car Concept** aus den Khronos glTF Sample Assets (Grundlage: „Free Concept Car 004“ von Unity Fan, aufbereitet von Eric Chadwick), Lizenz **CC BY 4.0**, ohne Khronos-Logos. Details in `assets/models/cars/CREDITS.md`.
+
+Die Spielfiguren sind aus **Quaternius** „Ultimate Modular Characters“ (CC0).

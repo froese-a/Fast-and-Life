@@ -13,7 +13,7 @@ var nav: Navigation
 var crime: Crime
 var markers: Array = []
 
-const WORLD := Rect2(-420, -960, 820, 1180)   # x, z Bereich der Karte
+const WORLD := Rect2(-760, -1000, 1520, 1900)   # x, z Bereich der Karte
 
 var _canvas: Control
 var _hint: Label
@@ -169,6 +169,8 @@ func _update_hint() -> void:
 
 
 var _zoom := 1.0
+var _terrain_tex: ImageTexture
+var boats: Boats
 var _center := WORLD.get_center()
 var _touches := {}          ## Finger-Index -> Position
 var _pinch_dist := 0.0
@@ -313,6 +315,9 @@ func _draw_map() -> void:
 	# Wüste
 	var tl := _to_screen(WORLD.position)
 	_canvas.draw_rect(Rect2(tl, WORLD.size * sc), Color(0.45, 0.35, 0.24, 0.5))
+	if _terrain_tex == null:
+		_terrain_tex = Terrain.overview_texture()
+	_canvas.draw_texture_rect(_terrain_tex, Rect2(_to_screen(Vector2(Terrain.X0, Terrain.Z0)), Vector2(Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) * sc), false)
 	if crime != null and crime.wanted > 0:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.8, 0.05, 0.05, 0.28))
 	if city:
@@ -343,6 +348,12 @@ func _draw_map() -> void:
 			rp.append(_to_screen(Vector2(p.x, p.z)))
 		_canvas.draw_polyline(rp, Color(0.2, 1, 0.35), road_w + 3.0)
 		_canvas.draw_circle(_to_screen(Vector2(nav.target.x, nav.target.z)), 10.0, Color(0.2, 1, 0.35))
+	if boats:
+		for b in boats.list:
+			if is_instance_valid(b) and b.kind == "rental":
+				var bp := _to_screen(Vector2(b.global_position.x, b.global_position.z))
+				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0.4, 0.9, 1.0))
+				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.7), false, 2.0)
 	# Orte mit Namen
 	var font := ThemeDB.fallback_font
 	for m in markers:

@@ -199,6 +199,10 @@ func _physics_process(delta: float) -> void:
 	for c in cops:
 		if is_instance_valid(c):
 			nearest = minf(nearest, c.global_position.distance_to(player.global_position))
+	var boat_d := INF
+	if main.boats != null:
+		boat_d = main.boats.nearest_police(player.global_position)
+		nearest = minf(nearest, boat_d)
 	if nearest <= LOSE_DIST:
 		_seen = true
 	# Abhängen geht erst, wenn dich die Polizei einmal gesehen hat (oder nach 30 s)
@@ -211,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_out_of_sight = 0.0
 	# Erwischt: Streifenwagen direkt dran und du stehst fast
-	if nearest < BUST_DIST and absf(player.speed_kmh) < 8.0:
+	if (nearest < BUST_DIST or boat_d < 16.0) and absf(player.speed_kmh) < 8.0:
 		_bust_time += delta
 		if _bust_time > 2.5:
 			_busted()
@@ -226,6 +230,8 @@ func busted_progress() -> float:
 
 
 func _busted() -> void:
+	if main.riding != null:
+		main.force_exit_boat()
 	var fine := 500 * wanted
 	busts += 1
 	_bust_time = 0.0

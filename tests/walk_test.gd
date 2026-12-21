@@ -19,7 +19,7 @@ func _process(_d: float) -> bool:
 		10:
 			main.hud._help.visible = false
 			main._exit_car()
-			main.walker.global_position = Vector3(500, 0.5, 500)
+			main.walker.global_position = Vector3(-50, 0.5, 60)
 			main.walker.rotation.y = 0.0
 		30:
 			start = main.walker.global_position

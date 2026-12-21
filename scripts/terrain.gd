@@ -1,0 +1,301 @@
+class_name Terrain
+extends Node3D
+## Gelände: flach in Stadt und Rennstrecke, außen Hügel und Berge, dazu Seen und Flüsse.
+## Höhe und Wasser lassen sich überall mit Terrain.height() und Terrain.depth() abfragen.
+
+const WATER_Y := -0.6
+const X0 := -1200.0
+const X1 := 1200.0
+const Z0 := -1300.0
+const Z1 := 1100.0
+const STEP := 10.0
+const BED := -4.5
+
+## Seen: Mitte, Radius in x, Radius in z
+const LAKES := [
+	[Vector2(560, -250), 150.0, 105.0],
+	[Vector2(-560, 250), 125.0, 90.0],
+	[Vector2(380, 640), 85.0, 60.0],
+	[Vector2(-300, 820), 90.0, 65.0],
+]
+## Flüsse: Punkte, halbe Breite
+const RIVERS := [
+	[[Vector2(860, -800), Vector2(760, -600), Vector2(660, -420), Vector2(590, -300)], 15.0],
+	[[Vector2(530, -150), Vector2(470, 50), Vector2(420, 250), Vector2(395, 420), Vector2(380, 590)], 15.0],
+	[[Vector2(-860, -250), Vector2(-700, -60), Vector2(-600, 140)], 14.0],
+	[[Vector2(-530, 320), Vector2(-450, 500), Vector2(-390, 700), Vector2(-320, 780)], 14.0],
+]
+## Flache Zonen (Stadt, Rennstrecke, Zubringer): Rect2 mit Rand
+const FLAT := [
+	Rect2(-410, -970, 740, 640),
+	Rect2(-280, -240, 580, 520),
+	Rect2(0, -340, 160, 120),
+]
+
+static var _noise: FastNoiseLite
+static var _warp: FastNoiseLite
+static var _grid := PackedFloat32Array()
+static var _nx := 0
+static var _nz := 0
+
+
+static func _init_noise() -> void:
+	if _noise != null:
+		return
+	_noise = FastNoiseLite.new()
+	_noise.seed = 77
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_noise.fractal_octaves = 4
+	_noise.frequency = 0.0042
+	_warp = FastNoiseLite.new()
+	_warp.seed = 5
+	_warp.frequency = 0.011
+
+
+static func _flat_dist(x: float, z: float) -> float:
+	var best := INF
+	for r: Rect2 in FLAT:
+		var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
+		var dz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
+		best = minf(best, sqrt(dx * dx + dz * dz))
+	return best
+
+
+static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+## Abstand zum Wasserrand (negativ = im Wasserbecken)
+static func water_dist(x: float, z: float) -> float:
+	var w := Vector2(_warp.get_noise_2d(x, z), _warp.get_noise_2d(z + 400.0, x - 300.0)) * 38.0
+	var p := Vector2(x, z) + w
+	var best := INF
+	for l in LAKES:
+		var c: Vector2 = l[0]
+		var q := (p - c)
+		var r := sqrt(q.x * q.x / (l[1] * l[1]) + q.y * q.y / (l[2] * l[2]))
+		best = minf(best, (r - 1.0) * minf(l[1], l[2]))
+	for rv in RIVERS:
+		var pts: Array = rv[0]
+		for i in pts.size() - 1:
+			best = minf(best, _seg_dist(p, pts[i], pts[i + 1]) - float(rv[1]))
+	return best
+
+
+static func _compute(x: float, z: float) -> float:
+	_init_noise()
+	var d := _flat_dist(x, z)
+	var h := 0.0
+	if d > 0.0:
+		var amp := smoothstep(30.0, 240.0, d)
+		var val := _noise.get_noise_2d(x, z) * 0.5 + 0.5
+		h = amp * (6.0 + 95.0 * pow(clampf(val, 0.0, 1.0), 2.2))
+		var e := minf(minf(x - X0, X1 - x), minf(z - Z0, Z1 - z))
+		h += smoothstep(260.0, 40.0, e) * 140.0
+	var dw := water_dist(x, z)
+	if dw < 80.0:
+		h *= smoothstep(8.0, 80.0, dw)
+		var t := 1.0 - smoothstep(-2.0, 14.0, dw)
+		h = lerpf(h, BED, t)
+	return h
+
+
+## Höhe des Geländes an einer Stelle (aus dem fertigen Gitter, sonst berechnet)
+static func height(x: float, z: float) -> float:
+	if _grid.is_empty():
+		return _compute(x, z)
+	var fx := clampf((x - X0) / STEP, 0.0, _nx - 1.001)
+	var fz := clampf((z - Z0) / STEP, 0.0, _nz - 1.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var a := _grid[iz * _nx + ix]
+	var b := _grid[iz * _nx + ix + 1]
+	var c := _grid[(iz + 1) * _nx + ix]
+	var e := _grid[(iz + 1) * _nx + ix + 1]
+	return lerpf(lerpf(a, b, tx), lerpf(c, e, tx), tz)
+
+
+## Wassertiefe an einer Stelle (0 = trocken)
+static func depth(x: float, z: float) -> float:
+	return maxf(WATER_Y - height(x, z), 0.0)
+
+
+static func is_water(x: float, z: float) -> bool:
+	return height(x, z) < WATER_Y
+
+
+func _ready() -> void:
+	_init_noise()
+	_nx = int((X1 - X0) / STEP) + 1
+	_nz = int((Z1 - Z0) / STEP) + 1
+	_grid.resize(_nx * _nz)
+	for iz in _nz:
+		for ix in _nx:
+			_grid[iz * _nx + ix] = _compute(X0 + ix * STEP, Z0 + iz * STEP)
+	_build_mesh()
+	_build_collision()
+	_build_water()
+
+
+func _build_mesh() -> void:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	verts.resize(_nx * _nz)
+	norms.resize(_nx * _nz)
+	cols.resize(_nx * _nz)
+	for iz in _nz:
+		for ix in _nx:
+			var i := iz * _nx + ix
+			var h := _grid[i]
+			var x := X0 + ix * STEP
+			var z := Z0 + iz * STEP
+			verts[i] = Vector3(x, h, z)
+			var hl := _grid[iz * _nx + maxi(ix - 1, 0)]
+			var hr := _grid[iz * _nx + mini(ix + 1, _nx - 1)]
+			var hu := _grid[maxi(iz - 1, 0) * _nx + ix]
+			var hd := _grid[mini(iz + 1, _nz - 1) * _nx + ix]
+			var n := Vector3(hl - hr, 2.0 * STEP, hu - hd).normalized()
+			norms[i] = n
+			cols[i] = _color(x, z, h, n)
+	for iz in _nz - 1:
+		for ix in _nx - 1:
+			var a := iz * _nx + ix
+			var b := a + 1
+			var c := a + _nx
+			var d := c + 1
+			idx.append_array([a, c, b, b, c, d])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = Gfx.surface_material(true, Color.WHITE, true)
+	mi.custom_aabb = AABB(Vector3(X0, -10, Z0), Vector3(X1 - X0, 300, Z1 - Z0))
+	add_child(mi)
+
+
+func _color(x: float, z: float, h: float, n: Vector3) -> Color:
+	var sand := Color(0.74, 0.58, 0.42)
+	if h == 0.0 and _flat_dist(x, z) == 0.0:
+		return sand
+	var c := sand
+	var slope := 1.0 - n.y
+	var rock := Color(0.55, 0.43, 0.34).lerp(Color(0.46, 0.41, 0.38), clampf(h / 110.0, 0.0, 1.0))
+	c = c.lerp(rock, clampf(h / 25.0 + slope * 2.5, 0.0, 1.0))
+	if h > 115.0:
+		c = c.lerp(Color(0.86, 0.86, 0.88), clampf((h - 115.0) / 35.0, 0.0, 0.85))   # Schnee auf den Gipfeln
+	if h < 6.0:
+		var dw := water_dist(x, z)
+		if dw < 45.0:
+			c = c.lerp(Color(0.46, 0.55, 0.30), clampf((45.0 - dw) / 30.0, 0.0, 0.8) * (1.0 - slope * 2.0))   # Grün am Ufer
+	if h < WATER_Y:
+		c = c.lerp(Color(0.4, 0.36, 0.28), 0.8)
+	return c
+
+
+func _build_collision() -> void:
+	# Dreiecksnetz-Kollision (HeightMapShape3D wird von Jolt bei dieser Größe falsch gelesen)
+	var tris := PackedVector3Array()
+	tris.resize((_nx - 1) * (_nz - 1) * 6)
+	var k := 0
+	for iz in _nz - 1:
+		for ix in _nx - 1:
+			var a := Vector3(X0 + ix * STEP, _grid[iz * _nx + ix], Z0 + iz * STEP)
+			var b := Vector3(a.x + STEP, _grid[iz * _nx + ix + 1], a.z)
+			var c := Vector3(a.x, _grid[(iz + 1) * _nx + ix], a.z + STEP)
+			var d := Vector3(a.x + STEP, _grid[(iz + 1) * _nx + ix + 1], a.z + STEP)
+			tris[k] = a
+			tris[k + 1] = c
+			tris[k + 2] = b
+			tris[k + 3] = b
+			tris[k + 4] = c
+			tris[k + 5] = d
+			k += 6
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(tris)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	var body := StaticBody3D.new()
+	body.add_child(cs)
+	add_child(body)
+
+
+func _build_water() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var any := false
+	for iz in _nz - 1:
+		for ix in _nx - 1:
+			var a := _grid[iz * _nx + ix]
+			var b := _grid[iz * _nx + ix + 1]
+			var c := _grid[(iz + 1) * _nx + ix]
+			var d := _grid[(iz + 1) * _nx + ix + 1]
+			if minf(minf(a, b), minf(c, d)) >= WATER_Y:
+				continue
+			any = true
+			var x := X0 + ix * STEP
+			var z := Z0 + iz * STEP
+			for v in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+				st.add_vertex(Vector3(x + v.x * STEP, WATER_Y, z + v.y * STEP))
+	if not any:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/water.gdshader")
+	m.set_shader_parameter("noise_nrm", Gfx.noise_textures()[1])
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Kleines Übersichtsbild für die große Karte (Wasser blau, Berge schattiert)
+static func overview_texture() -> ImageTexture:
+	var img := Image.create(_nx, _nz, false, Image.FORMAT_RGBA8)
+	for iz in _nz:
+		for ix in _nx:
+			var h := _grid[iz * _nx + ix]
+			var col: Color
+			if h < WATER_Y:
+				col = Color(0.14, 0.38, 0.6, 0.9) if h > -3.0 else Color(0.1, 0.3, 0.5, 0.9)
+			else:
+				var hl := _grid[iz * _nx + maxi(ix - 1, 0)]
+				var hr := _grid[iz * _nx + mini(ix + 1, _nx - 1)]
+				var hu := _grid[maxi(iz - 1, 0) * _nx + ix]
+				var hd := _grid[mini(iz + 1, _nz - 1) * _nx + ix]
+				var shade := clampf(0.5 + ((hl - hr) * 0.6 + (hu - hd) * 0.4) * 0.03, 0.2, 0.85)
+				col = Color(0.45, 0.35, 0.24).lerp(Color(0.62, 0.58, 0.52), clampf(h / 120.0, 0.0, 1.0)) * (0.55 + shade * 0.7)
+				col.a = 0.6
+			img.set_pixel(ix, iz, col)
+	return ImageTexture.create_from_image(img)
+
+
+## Wasserfelder im Umkreis (für die Minikarte): Liste von Mittelpunkten (x, z)
+static func water_cells(center: Vector2, radius: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if _grid.is_empty():
+		return out
+	var ix0 := maxi(int((center.x - radius - X0) / STEP), 0)
+	var ix1 := mini(int((center.x + radius - X0) / STEP) + 1, _nx - 2)
+	var iz0 := maxi(int((center.y - radius - Z0) / STEP), 0)
+	var iz1 := mini(int((center.y + radius - Z0) / STEP) + 1, _nz - 2)
+	for iz in range(iz0, iz1 + 1):
+		for ix in range(ix0, ix1 + 1):
+			var i := iz * _nx + ix
+			if _grid[i] < WATER_Y and _grid[i + 1] < WATER_Y and _grid[i + _nx] < WATER_Y and _grid[i + _nx + 1] < WATER_Y:
+				out.append(Vector2(X0 + ix * STEP, Z0 + iz * STEP))
+	return out

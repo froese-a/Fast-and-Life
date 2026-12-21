@@ -16,7 +16,7 @@ func _process(_d: float) -> bool:
 			main.hud._touch_root.visible = true
 			main._exit_car()
 			main.hud._layout_touch()
-			main.walker.global_position = Vector3(500, 0.5, 500)
+			main.walker.global_position = Vector3(-50, 0.5, 60)
 			var wall := StaticBody3D.new()
 			var mi := MeshInstance3D.new()
 			var bm := BoxMesh.new()

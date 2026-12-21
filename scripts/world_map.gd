@@ -13,6 +13,7 @@ var nav: Navigation
 var crime: Crime
 var markers: Array = []
 
+const MARKER_PX := 30.0   ## Größe der Orts-Symbole auf der Karte
 const WORLD := Rect2(-800, -1120, 1600, 2020)   # x, z Bereich der Karte
 
 var _canvas: Control
@@ -182,6 +183,14 @@ var _press_time := 0
 var _moved := false
 
 
+## Symbol (siehe ActionIcon) für eine Gebäude- oder Ortsart
+static func icon_kind(kind: String) -> String:
+	match kind:
+		"stunt":
+			return "jump"
+	return kind
+
+
 func _scale() -> float:
 	var s := _canvas.size
 	# Die Karte füllt immer den ganzen Bereich: nichts außerhalb der Karte ist zu sehen
@@ -340,6 +349,17 @@ func _draw_map() -> void:
 			for q in City.building_corners(bd):
 				poly.append(_to_screen(q))
 			_canvas.draw_colored_polygon(poly, col)
+		# Kleine Symbole auf allen übrigen Gebäuden, sobald weit genug hineingezoomt ist
+		for bd in city.buildings:
+			if bd.get("on_map", false):
+				continue
+			var px: float = minf(bd.rect.size.x, bd.rect.size.y) * sc * 0.8
+			if px < 13.0:
+				continue
+			var bc: Vector2 = _to_screen(bd.rect.get_center())
+			if not Rect2(Vector2.ZERO, _canvas.size).grow(20.0).has_point(bc):
+				continue
+			ActionIcon.paint(_canvas, bc, minf(px, 30.0), icon_kind(bd.kind), Color(0.62, 0.64, 0.7))
 		if _roads.is_empty():
 			_roads = city.road_lines()
 		for line: PackedVector2Array in _roads:
@@ -374,10 +394,10 @@ func _draw_map() -> void:
 	for m in markers:
 		var mp: Vector3 = m.pos
 		var sp := _to_screen(Vector2(mp.x, mp.z))
-		_canvas.draw_circle(sp, 10.0, m.color)
-		_canvas.draw_arc(sp, 10.0, 0, TAU, 20, Color(0, 0, 0, 0.7), 2.0)
+		_canvas.draw_circle(sp, MARKER_PX * 0.5 + 1.5, Color(0, 0, 0, 0.55))
+		ActionIcon.paint(_canvas, sp, MARKER_PX, icon_kind(m.get("kind", "")), m.color)
 		if _has_sel and mp.distance_to(_sel_pos) < 12.0:
-			_canvas.draw_arc(sp, 16.0, 0, TAU, 24, Color(1, 1, 1), 3.0)
+			_canvas.draw_arc(sp, MARKER_PX * 0.5 + 5.0, 0, TAU, 32, Color(1, 1, 1), 3.0)
 	# Spieler
 	if player:
 		var pp := _to_screen(Vector2(player.global_position.x, player.global_position.z))

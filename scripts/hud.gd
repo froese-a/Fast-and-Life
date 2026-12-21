@@ -21,6 +21,7 @@ var _climb_visible := false
 var _stamina_bar: Control
 var stamina := 1.0
 var _pause_btn: Button
+var phone: Phone      ## Handy mit Börsennachrichten
 signal pause_pressed
 var _money: Label
 var _race: Label
@@ -148,6 +149,8 @@ func touch_active() -> bool:
 ## Liegt ein Touch-Punkt auf einem Button, Pedal oder der Minikarte?
 func is_on_touch_control(pos: Vector2) -> bool:
 	if minimap and minimap.get_global_rect().has_point(pos):
+		return true
+	if phone and phone.touch_rect().grow(6.0).has_point(pos):
 		return true
 	if _action_icon.visible and _action_icon.get_global_rect().grow(10.0).has_point(pos):
 		return true
@@ -694,6 +697,8 @@ func _build_touch() -> void:
 	_pause_btn.add_theme_stylebox_override("pressed", psb)
 	_pause_btn.pressed.connect(func(): pause_pressed.emit())
 	add_child(_pause_btn)
+	phone = Phone.new()
+	add_child(phone)
 	for entry in [["left", "steer_left"], ["right", "steer_right"]]:
 		var sb3 := TouchScreenButton.new()
 		sb3.texture_normal = _make_icon(entry[0], 130, false)
@@ -794,8 +799,9 @@ func _layout_minimap() -> void:
 		return
 	var d := 170.0 if _show_touch else 200.0
 	_pause_btn.position = Vector2(16 + d + 10, 20)
+	phone.position = Vector2(16 + d + 10, 20 + 70)
 	if missions_badge:
-		missions_badge.position = _pause_btn.position + Vector2(0, 74)
+		missions_badge.position = phone.position + Vector2(0, 70)
 	minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	minimap.offset_left = 16
 	minimap.offset_right = 16 + d

@@ -131,6 +131,27 @@ static func build_environment(parent: Node) -> void:
 	parent.add_child(sun)
 	Gfx.sun = sun
 	apply_time(GameSettings.time_of_day)
+	if is_mobile():
+		_mobile_quality(parent, env, sun)
+
+
+## Läuft das Spiel auf einem Handy oder Tablet (auch im Browser)?
+static func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+## Sparsamere Grafik fürs Handy: 3D-Bild in etwas geringerer Auflösung (die Anzeigen bleiben scharf),
+## Schatten nur in der Nähe und in einer Stufe, kleinere Schattenkarte, kein Nachleuchten.
+static func _mobile_quality(parent: Node, env: Environment, sun: DirectionalLight3D) -> void:
+	var vp := parent.get_viewport()
+	if vp:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = 0.7
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 70.0
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	env.glow_enabled = false
 
 
 ## Tageszeit: 0 = morgens (tief stehende Sonne, warmes Licht), 1 = mittags (hoch, hell),

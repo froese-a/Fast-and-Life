@@ -96,10 +96,12 @@ func _process(_d: float) -> bool:
 			main._enter_own_car()
 			main.car.place_at(Vector3(540, 0, -250), Vector3(0, 0, 1))
 		1900:
-			var dd := Terrain.depth(main.car.global_position.x, main.car.global_position.z)
-			print("Auto nach 5 s im Wasser: Tiefe %.1f" % dd)
-			if dd > 0.4:
-				fails.append("Auto wurde nicht aus dem Wasser geholt")
+			# Im Wasser fliegt man aus dem Auto und schwimmt
+			print("Auto im Wasser: zu Fuß %s, schwimmt %s" % [str(main.on_foot), str(main.walker != null and main.walker.swimming)])
+			if not main.on_foot:
+				fails.append("Im Wasser nicht aus dem Auto geworfen")
+			elif not main.walker.swimming:
+				fails.append("Figur schwimmt nach dem Rauswurf nicht")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			return true
 	return false

@@ -172,11 +172,8 @@ func _physics_process(delta: float) -> void:
 	var side := global_basis.x * 0.9
 	if depth_at(next) < SINK_MIN or depth_at(bow) < SINK_MIN or depth_at(next + side) < SINK_MIN or depth_at(next - side) < SINK_MIN:
 		# Ufer: abprallen
-		var hit := absf(speed)
 		speed = -speed * 0.35
 		_vel = -_vel * 0.3
-		if is_player and hit > 6.0 and main != null and main.hud != null:
-			main.hud.show_toast("Ufer! Das Boot ist aufgelaufen.", 1.5, Color(1, 0.75, 0.35))
 	else:
 		global_position.x = next.x
 		global_position.z = next.z

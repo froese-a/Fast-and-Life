@@ -22,6 +22,11 @@ var crime: Crime
 var boats: Boats
 var riding: Boat
 var _water_time := 0.0
+## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
+var person_health := 100.0
+var _hurt_cooldown := 0.0
+const PERSON_REGEN := 1.5          ## Lebenspunkte pro Sekunde, wenn man eine Weile nicht verletzt wurde
+const SAFE_EXIT_KMH := 15.0        ## bis zu diesem Tempo landet man unverletzt
 var market: Market
 var walker: Walker
 var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
@@ -31,6 +36,9 @@ var packs: RepairPacks
 var start_menu: StartMenu
 var menu_cam: Camera3D
 var menu_person: Node3D
+## Startmenü offen, Spiel wird angehalten, sobald das Auto auf den Rädern steht
+var _menu_pause_pending := false
+var _menu_settle_t := 0.0
 var _menu_t := 0.0
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
@@ -149,7 +157,6 @@ func _ready() -> void:
 	nav.city = city
 	nav.track = track
 	nav.player = car
-	nav.arrived.connect(func(): hud.show_toast("Ziel erreicht!", 2.0))
 	add_child(nav)
 	add_child(crime)
 	boats = Boats.new()
@@ -317,11 +324,12 @@ func restore_own_car(near: Vector3) -> void:
 	_spawn_car(id, pose.pos, pose.dir)
 
 
-func pay_fine(text: String, amount: int) -> void:
+func pay_fine(text: String, amount: int, toast := true) -> void:
 	save.money -= amount
 	save.save_game()
 	hud.set_money(save.money)
-	hud.show_toast("%s -%s" % [text, SaveGame.fmt_money(amount)], 4.0, Color(1, 0.35, 0.3))
+	if toast:
+		hud.show_toast("%s -%s" % [text, SaveGame.fmt_money(amount)], 4.0, Color(1, 0.35, 0.3))
 
 
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
@@ -398,6 +406,7 @@ func _process(_delta: float) -> void:
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
 	_update_fuel(_delta)
+	_update_person_health(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
 	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
 	if ui_blocked():
@@ -491,15 +500,12 @@ func _process(_delta: float) -> void:
 			market.game_event("car_stolen")
 			save.save_game()
 			hud.set_money(save.money)
-			hud.show_toast("Rusty Joe zahlt %s. Dein eigenes Auto steht bereit." % SaveGame.fmt_money(pay), 4.0, Color(0.5, 1, 0.55))
 		else:
 			_open_dealer()
 
 
-func _on_car_damaged(amount: float) -> void:
+func _on_car_damaged(_amount: float) -> void:
 	save.damage[car.model_id] = car.damage
-	if car.damage > 50.0 and car.damage - amount <= 50.0:
-		hud.show_toast("Schwerer Schaden: Das Auto ist verbeult. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
 	save.save_game()
 
 
@@ -567,7 +573,9 @@ func _building_subtitle(b: Dictionary) -> String:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
-			return "Hehler: geklautes Auto verkaufen" if crime.stolen_car else "Hehler: bring geklaute Autos hierher"
+			if crime.stolen_car:
+				return "%s  ·  Rusty Joe zahlt %s" % [CarData.full_name(crime.stolen_car.model_id), SaveGame.fmt_money(crime.fence_offer())]
+			return "Hehler: bring geklaute Autos hierher"
 		"home":
 			return "Deine Sammlung  ·  %d/%d Stellplätze" % [save.owned.size(), save.garage_slots]
 		"dealer":
@@ -689,7 +697,6 @@ func _on_buy(id: String) -> void:
 	save.owned.append(id)
 	market.game_event("car_bought")
 	hud.set_money(save.money)
-	hud.show_toast("Gekauft: " + CarData.full_name(id), 3.0)
 	_on_select(id)
 
 
@@ -710,6 +717,8 @@ func _on_select(id: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _menu_pause_pending:
+		_settle_for_menu(delta)
 	if not race.is_active():
 		_update_laps(delta)
 
@@ -837,9 +846,8 @@ func _close_casino() -> void:
 
 func _on_market_news(text: String, col: Color) -> void:
 	hud.set_money(save.money)
-	# Börsennachrichten nur zeigen, wenn du Aktien hast (sonst nervt es beim Fahren)
-	if exchange_ui == null and not save.shares.is_empty():
-		hud.show_toast("Börse: " + text, 3.0, col)
+	# Börsennachrichten kommen aufs Handy statt als Einblendung
+	hud.phone.add_news(text, col)
 
 
 # ---------------------------------------------------------------- Benzin
@@ -913,8 +921,28 @@ func _open_start_menu() -> void:
 	menu_cam.current = true
 	start_menu.orbit_cam = menu_cam
 	start_menu.orbit_center = _menu_center
-	get_tree().paused = true      # Spiel anhalten: Polizei, Verkehr und Uhr stehen still
+	# Spiel anhalten (Polizei, Verkehr und Uhr stehen still), aber erst wenn das Auto
+	# gelandet ist: es wird beim Platzieren etwas über dem Boden abgesetzt.
+	_menu_settle_t = 0.0
+	_menu_pause_pending = not _car_landed()
+	if not _menu_pause_pending:
+		get_tree().paused = true
 	_rebuild_menu_person()
+
+
+func _car_landed() -> bool:
+	return on_foot or car.front_wheels.is_empty() or (car.front_wheels[0].is_in_contact() and car.rear_wheels[0].is_in_contact())
+
+
+func _settle_for_menu(delta: float) -> void:
+	if start_menu == null:
+		_menu_pause_pending = false
+		return
+	_menu_settle_t += delta
+	if (_car_landed() and _menu_settle_t > 0.3) or _menu_settle_t > 2.0:
+		_menu_pause_pending = false
+		get_tree().paused = true
+		_rebuild_menu_person()
 
 
 func _rebuild_menu_person() -> void:
@@ -961,6 +989,7 @@ func _start_practice() -> void:
 
 func _close_start_menu(show_help: bool) -> void:
 	get_tree().paused = false
+	_menu_pause_pending = false
 	GameSettings.save_settings()
 	if start_menu:
 		start_menu.queue_free()
@@ -983,7 +1012,6 @@ func _on_pack_collected() -> void:
 	save.repair_packs += 1
 	save.save_game()
 	hud.set_repair_packs(save.repair_packs)
-	hud.show_toast("Reparaturpaket gefunden! Es repariert dein Auto automatisch bei 100 %% Schaden. (%d)" % save.repair_packs, 4.0, Color(0.5, 1, 0.6))
 
 
 func _on_car_exploded() -> void:
@@ -996,7 +1024,6 @@ func _on_car_exploded() -> void:
 		save.damage[car.model_id] = 0.0
 		save.save_game()
 		hud.set_repair_packs(save.repair_packs)
-		hud.show_toast("Reparaturpaket benutzt! Dein Auto ist wieder heil. Übrig: %d" % save.repair_packs, 4.0, Color(0.5, 1, 0.6))
 		return
 	var dead := car
 	var pos := dead.global_position
@@ -1004,7 +1031,6 @@ func _on_car_exploded() -> void:
 	dead.visible = false
 	dead.freeze = true
 	dead.controls_enabled = false
-	hud.show_toast("BUMM! Totalschaden!", 3.0, Color(1, 0.4, 0.2))
 	await get_tree().create_timer(2.5).timeout
 	if car != dead:
 		return
@@ -1013,7 +1039,6 @@ func _on_car_exploded() -> void:
 		crime.stolen_car = null
 		crime.set_wanted(0)
 		restore_own_car(pos)
-		hud.show_toast("Das geklaute Auto ist Schrott. Dein eigenes Auto steht wieder bereit.", 4.0, Color(1, 0.75, 0.35))
 		return
 	var id := dead.model_id
 	var cost := maxi(500, int(CarData.get_model(id).price * 0.1))
@@ -1025,7 +1050,6 @@ func _on_car_exploded() -> void:
 	var st := fuel.nearest(pos)
 	var pose := nearest_road_pose(st)
 	_spawn_car(id, pose.pos, pose.dir)
-	hud.show_toast("Abgeschleppt und notdürftig repariert: -%s. Schaden bleibt bei 40 %%." % SaveGame.fmt_money(cost), 5.0, Color(1, 0.4, 0.3))
 
 
 func _explosion_fx(pos: Vector3) -> void:
@@ -1153,13 +1177,10 @@ func _update_car_water(delta: float) -> void:
 	if d > 0.4:
 		car.linear_damp = 2.5
 		_water_time += delta
-		if _water_time > 0.3 and _water_time - delta <= 0.3:
-			hud.show_toast("Dein Auto ist im Wasser!", 3.0, Color(1, 0.5, 0.3))
-		if _water_time > 3.5:
+		# Im Wasser fliegt man aus dem Auto und schwimmt; das Auto bleibt im Wasser liegen
+		if _water_time > 1.2:
 			_water_time = 0.0
-			car.linear_damp = 0.0
-			car.reset_to_track()
-			pay_fine("Abschleppdienst (Auto aus dem Wasser)", 250)
+			_exit_car(true)
 	else:
 		_water_time = 0.0
 		car.linear_damp = 0.0
@@ -1211,25 +1232,62 @@ func _door_pressed(cand: Dictionary) -> void:
 	_exit_car()
 
 
-func _exit_car() -> void:
-	if absf(car.speed_kmh) > 8.0:
-		hud.show_toast("Halte erst an, dann kannst du aussteigen.", 2.5, Color(1, 0.75, 0.35))
-		return
+## Aussteigen (_force: aus dem Auto geworfen, z. B. im Wasser)
+func _exit_car(_force := false) -> void:
+	# Aussteigen geht immer; wer in voller Fahrt rausspringt, verletzt sich beim Aufprall
+	var exit_kmh := absf(car.speed_kmh)
+	var in_water := Terrain.depth(car.global_position.x, car.global_position.z) > 0.4
 	if crime.stolen_car != null:
 		_abandon_stolen()
+		_fall_injury(exit_kmh, in_water)
 		return
 	_spawn_walker_beside(car)
 	car.is_player = false
 	car.ai_gas = 0.0
 	car.ai_brake = 0.0   # Bremse im Stand würde den Rückwärtsgang auslösen
-	car.ai_handbrake = true
+	# In voller Fahrt rollt das leere Auto weiter aus
+	car.ai_handbrake = exit_kmh < SAFE_EXIT_KMH
 	on_foot = true
 	cam.distance = 4.2
 	cam.height = 1.9
 	cam.cockpit = false
 	hud.set_on_foot(true)
 	_set_player_refs()
-	hud.show_toast("Du läufst. Tür-Symbol: wieder einsteigen oder ein Auto klauen.", 3.0)
+	_fall_injury(exit_kmh, in_water)
+
+
+## Verletzung beim Abspringen: über 15 km/h kostet es Leben, ab gut 95 km/h ist es zu viel
+func _fall_injury(kmh: float, in_water: bool) -> void:
+	if in_water or kmh <= SAFE_EXIT_KMH:
+		return
+	hurt_person((kmh - SAFE_EXIT_KMH) * 1.25)
+
+
+func hurt_person(amount: float) -> void:
+	person_health = maxf(person_health - amount, 0.0)
+	_hurt_cooldown = 6.0
+	if person_health <= 0.0:
+		_person_down()
+
+
+## Leben erholt sich langsam, die Minikarte zeigt Auto (links) und Figur (rechts)
+func _update_person_health(delta: float) -> void:
+	_hurt_cooldown = maxf(_hurt_cooldown - delta, 0.0)
+	if _hurt_cooldown <= 0.0 and person_health < 100.0:
+		person_health = minf(person_health + PERSON_REGEN * delta, 100.0)
+	if hud.minimap:
+		hud.minimap.car_health = 1.0 - clampf(car.damage / 100.0, 0.0, 1.0) if car else 1.0
+		hud.minimap.person_health = person_health / 100.0
+
+
+## Leben auf 0: die Figur kommt wieder zu sich, am Straßenrand neben der Stelle, mit vollem Leben
+func _person_down() -> void:
+	person_health = 100.0
+	_hurt_cooldown = 0.0
+	if walker:
+		var pose := nearest_road_pose(walker.global_position)
+		walker.global_position = pose.pos + Vector3(2, 0.6, 0)
+		walker.velocity = Vector3.ZERO
 
 
 func _spawn_walker_beside(c: Car) -> void:
@@ -1285,7 +1343,6 @@ func _abandon_stolen() -> void:
 	cam.cockpit = false
 	hud.set_on_foot(true)
 	_set_player_refs()
-	hud.show_toast("Du hast das geklaute Auto stehen lassen. Dein eigenes Auto wartet, wo du es abgestellt hast.", 3.5)
 
 
 func _leave_foot_mode() -> void:
@@ -1311,7 +1368,6 @@ func _enter_boat(b: Boat) -> void:
 	cam.height = 3.4
 	hud.set_boat(true)
 	_set_player_refs()
-	hud.show_toast("Du fährst Boot. Gas, Bremse (rückwärts) und Lenken wie beim Auto.", 3.5)
 
 
 func _release_boat() -> void:
@@ -1325,11 +1381,8 @@ func _release_boat() -> void:
 		walker.visible = true
 
 
-func _exit_boat(force := false) -> void:
+func _exit_boat(_force := false) -> void:
 	if riding == null:
-		return
-	if not force and absf(riding.speed_kmh) > 25.0:
-		hud.show_toast("Fahr langsamer, dann kannst du abspringen.", 2.5, Color(1, 0.75, 0.35))
 		return
 	var b := riding
 	var side := b.global_basis.x * 1.9
@@ -1361,10 +1414,8 @@ func _enter_own_car() -> void:
 func _carjack(tc: Node3D) -> void:
 	var speed: float = tc.get("speed") * 3.6
 	if speed > 30.0:
-		hud.show_toast("Das Auto fährt zu schnell. Warte, bis es hält (zum Beispiel an der Ampel).", 3.0, Color(1, 0.75, 0.35))
 		return
 	if crime.stolen_car != null:
-		hud.show_toast("Bring erst das geklaute Auto zum Hehler.", 3.0, Color(1, 0.5, 0.3))
 		return
 	var xf := tc.global_transform
 	var c := Car.new()
@@ -1405,7 +1456,6 @@ func _enter_interior(kind: String) -> void:
 		return
 	if not on_foot:
 		if absf(car.speed_kmh) > 4.0:
-			hud.show_toast("Halte erst an.", 2.0, Color(1, 0.75, 0.35))
 			return
 		_exit_car()
 		if not on_foot:
@@ -1422,7 +1472,6 @@ func _enter_interior(kind: String) -> void:
 	cam.height = 1.6
 	cam.snap()
 	hud.set_banner("")
-	hud.show_toast("Willkommen im Golden Dune Casino!" if kind == "casino" else "Willkommen in deinem Autohaus!", 2.5, Color(1, 0.85, 0.35))
 
 
 func _exit_interior() -> void:
@@ -1470,7 +1519,6 @@ func _update_interior() -> void:
 			save.save_game()
 			var pose := city.nearest_road_pose(_building_pos("home"))
 			_spawn_car(id, pose.pos, pose.dir)
-			hud.show_toast("Viel Spaß mit dem %s!" % CarData.full_name(id), 2.5, Color(0.5, 1, 0.55))
 
 
 func _open_poker() -> void:

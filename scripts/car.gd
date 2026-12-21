@@ -277,7 +277,9 @@ func _build_wheels() -> void:
 		var w := VehicleWheel3D.new()
 		# Physik-Rad etwas weiter außen als das sichtbare Rad: stabiler
 		var px := signf(mp.x) * maxf(absf(mp.x), _hw - 0.3)
-		w.position = Vector3(px, radius + rest, mp.z)
+		# Realistische Modelle: Aufhängung so, dass das Rad im Stand mittig im Radkasten sitzt
+		var mount_y := (mp.y + rest * 0.55) if real else (radius + rest)
+		w.position = Vector3(px, mount_y, mp.z)
 		w.wheel_radius = radius
 		w.wheel_rest_length = rest
 		w.suspension_travel = 0.18
@@ -457,7 +459,8 @@ func _physics_process(delta: float) -> void:
 func _on_hit(_body: Node) -> void:
 	var impact := (_prev_vel - linear_velocity).length()
 	if impact > 4.0:
-		var add := minf((impact - 4.0) * 2.2, 35.0) * Tuning.damage_factor(tune)
+		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
+		var add := minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune)
 		damage = minf(damage + add, 100.0)
 		_update_damage_look()
 		damaged.emit(add)

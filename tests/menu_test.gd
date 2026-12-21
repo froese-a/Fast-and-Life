@@ -32,6 +32,10 @@ func _process(_d: float) -> bool:
 			if main.car.touch_steer < 0.3:
 				fails.append("Lenkrad lenkt nicht: %s" % main.car.touch_steer)
 			Input.action_release("gas")
+			main.hud.pause_pressed.emit()
+		110:
+			if main.start_menu == null:
+				fails.append("Pause öffnet das Menü nicht")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()
 	return false

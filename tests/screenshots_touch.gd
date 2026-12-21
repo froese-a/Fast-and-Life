@@ -18,6 +18,7 @@ func _process(_d: float) -> bool:
 			GameSettings.show_blinker = true
 		40:
 			_save("touch_blinker")
+			_save("pause_button")
 			GameSettings.show_blinker = false
 		60:
 			if main.hud._touch_buttons["bl"].visible:

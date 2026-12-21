@@ -168,6 +168,7 @@ func _ready() -> void:
 	hud.set_money(save.money)
 	_update_lap_text()
 	hud.apply_steer_mode()
+	hud.pause_pressed.connect(_open_start_menu)
 	if not SaveGame.disabled or StartMenu.force:
 		_open_start_menu()
 
@@ -838,6 +839,8 @@ func _update_fuel(delta: float) -> void:
 # ---------------------------------------------------------------- Totalschaden
 
 func _open_start_menu() -> void:
+	if start_menu != null or ui_blocked() or race.is_active():
+		return
 	car.controls_enabled = false
 	hud.visible = false
 	start_menu = StartMenu.new()
@@ -856,6 +859,9 @@ func _open_start_menu() -> void:
 func _rebuild_menu_person() -> void:
 	if menu_person:
 		menu_person.queue_free()
+		menu_person = null
+	if on_foot:
+		return
 	menu_person = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
 	add_child(menu_person)
 	var side := car.global_basis.x
@@ -865,7 +871,7 @@ func _rebuild_menu_person() -> void:
 
 func _update_menu_cam(delta: float) -> void:
 	_menu_t += delta
-	var center := car.global_position + car.global_basis.x * 1.0 + Vector3(0, 0.9, 0)
+	var center: Vector3 = avatar.global_position + (avatar.global_basis.x * 1.0 if not on_foot else Vector3.ZERO) + Vector3(0, 0.9, 0)
 	var a := _menu_t * 0.25 + 0.6
 	menu_cam.global_position = center + Vector3(cos(a) * 7.0, 2.2, sin(a) * 7.0)
 	menu_cam.look_at(center, Vector3.UP)

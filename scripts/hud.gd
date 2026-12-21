@@ -14,6 +14,8 @@ var _toast: Label
 var _offroad: Label
 var _packs: Label
 var wheel: SteeringWheel
+var _pause_btn: Button
+signal pause_pressed
 var _money: Label
 var _race: Label
 var _prompt: Label
@@ -625,6 +627,21 @@ func _build_touch() -> void:
 	wheel.visible = false
 	add_child(wheel)
 	var glass := Color(1, 1, 1, 0.16)
+	_pause_btn = Button.new()
+	_pause_btn.text = "II"
+	_pause_btn.focus_mode = Control.FOCUS_NONE
+	_pause_btn.add_theme_font_size_override("font_size", 26)
+	_pause_btn.size = Vector2(60, 60)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.1, 0.1, 0.14, 0.6)
+	psb.border_color = Color(1, 1, 1, 0.5)
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(30)
+	_pause_btn.add_theme_stylebox_override("normal", psb)
+	_pause_btn.add_theme_stylebox_override("hover", psb)
+	_pause_btn.add_theme_stylebox_override("pressed", psb)
+	_pause_btn.pressed.connect(func(): pause_pressed.emit())
+	add_child(_pause_btn)
 	_add_touch("left", "steer_left", Vector2i(150, 150), "<\nLINKS", glass)
 	_add_touch("right", "steer_right", Vector2i(150, 150), ">\nRECHTS", glass)
 	# Pedale: Bremse breiter, Gas schmal und hoch – wie im echten Auto
@@ -703,6 +720,7 @@ func _layout_minimap() -> void:
 	if minimap == null:
 		return
 	var d := 170.0 if _show_touch else 200.0
+	_pause_btn.position = Vector2(16 + d + 10, 20)
 	minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	minimap.offset_left = 16
 	minimap.offset_right = 16 + d

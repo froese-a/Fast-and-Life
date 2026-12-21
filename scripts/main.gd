@@ -799,6 +799,7 @@ func _rebuild_menu_person() -> void:
 	if on_foot:
 		return
 	menu_person = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
+	menu_person.process_mode = Node.PROCESS_MODE_ALWAYS     # atmet im Startmenü weiter
 	add_child(menu_person)
 	var side := car.global_basis.x
 	menu_person.global_position = car.global_position + side * (car._hw + 1.1) + car.global_basis.z * 0.6
@@ -1089,7 +1090,7 @@ func _carjack(tc: Node3D) -> void:
 
 func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:
 	var cols := [Color(0.8, 0.3, 0.3), Color(0.3, 0.7, 0.4), Color(0.9, 0.8, 0.3), Color(0.5, 0.4, 0.8)]
-	var n := PersonModel.build(cols[randi() % cols.size()], Color(0.2, 0.2, 0.25))
+	var n := PersonModel.build(cols[randi() % cols.size()], Color(0.2, 0.2, 0.25), Color(), -1)
 	add_child(n)
 	n.global_position = pos
 	n.look_at(pos + away * 10.0, Vector3.UP)

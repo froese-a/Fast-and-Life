@@ -46,6 +46,9 @@ var crack_ui: CrackUI
 var _steal_target: Car
 var world_map: WorldMap
 var markers: Array = []
+var missions: Missions
+var missions_ui: MissionsUI
+var _giver := {}
 
 var race_zone := Vector3.ZERO
 var dealer_zone := Vector3.ZERO
@@ -196,6 +199,16 @@ func _ready() -> void:
 	hud.minimap.crime = crime
 	hud.minimap.boats = boats
 	hud.set_money(save.money)
+	# Tagesaufgaben und Missionen
+	missions = Missions.new()
+	missions.name = "Missions"
+	missions.main = self
+	missions.save = save
+	add_child(missions)
+	var badge := MissionsBadge.new()
+	badge.missions = missions
+	hud.add_missions_badge(badge)
+	badge.pressed.connect(_open_missions)
 	_update_lap_text()
 	hud.apply_steer_mode()
 	hud.pause_pressed.connect(_open_start_menu)
@@ -401,6 +414,9 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
+	if Input.is_action_just_pressed("missions"):
+		_open_missions()
+		return
 	_update_car_water(_delta)
 	_update_door()
 	_zone = ""
@@ -428,6 +444,10 @@ func _process(_delta: float) -> void:
 					_zone = "steal"
 			if fuel.near(p) and car.fuel_enabled and not on_foot:
 				_zone = "fuel"
+			# Auftraggeber (goldene oder blaue Lichtsäule)
+			_giver = missions.giver_near(p) if missions.can_accept() else {}
+			if not _giver.is_empty():
+				_zone = "mission"
 	if _zone == "fuel":
 		var ppl := FuelStations.price_per_liter(market)
 		var need := car.fuel_capacity - car.fuel
@@ -435,6 +455,10 @@ func _process(_delta: float) -> void:
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
+	elif _zone == "mission":
+		var gd: Dictionary = _giver.def
+		var gcol := Missions.STORY_COLOR if String(gd.id).begins_with("s_") else Missions.JOB_COLOR
+		hud.set_banner(String(gd.title), missions.giver_subtitle(_giver), gcol, true, "Annehmen", "", String(gd.icon))
 	elif _zone == "race":
 		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten", "", "race")
 	elif not _near_building.is_empty() and _near_building.get("on_map", false):
@@ -457,6 +481,9 @@ func _process(_delta: float) -> void:
 			_open_crack()
 		elif _zone == "fuel":
 			_refuel()
+		elif _zone == "mission":
+			missions.accept(_giver)
+			hud.set_banner("")
 		elif _zone == "fence":
 			var pay := crime.sell_to_fence()
 			save.money += pay
@@ -579,6 +606,28 @@ func _open_map() -> void:
 	hud.visible = false
 
 
+## Liste der Tagesaufgaben und Missionen
+func _open_missions() -> void:
+	if ui_blocked():
+		return
+	car.controls_enabled = false
+	hud.set_banner("")
+	missions_ui = MissionsUI.new()
+	missions_ui.missions = missions
+	missions_ui.nav = nav
+	missions_ui.closed.connect(_close_missions)
+	add_child(missions_ui)
+	hud.visible = false
+
+
+func _close_missions() -> void:
+	if missions_ui:
+		missions_ui.queue_free()
+		missions_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
 func _close_map() -> void:
 	if world_map:
 		world_map.queue_free()
@@ -632,10 +681,11 @@ func _close_dealer() -> void:
 
 
 func _on_buy(id: String) -> void:
-	var price: int = CarData.get_model(id).price
+	var price: int = Rewards.dealer_price(save, id)
 	if save.money < price or save.owned.has(id) or save.owned.size() >= save.garage_slots:
 		return
 	save.money -= price
+	Rewards.use_coupon(save, "dealer")
 	save.owned.append(id)
 	market.game_event("car_bought")
 	hud.set_money(save.money)
@@ -1052,7 +1102,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null or poker_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null or poker_ui != null or missions_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

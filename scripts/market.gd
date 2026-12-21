@@ -6,6 +6,7 @@ extends Node
 
 signal news(text: String, col: Color)
 signal ticked
+signal traded(kind: String, amount: int, profit: int)   ## "buy" oder "sell" (für Tagesaufgaben)
 
 const TICK := 8.0              ## Sekunden pro Kursbewegung
 const HISTORY := 90            ## so viele Kurse merken wir uns
@@ -125,6 +126,7 @@ func buy(sym: String, n: int) -> bool:
 	save.money -= total
 	save.shares[sym] = [owned(sym) + n, cost(sym) + total - FEE]
 	save.save_game()
+	traded.emit("buy", total, 0)
 	return true
 
 
@@ -134,12 +136,14 @@ func sell(sym: String, n: int) -> bool:
 		return false
 	var have := owned(sym)
 	var gain := int(floor(price(sym) * n)) - FEE
+	var basis := int(cost(sym) * float(n) / have)
 	save.money += gain
 	var rest := have - n
 	save.shares[sym] = [rest, int(cost(sym) * float(rest) / have)]
 	if rest == 0:
 		save.shares.erase(sym)
 	save.save_game()
+	traded.emit("sell", gain, gain - basis)
 	return true
 
 

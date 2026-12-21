@@ -1,0 +1,1007 @@
+class_name Missions
+extends Node3D
+## Tagesaufgaben und Missionen.
+##
+## Tagesaufgaben: jeden Tag 3 neue kleine Ziele aus allem, was das Spiel bietet
+## (aus über 30 Vorlagen, mit wechselnden Zielwerten, nie zweimal am Stück dieselbe).
+## Alle 3 geschafft: Tagesbonus, mehrere Tage am Stück erhöhen ihn (Serie).
+##
+## Missionen: Auftraggeber stehen als goldene Lichtsäule in der Stadt (und auf der Karte).
+## Die Geschichte schaltet Sonderlacke, Unterbodenbeleuchtung und Rabatte frei.
+## Dazu gibt es immer Kurier- und Taxifahrten mit zufälligem Ziel (blaue Säulen).
+##
+## Möglichst wenig Text im Spiel: Fortschritt zeigt das Symbol links oben (MissionsBadge),
+## die Liste öffnet sich erst beim Antippen (MissionsUI).
+
+signal changed                      ## Fortschritt oder Mission hat sich geändert
+signal rewarded(r: Dictionary)      ## Belohnung bekommen (Münz-Effekt im HUD)
+signal failed                        ## Mission gescheitert
+
+const STORY_COLOR := Color(1.0, 0.78, 0.2)
+const JOB_COLOR := Color(0.3, 0.85, 1.0)
+const TARGET_COLOR := Color(1.0, 0.85, 0.25)
+const GIVER_RADIUS := 8.0
+const ARRIVE_RADIUS := 10.0
+
+## Tagesaufgaben: ID, Kategorie, Text (%s = Ziel), Ziel von, bis, Schritt, Geld je Einheit, Symbol
+## Pro Tag kommen 3 Aufgaben aus verschiedenen Kategorien.
+const DAILY := [
+	["race_win", "race", "Gewinne %s Rennen", 1, 2, 1, 1400, "race"],
+	["race_podium", "race", "Fahre %s mal aufs Podest (Platz 1 bis 3)", 1, 3, 1, 700, "race"],
+	["race_finish", "race", "Fahre %s Rennen zu Ende", 2, 3, 1, 450, "race"],
+	["lap", "race", "Fahre %s Runden auf der Rennstrecke (ohne Rennen)", 2, 5, 1, 220, "race"],
+	["drive_km", "drive", "Fahre %s km mit dem Auto", 5, 15, 1, 90, "car"],
+	["clean_km", "drive", "Fahre %s km am Stück ohne Unfall", 2, 4, 1, 300, "car"],
+	["refuel", "drive", "Tanke %s Liter", 20, 60, 5, 12, "fuel"],
+	["places", "drive", "Besuche %s verschiedene Orte (Banner auf der Karte)", 3, 6, 1, 150, "map"],
+	["stvo_km", "stvo", "Fahre %s km am Stück im StVO-Modus ohne Strafe", 2, 5, 1, 300, "stvo"],
+	["fence", "crime", "Verkaufe %s geklaute Autos beim Hehler", 1, 3, 1, 650, "fence"],
+	["steal", "crime", "Knacke oder klaue %s Autos", 2, 4, 1, 300, "steal"],
+	["escape", "crime", "Hänge die Polizei %s mal ab", 1, 2, 1, 950, "wanted"],
+	["wanted_time", "crime", "Halte %s Sekunden mit 2 oder mehr Sternen durch", 45, 120, 15, 12, "wanted"],
+	["stolen_km", "crime", "Fahre %s km mit geklauten Autos", 2, 4, 1, 280, "steal"],
+	["casino_win", "casino", "Gewinne %s $ im Kasino", 300, 1500, 100, 0.9, "casino"],
+	["casino_play", "casino", "Setz dich %s mal an einen Spieltisch oder Automaten", 2, 4, 1, 160, "slot"],
+	["stock_profit", "bank", "Verkaufe %s mal Aktien mit Gewinn", 1, 2, 1, 550, "exchange"],
+	["stock_buy", "bank", "Kaufe Aktien für %s $", 500, 3000, 500, 0.3, "exchange"],
+	["savings", "bank", "Zahle %s $ aufs Sparkonto ein", 1000, 5000, 500, 0.15, "exchange"],
+	["boat_km", "water", "Fahre %s km Boot", 1, 3, 1, 380, "boat"],
+	["swim_m", "water", "Schwimme %s m", 100, 300, 50, 3, "swim"],
+	["walk_m", "foot", "Laufe %s m zu Fuß", 500, 1500, 250, 0.6, "run"],
+	["climb", "foot", "Klettere %s mal irgendwo hoch", 3, 8, 1, 90, "climb"],
+	["sand_km", "offroad", "Fahre %s km durchs Gelände", 1, 3, 1, 380, "offroad"],
+	["mine", "offroad", "Fahre zum Bergwerk", 1, 1, 1, 600, "mine"],
+	["drift_s", "stunt", "Drifte insgesamt %s Sekunden", 15, 45, 5, 22, "drift"],
+	["jump", "stunt", "Spring %s mal mit dem Auto durch die Luft", 2, 5, 1, 160, "jump"],
+	["top_speed", "stunt", "Erreiche %s km/h", 120, 180, 20, 4, "speed"],
+	["reverse_m", "stunt", "Fahre %s m rückwärts", 150, 400, 50, 2.5, "car"],
+	["garage_spend", "car", "Gib %s $ in der Turbo Garage aus", 1000, 4000, 500, 0.25, "garage"],
+	["cars_driven", "car", "Fahre %s verschiedene Autos (je 200 m)", 2, 3, 1, 320, "dealer"],
+	["mission", "mission", "Schließe %s Aufträge ab (Kurier, Taxi oder Mission)", 1, 2, 1, 450, "mission"],
+]
+## Einheit der Tagesaufgaben, die in Metern zählen (Fortschritt wird in km angegeben)
+const KM_TASKS := ["drive_km", "clean_km", "stvo_km", "stolen_km", "boat_km", "sand_km"]
+
+## Geschichte: Missionen nacheinander. at/to: ["node", i, j], ["building", kind], ["mine"], ["race"], ["lake", n]
+const STORY := [
+	{"id": "s_courier", "title": "Eilpaket", "giver": "Vegas Kurierdienst", "type": "courier", "icon": "courier",
+		"desc": "Bring das Paket rechtzeitig zum Ziel.", "at": ["node", 2, 2], "to": ["node", 6, 5],
+		"reward": {"money": 800}},
+	{"id": "s_taxi", "title": "Fahrgast zum Kasino", "giver": "Lucky Cab", "type": "taxi", "icon": "taxi",
+		"desc": "Hol den Fahrgast ab und bring ihn ins Golden Dune Casino. Jeder Unfall kostet Trinkgeld.",
+		"at": ["node", 5, 1], "to": ["building", "casino"], "reward": {"money": 1000, "paint": "pearl"}},
+	{"id": "s_school", "title": "Fahrschule", "giver": "Fahrschule Desert Drive", "type": "stvo", "icon": "stvo",
+		"desc": "Fahr im StVO-Modus zum Ziel. Ein einziger Fehler und die Prüfung ist vorbei.",
+		"at": ["node", 1, 4], "to": ["building", "exchange"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
+	{"id": "s_order", "title": "Bestellung für Rusty Joe", "giver": "Rusty Joe", "type": "theft", "icon": "steal",
+		"desc": "Rusty Joe will ein seltenes Auto (Selten oder besser). Knacken, Polizei abhängen, abliefern.",
+		"at": ["building", "fence"], "rarity": 2, "reward": {"money": 3000, "glow": "blue"}},
+	{"id": "s_desert", "title": "Lieferung ins Bergwerk", "giver": "Dune Oil", "type": "courier", "icon": "offroad",
+		"desc": "Ersatzteile ins Bergwerk, quer durch die Wüste. Ein Geländewagen hilft.",
+		"at": ["node", 0, 1], "to": ["mine"], "time_bonus": 1.5, "reward": {"money": 2000, "glow": "green"}},
+	{"id": "s_escape", "title": "Die große Flucht", "giver": "Unbekannter Anrufer", "type": "escape", "icon": "wanted",
+		"desc": "Du startest mit 3 Sternen. Häng die Polizei ab, ohne erwischt zu werden.",
+		"at": ["node", 6, 1], "stars": 3, "reward": {"money": 2500, "paint": "gold"}},
+	{"id": "s_boat", "title": "Bootsrennen am See", "giver": "Bootsverleih", "type": "boat", "icon": "boat",
+		"desc": "Steig in das Leihboot und fahr durch alle Bojen, bevor die Zeit abläuft.",
+		"at": ["lake", 1], "lake": 1, "reward": {"money": 2500, "coupon": {"kind": "dealer", "pct": 15}}},
+	{"id": "s_vip", "title": "VIP zur Rennstrecke", "giver": "Royal Limousines", "type": "taxi", "icon": "taxi",
+		"desc": "Ein Star will zur Rennstrecke. Keine Kratzer, sonst steigt er aus.",
+		"at": ["node", 3, 5], "to": ["race"], "no_damage": true, "reward": {"money": 3000, "glow": "pink"}},
+	{"id": "s_casino", "title": "Glückssträhne", "giver": "Golden Dune Casino", "type": "casino", "icon": "casino",
+		"desc": "Gewinne 1.500 $ im Kasino. Verluste zählen dagegen.",
+		"at": ["node", 2, 3], "amount": 1500, "reward": {"money": 4000, "paint": "lime"}},
+	{"id": "s_final", "title": "Großer Preis von Vegas", "giver": "Rennleitung", "type": "race", "icon": "race",
+		"desc": "Gewinne ein Rennen auf der Rennstrecke.",
+		"at": ["race"], "reward": {"money": 10000, "glow": "rainbow", "coupon": {"kind": "dealer", "pct": 25}}},
+]
+## Aufträge, die es immer gibt (zufälliges Ziel)
+const JOBS := [
+	{"id": "job_courier", "title": "Kurierfahrt", "giver": "Vegas Kurierdienst", "type": "courier", "icon": "courier",
+		"desc": "Paket zu einer Adresse in der Stadt, gegen die Uhr.", "at": ["node", 4, 3], "to": ["random"]},
+	{"id": "job_taxi", "title": "Taxifahrt", "giver": "Lucky Cab", "type": "taxi", "icon": "taxi",
+		"desc": "Fahrgast abholen und hinbringen. Unfälle kosten Trinkgeld.", "at": ["node", 1, 1], "to": ["random"]},
+]
+## Belohnungen, die es zusätzlich zufällig gibt (Tagesbonus, manchmal bei Aufträgen)
+const BONUS_COUPONS := [10, 15, 20]
+
+var main: Node3D
+var save: SaveGame
+var active := {}              ## laufender Auftrag (Kopie der Vorlage + Zustand), leer = keiner
+var givers: Array = []        ## [{def, pos, node, marker}]
+var _target_node: Node3D
+var _target_marker := {}
+var _passenger: Node3D
+var _rng := RandomNumberGenerator.new()
+var _dirty := false
+var _save_t := 0.0
+var _day_t := 0.0
+
+# Messwerte für die Tagesaufgaben
+var _last_pos := Vector3.ZERO
+var _last_avatar: Node3D
+var _stvo_run := 0.0
+var _clean_run := 0.0
+var _last_car: Car
+var _last_damage := 0.0
+var _last_fuel := 0.0
+var _air := 0.0
+var _prev_wanted := 0
+var _prev_busts := 0
+var _prev_stolen: Car
+var _stolen_rarity := 0
+var _prev_cars_stolen := 0
+var _prev_laps := 0
+var _climbing := false
+var _casino_open := false
+var _casino_money := 0
+var _garage_open := false
+var _garage_money := 0
+var _exchange_open := false
+var _prev_savings := 0.0
+var _driven := {}             ## Auto -> Meter heute (für "verschiedene Autos")
+var _off_ride := 0.0          ## Bootsrennen: Zeit außerhalb des Boots
+
+
+func _ready() -> void:
+	_rng.randomize()
+	var q := Rewards.data(save)
+	if not q.has("salt"):
+		q["salt"] = _rng.randi() % 100000
+	_ensure_day()
+	_prev_busts = main.crime.busts
+	_prev_cars_stolen = save.cars_stolen
+	_prev_savings = save.savings
+	_prev_laps = main._laps
+	main.race.finished.connect(_on_race_finished)
+	main.stvo.fined.connect(_on_fined)
+	main.market.traded.connect(_on_traded)
+	_refresh_givers()
+
+
+# ---------------------------------------------------------------- Tagesaufgaben
+
+static func today() -> String:
+	return Time.get_date_string_from_system()
+
+
+static func _day_before(date: String) -> String:
+	var t := Time.get_unix_time_from_datetime_string(date + "T12:00:00")
+	return Time.get_date_string_from_unix_time(t - 86400)
+
+
+static func template(id: String) -> Array:
+	for d in DAILY:
+		if d[0] == id:
+			return d
+	return []
+
+
+## Neuer Tag: 3 neue Aufgaben würfeln (verschiedene Kategorien, nicht dieselben wie gestern)
+func _ensure_day() -> void:
+	var q := Rewards.data(save)
+	var d: Dictionary = q.get("daily", {})
+	if d.get("date", "") == today():
+		return
+	var recent: Array = []
+	for t in d.get("tasks", []):
+		recent.append(t.id)
+	q["recent"] = recent
+	q["daily"] = new_day(today(), recent, int(q.salt), Rewards.data(save))
+	_driven.clear()
+	_dirty = true
+	changed.emit()
+
+
+## Tagesaufgaben für ein Datum erzeugen (gleiches Datum = gleiche Aufgaben)
+static func new_day(date: String, recent: Array, salt: int, q: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(date) + salt
+	var pool := DAILY.duplicate()
+	# Mischen
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var tasks := []
+	var cats := []
+	for pass_n in 2:
+		for d in pool:
+			if tasks.size() >= 3:
+				break
+			if cats.has(d[1]) or (pass_n == 0 and recent.has(d[0])):
+				continue
+			if tasks.any(func(t): return t.id == d[0]):
+				continue
+			cats.append(d[1])
+			var steps := int((d[4] - d[3]) / d[5])
+			var target: int = d[3] + rng.randi_range(0, steps) * d[5]
+			var money := clampi(int(round(float(d[6]) * target / 50.0)) * 50, 300, 2500)
+			var r := {"money": money}
+			# Manchmal gibt es zusätzlich etwas Besonderes
+			if rng.randf() < 0.2:
+				r.merge(_random_item(rng, q, true))
+			tasks.append({"id": d[0], "target": target, "progress": 0.0, "done": false, "reward": r})
+	return {"date": date, "tasks": tasks, "bonus": false, "places": [], "cars": []}
+
+
+## Zufälliger Gegenstand: Sonderlack oder Unterboden, den man noch nicht hat, sonst Gutschein
+static func _random_item(rng: RandomNumberGenerator, q: Dictionary, small: bool) -> Dictionary:
+	var roll := rng.randf()
+	if roll < 0.35:
+		var free := Rewards.PAINTS.filter(func(p): return not q.paints.has(p[0]))
+		if not free.is_empty():
+			return {"paint": free[rng.randi() % free.size()][0]}
+	elif roll < 0.6:
+		var free_g := Rewards.GLOWS.filter(func(g): return not q.glows.has(g[0]) and g[0] != "rainbow")
+		if not free_g.is_empty():
+			return {"glow": free_g[rng.randi() % free_g.size()][0]}
+	var pct: int = BONUS_COUPONS[rng.randi() % (2 if small else BONUS_COUPONS.size())]
+	return {"coupon": {"kind": "dealer" if rng.randf() < 0.5 else "garage", "pct": pct}}
+
+
+func daily() -> Dictionary:
+	return Rewards.data(save).get("daily", {})
+
+
+func tasks() -> Array:
+	return daily().get("tasks", [])
+
+
+func streak() -> int:
+	var q := Rewards.data(save)
+	var last: String = q.get("last_full", "")
+	if last == today() or last == _day_before(today()):
+		return int(q.get("streak", 0))
+	return 0
+
+
+## Bonus, wenn alle 3 Aufgaben geschafft sind (steigt mit der Serie)
+func bonus_reward(days: int) -> Dictionary:
+	var r := {"money": 1000 + 250 * mini(days, 10)}
+	if days % 3 == 0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(today()) + int(Rewards.data(save).salt) + 7
+		r.merge(_random_item(rng, Rewards.data(save), false))
+	return r
+
+
+static func task_text(t: Dictionary) -> String:
+	var d := template(t.id)
+	if d.is_empty():
+		return t.id
+	var s: String = d[2]
+	if s.contains("%s"):
+		var target: int = t.target
+		s = s % (SaveGame.fmt_money(target).trim_suffix(" $") if target >= 1000 else str(target))
+	return s
+
+
+static func task_icon(t: Dictionary) -> String:
+	var d := template(t.id)
+	return d[7] if not d.is_empty() else "mission"
+
+
+func _add(id: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	for t in tasks():
+		if t.id == id and not t.done:
+			t.progress = float(t.progress) + amount
+			_dirty = true
+			if t.progress >= t.target - 0.0001:
+				_finish_task(t)
+
+
+func _set_max(id: String, value: float) -> void:
+	for t in tasks():
+		if t.id == id and not t.done and value > float(t.progress):
+			t.progress = minf(value, float(t.target))
+			_dirty = true
+			if value >= t.target:
+				_finish_task(t)
+
+
+func has_task(id: String) -> bool:
+	return tasks().any(func(t): return t.id == id and not t.done)
+
+
+func _finish_task(t: Dictionary) -> void:
+	t.done = true
+	t.progress = float(t.target)
+	_give(t.reward)
+	var d := daily()
+	if not d.bonus and tasks().all(func(x): return x.done):
+		d.bonus = true
+		var q := Rewards.data(save)
+		var s := streak() + 1 if q.get("last_full", "") != today() else streak()
+		q["streak"] = s
+		q["last_full"] = today()
+		var br := bonus_reward(s)
+		d["bonus_reward"] = br
+		_give(br)
+	changed.emit()
+
+
+func _give(r: Dictionary) -> void:
+	Rewards.grant(save, r)
+	save.save_game()
+	main.hud.set_money(save.money)
+	rewarded.emit(r)
+
+
+# ---------------------------------------------------------------- Auftraggeber
+
+## Nächste Mission der Geschichte (leer = alle geschafft)
+func next_story() -> Dictionary:
+	var done: Array = Rewards.data(save).done
+	for m in STORY:
+		if not done.has(m.id):
+			return m
+	return {}
+
+
+func story_done() -> int:
+	var done: Array = Rewards.data(save).done
+	return STORY.filter(func(m): return done.has(m.id)).size()
+
+
+func _refresh_givers() -> void:
+	for g in givers:
+		g.node.queue_free()
+		main.markers.erase(g.marker)
+	givers.clear()
+	var defs := []
+	var ns := next_story()
+	if not ns.is_empty():
+		defs.append(ns)
+	defs.append_array(JOBS)
+	for d in defs:
+		var pos := _place(d.at, true)
+		var story: bool = String(d.id).begins_with("s_")
+		var col := STORY_COLOR if story else JOB_COLOR
+		var node := _beacon(pos, col, 7.0 if story else 5.0, true)
+		add_child(node)
+		var marker := {"pos": pos, "color": col, "name": ("Mission: " if story else "Auftrag: ") + String(d.title)}
+		main.markers.append(marker)
+		givers.append({"def": d, "pos": pos, "node": node, "marker": marker})
+
+
+## Auftraggeber in der Nähe (nur ohne laufenden Auftrag)
+func giver_near(p: Vector3) -> Dictionary:
+	if not active.is_empty():
+		return {}
+	for g in givers:
+		if Vector2(p.x, p.z).distance_to(Vector2(g.pos.x, g.pos.z)) < GIVER_RADIUS:
+			return g
+	return {}
+
+
+func giver_subtitle(g: Dictionary) -> String:
+	var d: Dictionary = g.def
+	var r: Dictionary = d.get("reward", {"money": _job_pay(d)})
+	return "%s  ·  %s" % [d.giver, Rewards.describe(r)]
+
+
+func _job_pay(_d: Dictionary) -> int:
+	return 600
+
+
+## Ort aus einer Angabe wie ["node", 2, 3] berechnen. road: auf die nächste Straße setzen
+func _place(at: Array, road: bool) -> Vector3:
+	var p := Vector3.ZERO
+	match String(at[0]):
+		"node":
+			p = main.city.node_pos(at[1], at[2])
+			# Neben die Kreuzung, damit niemand mitten auf der Kreuzung steht
+			p += Vector3(0, 0, City.SPACING * 0.35)
+		"building":
+			p = main._building_pos(at[1])
+		"mine":
+			p = Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40)
+			road = false
+		"race":
+			p = main.race_zone + Vector3(0, 0, 0)
+			return p
+		"lake":
+			return _lake_shore(int(at[1]))
+		"random":
+			p = _random_city_spot(main.avatar.global_position)
+	if road:
+		var pose: Dictionary = main.city.nearest_road_pose(p)
+		p = pose.pos
+	p.y = maxf(Terrain.height(p.x, p.z), 0.0) if not main.city.bounds().has_point(Vector2(p.x, p.z)) else 0.0
+	return p
+
+
+func _random_city_spot(from: Vector3) -> Vector3:
+	for k in 30:
+		var p: Vector3 = main.city.node_pos(_rng.randi_range(0, City.NX - 1), _rng.randi_range(0, City.NZ - 1))
+		p += Vector3(_rng.randf_range(-0.4, 0.4) * City.SPACING, 0, 0)
+		if p.distance_to(from) > 220.0:
+			return p
+	return main.city.node_pos(City.NX - 1, City.NZ - 1)
+
+
+## Ufer am Leihboot eines Sees: dort steht der Auftraggeber
+func _lake_shore(n: int) -> Vector3:
+	var l: Array = Terrain.LAKES[n]
+	var c: Vector2 = l[0]
+	var boat_p := c + Vector2(l[1] * 0.45, 0)
+	for b in main.boats.list:
+		if b.kind == "rental" and Vector2(b.global_position.x, b.global_position.z).distance_to(c) < l[1] * 1.3:
+			boat_p = Vector2(b.global_position.x, b.global_position.z)
+	var dir := (boat_p - c).normalized()
+	var q := boat_p
+	for k in 60:
+		q += dir * 4.0
+		if Terrain.depth(q.x, q.y) <= 0.0:
+			break
+	q += dir * 6.0
+	return Vector3(q.x, Terrain.height(q.x, q.y), q.y)
+
+
+## Leuchtsäule mit schwebendem Stern (Auftraggeber) oder Ring (Ziel)
+func _beacon(pos: Vector3, col: Color, height: float, star: bool) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(col.r, col.g, col.b, 0.35)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beam := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.9 if star else 2.4
+	cm.bottom_radius = 1.2 if star else 2.6
+	cm.height = height * (1.0 if star else 3.0)
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cm.radial_segments = 20
+	cm.material = m
+	beam.mesh = cm
+	beam.position.y = cm.height * 0.5
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beam)
+	var solid := StandardMaterial3D.new()
+	solid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	solid.albedo_color = col
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.5 if star else 4.4
+	tm.outer_radius = 1.85 if star else 5.0
+	tm.rings = 32
+	tm.material = solid
+	ring.mesh = tm
+	ring.position.y = 0.08
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	if star:
+		var s := MeshInstance3D.new()
+		s.mesh = _star_mesh()
+		s.material_override = solid
+		s.position.y = 3.2
+		s.name = "Stern"
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(s)
+	return root
+
+
+static var _star: ArrayMesh
+
+
+static func _star_mesh() -> ArrayMesh:
+	if _star:
+		return _star
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	for q in 10:
+		var r := 0.9 if q % 2 == 0 else 0.38
+		var a := PI / 2 + q * PI / 5
+		pts.append(Vector3(cos(a) * r, sin(a) * r, 0))
+	for side in [-1.0, 1.0]:
+		var c := Vector3(0, 0, 0.18 * side)
+		for q in 10:
+			st.add_vertex(c)
+			st.add_vertex(pts[q])
+			st.add_vertex(pts[(q + 1) % 10])
+	_star = st.commit()
+	return _star
+
+
+func _process(delta: float) -> void:
+	if main == null or main.avatar == null:
+		return
+	# Sterne drehen sich
+	var spin := Time.get_ticks_msec() / 1000.0
+	for g in givers:
+		var s: Node3D = g.node.get_node_or_null("Stern")
+		if s:
+			s.rotation.y = spin * 1.6
+			s.position.y = 3.2 + sin(spin * 2.0) * 0.25
+		g.node.visible = active.is_empty()
+	_day_t += delta
+	if _day_t > 5.0:
+		_day_t = 0.0
+		_ensure_day()
+	if main.start_menu != null:
+		return
+	_track(delta)
+	if not active.is_empty():
+		_update_active(delta)
+	_save_t += delta
+	if _dirty and _save_t > 4.0:
+		_save_t = 0.0
+		_dirty = false
+		save.save_game()
+		changed.emit()
+
+
+# ---------------------------------------------------------------- Messen, was der Spieler tut
+
+func _track(delta: float) -> void:
+	var av: Node3D = main.avatar
+	var p := av.global_position
+	var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
+	if av != _last_avatar or d > 120.0 * maxf(delta, 0.016) + 2.0:
+		d = 0.0           # Umsteigen oder Versetzen zählt nicht
+	_last_avatar = av
+	_last_pos = p
+	var car: Car = main.car
+	var crime: Crime = main.crime
+	var driving: bool = av == car and not main.on_foot and main.riding == null and main.interior == null
+
+	if car != _last_car:
+		_last_car = car
+		_last_damage = car.damage
+		_last_fuel = car.fuel
+		_air = 0.0
+	if car.damage > _last_damage + 0.05:
+		_clean_run = 0.0
+	_last_damage = car.damage
+
+	if driving and d > 0.0:
+		_add("drive_km", d / 1000.0)
+		_clean_run += d
+		_set_max("clean_km", floorf(_clean_run / 100.0) / 10.0)
+		if save.stvo_on:
+			_stvo_run += d
+			_set_max("stvo_km", floorf(_stvo_run / 100.0) / 10.0)
+		if car.reverse_mode and car.speed_kmh < -1.0:
+			_add("reverse_m", d)
+		if crime.stolen_car == car:
+			_add("stolen_km", d / 1000.0)
+		if car.off_road and not main.city.bounds().has_point(Vector2(p.x, p.z)) and not main.track.is_on_road(p) \
+				and Terrain.depth(p.x, p.z) <= 0.0:
+			_add("sand_km", d / 1000.0)
+		var id := car.model_id
+		_driven[id] = float(_driven.get(id, 0.0)) + d
+		var cars: Array = daily().get("cars", [])
+		if _driven[id] >= 200.0 and not cars.has(id):
+			cars.append(id)
+			_set_max("cars_driven", cars.size())
+	if not save.stvo_on:
+		_stvo_run = 0.0
+	if driving:
+		_set_max("top_speed", absf(car.speed_kmh))
+		# Driften: Heck rutscht seitlich weg
+		var on_ground := car.rear_wheels.size() > 0 and car.rear_wheels[0].is_in_contact()
+		var side := absf(car.linear_velocity.dot(car.global_basis.x))
+		if on_ground and car.linear_velocity.length() > 4.0 and side > 3.5:
+			_add("drift_s", delta)
+		# Sprünge: alle Räder in der Luft
+		var air := true
+		for w in car.front_wheels + car.rear_wheels:
+			if w.is_in_contact():
+				air = false
+		if air and car.linear_velocity.length() > 5.0:
+			_air += delta
+		else:
+			if _air > 0.6:
+				_add("jump", 1)
+			_air = 0.0
+		# Tanken: Tank wird an der Tankstelle voller
+		if car.fuel > _last_fuel + 1.0 and main.fuel.near(p):
+			_add("refuel", car.fuel - _last_fuel)
+	_last_fuel = car.fuel
+
+	# Zu Fuß und im Wasser
+	var w: Walker = main.walker
+	if main.on_foot and w and main.riding == null and d > 0.0:
+		if w.swimming:
+			_add("swim_m", d)
+		else:
+			_add("walk_m", d)
+	var climbing: bool = w != null and main.on_foot and w._climb_t >= 0.0
+	if climbing and not _climbing:
+		_add("climb", 1)
+	_climbing = climbing
+	if main.riding != null and d > 0.0:
+		_add("boat_km", d / 1000.0)
+
+	# Orte und Bergwerk
+	var nb: Dictionary = main._near_building
+	if not nb.is_empty() and nb.get("on_map", false):
+		var places: Array = daily().get("places", [])
+		if not places.has(nb.name):
+			places.append(nb.name)
+			_set_max("places", places.size())
+	if Vector2(p.x, p.z).distance_to(Terrain.MINE_C) < 110.0:
+		_set_max("mine", 1)
+
+	# Polizei
+	if crime.wanted >= 2:
+		_add("wanted_time", delta)
+	if _prev_wanted > 0 and crime.wanted == 0 and crime.busts == _prev_busts:
+		_add("escape", 1)
+		if active.get("type", "") == "escape":
+			_complete()
+	if crime.busts != _prev_busts:
+		_prev_busts = crime.busts
+		if active.get("type", "") == "escape":
+			_fail()
+	_prev_wanted = crime.wanted
+	if crime.stolen_car != null and crime.stolen_car != _prev_stolen:
+		_add("steal", 1)
+		_stolen_rarity = int(CarData.get_model(crime.stolen_car.model_id).rarity)
+	_prev_stolen = crime.stolen_car
+	if save.cars_stolen > _prev_cars_stolen:
+		_add("fence", save.cars_stolen - _prev_cars_stolen)
+		_prev_cars_stolen = save.cars_stolen
+		if active.get("type", "") == "theft" and _stolen_rarity >= int(active.get("rarity", 0)):
+			_complete()
+
+	# Runden auf der Rennstrecke
+	if main._laps > _prev_laps:
+		_add("lap", main._laps - _prev_laps)
+		_prev_laps = main._laps
+
+	# Kasino: Gewinn zwischen Hinsetzen und Aufstehen
+	var at_table: bool = main.casino_ui != null or main.poker_ui != null
+	if at_table and not _casino_open:
+		_casino_money = save.money
+		_add("casino_play", 1)
+	elif not at_table and _casino_open:
+		var won := save.money - _casino_money
+		if won > 0:
+			_add("casino_win", won)
+		if active.get("type", "") == "casino":
+			active.won = int(active.get("won", 0)) + won
+			if active.won >= int(active.amount):
+				_complete()
+	_casino_open = at_table
+	# Turbo Garage: was ausgegeben wurde
+	var in_garage: bool = main.garage_ui != null
+	if in_garage and not _garage_open:
+		_garage_money = save.money
+	elif not in_garage and _garage_open and _garage_money > save.money:
+		_add("garage_spend", _garage_money - save.money)
+	_garage_open = in_garage
+	# Sparkonto: Einzahlungen (Zinsen sind kleiner und zählen nicht)
+	var in_exchange: bool = main.exchange_ui != null
+	if in_exchange and save.savings > _prev_savings + 50.0:
+		_add("savings", save.savings - _prev_savings)
+	_prev_savings = save.savings
+
+
+func _on_race_finished(place: int, _prize: int) -> void:
+	_add("race_finish", 1)
+	if place <= 3:
+		_add("race_podium", 1)
+	if place == 1:
+		_add("race_win", 1)
+	if active.get("type", "") == "race":
+		if place == 1:
+			_complete()
+		else:
+			_fail()
+
+
+func _on_fined(_text: String, amount: int, _points: int) -> void:
+	if amount <= 0:
+		return
+	_stvo_run = 0.0
+	if active.get("type", "") == "stvo":
+		_fail()
+
+
+func _on_traded(kind: String, amount: int, profit: int) -> void:
+	if kind == "buy":
+		_add("stock_buy", amount)
+	elif profit > 0:
+		_add("stock_profit", 1)
+
+
+# ---------------------------------------------------------------- Laufender Auftrag
+
+func can_accept() -> bool:
+	return active.is_empty() and not main.race.is_active() and main.crime.stolen_car == null and main.crime.wanted == 0
+
+
+func accept(g: Dictionary) -> void:
+	if not can_accept():
+		return
+	var d: Dictionary = g.def
+	active = d.duplicate(true)
+	active["t"] = 0.0
+	active["phase"] = 0
+	active["start"] = g.pos
+	if not active.has("reward"):
+		active["reward"] = {}
+	var p: Vector3 = main.avatar.global_position
+	match String(d.type):
+		"courier":
+			var dest := _place(d.to, true)
+			active["dest"] = dest
+			active["limit"] = _time_for(p, dest) * float(d.get("time_bonus", 1.0))
+			if active.reward.is_empty():
+				active.reward = {"money": _pay_for(p, dest, 4.0)}
+			_set_target(dest)
+		"taxi":
+			var pick := _place(["random"], true)
+			if pick.distance_to(p) > 260.0:
+				pick = main.city.nearest_road_pose(p + (pick - p).normalized() * 160.0).pos
+			active["pickup"] = pick
+			_spawn_passenger(pick)
+			_set_target(pick)
+		"stvo":
+			active["stvo_before"] = save.stvo_on
+			save.stvo_on = true
+			var dest2 := _place(d.to, true)
+			active["dest"] = dest2
+			_set_target(dest2)
+		"theft":
+			_target_parked()
+		"escape":
+			main.crime.set_wanted(int(d.stars))
+			_prev_wanted = int(d.stars)
+		"boat":
+			active["limit"] = 110.0
+			var rb := _nearest_rental()
+			if rb:
+				_set_target(rb.global_position, false)
+		"casino":
+			active["won"] = 0
+			_set_target(_place(["building", "casino"], true))
+		"race":
+			_set_target(main.race_zone)
+	changed.emit()
+
+
+## Zeit für eine Strecke: Weg über die Straßen bei etwa 50 km/h, plus Puffer
+func _time_for(a: Vector3, b: Vector3) -> float:
+	var path: PackedVector3Array = main.nav.find_path(a, b)
+	var dist := a.distance_to(b) * 1.3
+	if path.size() > 1:
+		dist = 0.0
+		for i in range(1, path.size()):
+			dist += path[i - 1].distance_to(path[i])
+	return roundf(dist / 13.5 + 20.0)
+
+
+func _pay_for(a: Vector3, b: Vector3, per_100m: float) -> int:
+	return clampi(int(round(a.distance_to(b) * per_100m / 100.0 * 100.0 / 50.0)) * 50, 400, 2500)
+
+
+func _update_active(delta: float) -> void:
+	var p: Vector3 = main.avatar.global_position
+	active.t = float(active.t) + delta
+	var car: Car = main.car
+	match String(active.type):
+		"courier", "stvo":
+			if _arrived(p, active.dest):
+				_complete()
+			elif active.has("limit") and active.t > active.limit:
+				_fail()
+		"taxi":
+			if active.phase == 0:
+				if _arrived(p, active.pickup) and not main.on_foot and absf(car.speed_kmh) < 20.0:
+					# Fahrgast steigt ein
+					if _passenger:
+						_passenger.queue_free()
+						_passenger = null
+					var dest := _place(active.to, true)
+					active["dest"] = dest
+					active["phase"] = 1
+					active["t"] = 0.0
+					active["limit"] = _time_for(p, dest) * 1.3
+					active["dmg0"] = car.damage
+					active["car"] = car.model_id
+					if active.reward.is_empty() or not active.id.begins_with("s_"):
+						active.reward = {"money": _pay_for(p, dest, 5.0)}
+					_set_target(dest)
+					changed.emit()
+			else:
+				var hurt: float = car.damage - float(active.dmg0)
+				if main.on_foot or car.model_id != active.car:
+					_fail()
+				elif active.get("no_damage", false) and hurt > 6.0:
+					_fail()
+				elif _arrived(p, active.dest) and absf(car.speed_kmh) < 25.0:
+					# Unfälle kosten Trinkgeld
+					var keep := clampf(1.0 - hurt * 0.03, 0.3, 1.0)
+					active.reward["money"] = int(round(int(active.reward.get("money", 0)) * keep / 50.0)) * 50
+					_complete()
+				elif active.t > active.limit:
+					_fail()
+		"theft":
+			active.t = 0.0
+			if main.crime.stolen_car == null and fmod(Time.get_ticks_msec() / 1000.0, 3.0) < delta:
+				_target_parked()
+			elif main.crime.stolen_car != null and _target_node:
+				_clear_target()
+		"boat":
+			if active.phase == 0:
+				active.t = 0.0
+				if main.riding != null:
+					active.phase = 1
+					active["gates"] = _boat_gates(int(active.lake), main.riding.global_position)
+					active["gate"] = 0
+					_set_target(active.gates[0], false)
+					changed.emit()
+			else:
+				if main.riding == null:
+					_off_ride += delta
+					if _off_ride > 6.0:
+						_fail()
+						return
+				else:
+					_off_ride = 0.0
+				var gates: Array = active.gates
+				var gp: Vector3 = gates[active.gate]
+				if Vector2(p.x, p.z).distance_to(Vector2(gp.x, gp.z)) < 13.0:
+					active.gate = int(active.gate) + 1
+					_add_coin_fx()
+					if active.gate >= gates.size():
+						_complete()
+						return
+					_set_target(gates[active.gate], false)
+				if active.t > active.limit:
+					_fail()
+
+
+func _arrived(p: Vector3, dest: Vector3) -> bool:
+	return Vector2(p.x, p.z).distance_to(Vector2(dest.x, dest.z)) < ARRIVE_RADIUS
+
+
+## Restzeit in Sekunden (oder -1 ohne Zeitlimit)
+func time_left() -> float:
+	if active.is_empty() or not active.has("limit"):
+		return -1.0
+	if String(active.type) == "taxi" and active.phase == 0:
+		return -1.0
+	if String(active.type) == "boat" and active.phase == 0:
+		return -1.0
+	return maxf(0.0, float(active.limit) - float(active.t))
+
+
+func _complete() -> void:
+	if active.is_empty():
+		return
+	var r: Dictionary = active.reward.duplicate(true)
+	var q := Rewards.data(save)
+	var story := String(active.id).begins_with("s_")
+	if story and not q.done.has(active.id):
+		q.done.append(active.id)
+	elif _rng.randf() < 0.12:
+		r.merge(_random_item(_rng, q, true))
+	_end()
+	_give(r)
+	_add("mission", 1)
+	if story:
+		_refresh_givers()
+	changed.emit()
+
+
+func _fail() -> void:
+	if active.is_empty():
+		return
+	_end()
+	failed.emit()
+	main.hud.show_toast("Auftrag gescheitert", 2.0, Color(1, 0.4, 0.3))
+	changed.emit()
+
+
+## Auftrag abbrechen (aus der Liste)
+func cancel() -> void:
+	if active.is_empty():
+		return
+	if String(active.type) == "escape":
+		return   # Polizei lässt sich nicht abbestellen
+	_end()
+	changed.emit()
+
+
+func _end() -> void:
+	if String(active.get("type", "")) == "stvo":
+		save.stvo_on = bool(active.get("stvo_before", false))
+	active = {}
+	_off_ride = 0.0
+	_clear_target()
+	if _passenger:
+		_passenger.queue_free()
+		_passenger = null
+
+
+func _set_target(pos: Vector3, route := true) -> void:
+	_clear_target()
+	_target_node = _beacon(pos, TARGET_COLOR, 8.0, false)
+	add_child(_target_node)
+	_target_marker = {"pos": pos, "color": TARGET_COLOR, "name": "Auftragsziel"}
+	main.markers.append(_target_marker)
+	if route:
+		# Kleinerer Radius als unserer: das Navi meldet sich nicht mit "Ziel erreicht"
+		main.nav.set_target(pos, String(active.get("title", "Ziel")), ARRIVE_RADIUS * 0.5)
+
+
+func _clear_target() -> void:
+	if _target_node:
+		_target_node.queue_free()
+		_target_node = null
+	if not _target_marker.is_empty():
+		main.markers.erase(_target_marker)
+		_target_marker = {}
+		if main.nav.has_target and main.nav.target_name == String(active.get("title", "Ziel")):
+			main.nav.clear_target()
+	elif main.nav.has_target and not active.is_empty() and main.nav.target_name == String(active.get("title", "")):
+		main.nav.clear_target()
+
+
+func _spawn_passenger(pos: Vector3) -> void:
+	var cols := [Color(0.9, 0.3, 0.5), Color(0.3, 0.7, 0.9), Color(0.95, 0.8, 0.3), Color(0.5, 0.85, 0.4)]
+	_passenger = PersonModel.build(cols[_rng.randi() % cols.size()], Color(0.18, 0.18, 0.22), Color(), -1)
+	add_child(_passenger)
+	var side := Vector3(City.LANE + 5.0, 0, 0)
+	_passenger.global_position = pos + side
+	_passenger.look_at(pos, Vector3.UP)
+	_passenger.rotate_y(PI)
+
+
+## Rusty Joe: Navi zum nächsten passenden geparkten Auto
+func _target_parked() -> void:
+	var p: Vector3 = main.avatar.global_position
+	var best: Car = null
+	for c in main.crime.parked:
+		if is_instance_valid(c) and int(CarData.get_model(c.model_id).rarity) >= int(active.get("rarity", 0)):
+			if best == null or c.global_position.distance_to(p) < best.global_position.distance_to(p):
+				best = c
+	if best:
+		if _target_node == null or _target_node.global_position.distance_to(best.global_position) > 3.0:
+			_set_target(best.global_position)
+
+
+func _nearest_rental() -> Node3D:
+	var l: Array = Terrain.LAKES[int(active.get("lake", 0))]
+	var c: Vector2 = l[0]
+	var best: Node3D = null
+	for b in main.boats.list:
+		if b.kind == "rental":
+			var bp := Vector2(b.global_position.x, b.global_position.z)
+			if best == null or bp.distance_to(c) < Vector2(best.global_position.x, best.global_position.z).distance_to(c):
+				best = b
+	return best
+
+
+## Bojen im See: im Kreis um die Mitte, nur wo das Wasser tief genug ist
+func _boat_gates(n: int, from: Vector3) -> Array:
+	var l: Array = Terrain.LAKES[n]
+	var c: Vector2 = l[0]
+	var start := atan2(from.z - c.y, from.x - c.x)
+	var out := []
+	for k in 6:
+		var a := start + (k + 1) * TAU / 7.0
+		for shrink in [0.62, 0.5, 0.4, 0.3]:
+			var q := c + Vector2(cos(a) * l[1] * shrink, sin(a) * l[2] * shrink)
+			if Terrain.depth(q.x, q.y) > 1.5:
+				out.append(Vector3(q.x, Terrain.WATER_Y, q.y))
+				break
+	if out.is_empty():
+		out.append(Vector3(c.x, Terrain.WATER_Y, c.y))
+	return out
+
+
+func _add_coin_fx() -> void:
+	rewarded.emit({})

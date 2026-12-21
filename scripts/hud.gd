@@ -56,6 +56,7 @@ var _preview: PreviewCache
 var _wanted_level := 0
 var _bust := 0.0
 var minimap: Minimap
+var missions_badge: Control      ## Stern-Symbol für Tagesaufgaben und Missionen
 var _root: Control
 var _help: PanelContainer
 var _touch_root: Node2D
@@ -129,6 +130,14 @@ func add_minimap(track: Track, city: City, player: Node3D, markers: Array, nav: 
 	minimap.nav = nav
 	minimap.race = race
 	_root.add_child(minimap)
+	_layout_minimap()
+
+
+## Stern-Symbol der Aufträge unter die Pause-Taste setzen
+func add_missions_badge(b: MissionsBadge) -> void:
+	missions_badge = b
+	b.money_target = _money_box
+	_root.add_child(b)
 	_layout_minimap()
 
 
@@ -785,6 +794,8 @@ func _layout_minimap() -> void:
 		return
 	var d := 170.0 if _show_touch else 200.0
 	_pause_btn.position = Vector2(16 + d + 10, 20)
+	if missions_badge:
+		missions_badge.position = _pause_btn.position + Vector2(0, 74)
 	minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	minimap.offset_left = 16
 	minimap.offset_right = 16 + d

@@ -27,6 +27,7 @@ var savings := 0.0              ## Sparkonto
 var cars_stolen := 0
 var repair_packs := 0           ## gefundene Reparaturpakete
 var fuel := {}                  ## Auto-ID -> Liter im Tank
+var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
 func load_game() -> void:
@@ -52,6 +53,7 @@ func load_game() -> void:
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
 	fuel = cfg.get_value("cars", "fuel", {})
 	repair_packs = cfg.get_value("cars", "repair_packs", 0)
+	quests = cfg.get_value("quests", "data", {})
 	for id in tuning:
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
@@ -79,6 +81,7 @@ func save_game() -> void:
 	cfg.set_value("player", "cars_stolen", cars_stolen)
 	cfg.set_value("cars", "fuel", fuel)
 	cfg.set_value("cars", "repair_packs", repair_packs)
+	cfg.set_value("quests", "data", quests)
 	cfg.save(PATH)
 
 

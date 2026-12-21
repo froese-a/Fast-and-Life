@@ -143,7 +143,7 @@ class TrafficCar extends AnimatableBody3D:
 				kind = k
 				break
 		model_id = kind[4]
-		var scene: Node3D = load(CarModel.car_path(false)).instantiate()
+		var scene: Node3D = load(CarModel.car_path(CarData.get_model(kind[4]).mesh, false)).instantiate()
 		var box := CarModel.aabb(scene)
 		var sc: float = kind[2] / box.size.z
 		scene.scale = Vector3.ONE * sc

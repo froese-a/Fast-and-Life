@@ -3,16 +3,19 @@ extends RefCounted
 ## Hilfen für die 3D-Automodelle (Kenney Car Kit, CC0).
 
 const PAINT_SHADER := preload("res://scripts/car_paint.gdshader")
-## Realistisches Automodell (Khronos Car Concept, CC BY 4.0, aufbereitet mit tools/build_concept_car.gd).
-## Alle Autos nutzen es, in eigener Größe und Farbe. Die leichte Version ist für Verkehr und Bots.
+## Supersportwagen: Khronos Car Concept (CC BY 4.0, aufbereitet mit tools/build_concept_car.gd).
+## Die leichte Version ist für Bots und geparkte Autos.
 const REAL_PAINT_SHADER := preload("res://scripts/car_paint_real.gdshader")
 const REAL := "res://assets/models/cars/concept.glb"
 const REAL_LITE := "res://assets/models/cars/concept_lite.glb"
 
 
-## Pfad zum Automodell: detail = volles Modell mit Innenraum und Bremsen
-static func car_path(detail := true) -> String:
-	return REAL if detail else REAL_LITE
+## Pfad zum Automodell. "concept" (Supersportwagen) gibt es voll (detail) und leicht.
+## Alle anderen sind erfundene Alltagsautos aus OpenX Assets (assets/models/cars/real/).
+static func car_path(mesh: String, detail := true) -> String:
+	if mesh == "concept":
+		return REAL if detail else REAL_LITE
+	return "res://assets/models/cars/%s.glb" % mesh
 
 
 static func is_real(scene: Node) -> bool:

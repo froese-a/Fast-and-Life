@@ -10,6 +10,7 @@ var _dir := Vector3.FORWARD
 
 ## Kamera per Wischen drehen (Touch) oder mit gedrückter Maus ziehen
 var hud: Hud
+var room := AABB()           ## In Innenräumen: Kamera bleibt im Raum
 var look_yaw := 0.0          # zusätzliche Drehung um das Auto (rad)
 var look_pitch := 0.0        # zusätzliche Höhe (rad)
 var _drag_index := -1        # Finger, der gerade die Kamera dreht
@@ -94,6 +95,9 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
 	if global_position.y < 0.5:
 		global_position.y = 0.5
+	if room.size != Vector3.ZERO:
+		var inner := room.grow(-0.35)
+		global_position = global_position.clamp(inner.position, inner.end)
 	look_at(target.global_position + Vector3.UP * 1.1 + view_dir * 2.0, Vector3.UP)
 
 

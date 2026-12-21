@@ -10,6 +10,7 @@ const SUIT_COLORS := [Color(0.1, 0.1, 0.12), Color(0.85, 0.12, 0.15), Color(0.85
 const BETS := [10, 50, 100, 250, 500, 1000, 5000]
 
 var save: SaveGame
+var start_page := "bj"          ## Welche Seite zuerst: bj, slot oder poker
 var _rng := RandomNumberGenerator.new()
 var _money: Label
 var _pages := {}
@@ -120,7 +121,7 @@ func _ready() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.text = "Nur Spielgeld. Spiele mit Köpfchen: Das Haus gewinnt auf lange Sicht. Ab 16."
 	root.add_child(_message)
-	_show_page("bj")
+	_show_page(start_page)
 	_refresh()
 
 

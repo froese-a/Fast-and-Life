@@ -37,6 +37,10 @@ var _tow_t := 0.0
 var home_ui: HomeUI
 var exchange_ui: ExchangeUI
 var casino_ui: CasinoUI
+var poker_ui: PokerUI
+var interior: Interior          ## Begehbarer Innenraum (Kasino, dein Autohaus) oder null
+var _interior_spot := {}
+var _outside_pos := Vector3.ZERO
 var crack_ui: CrackUI
 var _steal_target: Car
 var world_map: WorldMap
@@ -189,6 +193,8 @@ func _ready() -> void:
 
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
 func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
+	if interior:
+		_exit_interior()
 	if on_foot:
 		_leave_foot_mode()
 	if car:
@@ -375,6 +381,9 @@ func _process(_delta: float) -> void:
 	_update_door()
 	_zone = ""
 	_near_building = {}
+	if interior:
+		_update_interior()
+		return
 	if not race.is_active():
 		var p := avatar.global_position
 		if not on_foot and p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
@@ -415,11 +424,11 @@ func _process(_delta: float) -> void:
 		elif _zone == "garage":
 			_open_garage()
 		elif _zone == "home":
-			_open_home()
+			_enter_interior("home")
 		elif _zone == "exchange":
 			_open_exchange()
 		elif _zone == "casino":
-			_open_casino()
+			_enter_interior("casino")
 		elif _zone == "steal":
 			_open_crack()
 		elif _zone == "fuel":
@@ -734,10 +743,11 @@ func _close_exchange() -> void:
 	car.controls_enabled = true
 
 
-func _open_casino() -> void:
+func _open_casino(page := "bj") -> void:
 	car.controls_enabled = false
 	hud.set_banner("")
 	casino_ui = CasinoUI.new()
+	casino_ui.start_page = page
 	casino_ui.save = save
 	casino_ui.changed.connect(func(): hud.set_money(save.money))
 	casino_ui.closed.connect(_close_casino)
@@ -1018,7 +1028,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null or poker_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
@@ -1088,7 +1098,7 @@ func _update_door() -> void:
 			_exit_boat()
 		return
 	hud.set_climb(on_foot and walker != null and walker.can_climb)
-	if race.is_active() or ui_blocked():
+	if race.is_active() or ui_blocked() or interior != null:
 		hud.set_door(false)
 		return
 	var cand := _door_candidate()
@@ -1260,3 +1270,108 @@ func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:
 	tw.tween_property(n, "global_position", pos + away * 40.0, 6.0)
 	tw.tween_method(func(ph: float): PersonModel.animate(n, ph, 1.0), 0.0, 60.0, 6.0)
 	tw.chain().tween_callback(n.queue_free)
+
+
+# ---------------------------------------------------------------- Innenräume (zu Fuß)
+
+## Kasino oder dein Autohaus betreten: zu Fuß hinein, mit dem Auto steigst du vorher aus
+func _enter_interior(kind: String) -> void:
+	if interior != null:
+		return
+	if not on_foot:
+		if absf(car.speed_kmh) > 4.0:
+			hud.show_toast("Halte erst an.", 2.0, Color(1, 0.75, 0.35))
+			return
+		_exit_car()
+		if not on_foot:
+			return
+	_outside_pos = walker.global_position
+	var center := _building_pos(kind)
+	interior = Interior.build_casino() if kind == "casino" else Interior.build_home(save)
+	add_child(interior)
+	interior.global_position = Vector3(center.x, Interior.HEIGHT_ABOVE, center.z)
+	walker.global_transform = interior.global_transform * interior.entry
+	walker.velocity = Vector3.ZERO
+	cam.room = interior.global_room()
+	cam.distance = 3.4
+	cam.height = 1.6
+	cam.snap()
+	hud.set_banner("")
+	hud.show_toast("Willkommen im Golden Dune Casino!" if kind == "casino" else "Willkommen in deinem Autohaus!", 2.5, Color(1, 0.85, 0.35))
+
+
+func _exit_interior() -> void:
+	if interior == null:
+		return
+	interior.queue_free()
+	interior = null
+	_interior_spot = {}
+	cam.room = AABB()
+	cam.distance = 4.2
+	cam.height = 1.9
+	if walker:
+		walker.global_position = _outside_pos + Vector3.UP * 0.2
+		walker.velocity = Vector3.ZERO
+	cam.snap()
+	hud.set_banner("")
+
+
+func _update_interior() -> void:
+	_interior_spot = interior.spot_near(avatar.global_position)
+	var sp := _interior_spot
+	if sp.is_empty():
+		hud.set_banner("")
+		return
+	hud.set_banner(sp.title, sp.sub, sp.color, true, sp.action)
+	if not Input.is_action_just_pressed("interact"):
+		return
+	match String(sp.kind):
+		"exit":
+			_exit_interior()
+		"poker":
+			_open_poker()
+		"bj":
+			_open_casino("bj")
+		"slot":
+			_open_casino("slot")
+		"videopoker":
+			_open_casino("poker")
+		"manage":
+			_open_home()
+		"car":
+			var id: String = sp.id
+			_exit_interior()
+			save.current = id
+			save.save_game()
+			var pose := city.nearest_road_pose(_building_pos("home"))
+			_spawn_car(id, pose.pos, pose.dir)
+			hud.show_toast("Viel Spaß mit dem %s!" % CarData.full_name(id), 2.5, Color(0.5, 1, 0.55))
+
+
+func _open_poker() -> void:
+	if interior == null or interior.poker_table == null:
+		return
+	hud.set_banner("")
+	hud.visible = false
+	if walker:
+		walker.visible = false
+	poker_ui = PokerUI.new()
+	poker_ui.save = save
+	poker_ui.table = interior.poker_table
+	poker_ui.changed.connect(func(): hud.set_money(save.money))
+	poker_ui.closed.connect(_close_poker)
+	add_child(poker_ui)
+
+
+func _close_poker() -> void:
+	if poker_ui:
+		poker_ui.queue_free()
+		poker_ui = null
+	if interior and interior.poker_table:
+		interior.poker_table.clear_cards()
+		interior.poker_table.seat_people(["", "Rosa", "Viktor", "Mia", "Carlos"])
+		interior.poker_table.show_empty()
+	if walker:
+		walker.visible = true
+	hud.visible = true
+	hud.set_money(save.money)

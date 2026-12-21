@@ -97,3 +97,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 3. Oben rechts auf ▶ (Projekt starten) klicken oder F5 drücken.
 
 Automatischer Fahrtest: `godot --headless --fixed-fps 120 -s tests/drive_test.gd`
+
+## Grafik-Quellen
+
+Die 3D-Modelle für Autos, Hochhäuser, Palmen, Kakteen und Felsen stammen von **Kenney** (www.kenney.nl): Car Kit, City Kit Commercial und Nature Kit. Sie stehen unter **CC0** (frei nutzbar, auch kommerziell). Die Lizenztexte liegen in `assets/models/*/License.txt`. Danke, Kenney!

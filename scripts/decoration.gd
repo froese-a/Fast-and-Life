@@ -28,41 +28,34 @@ func _free_spot(min_dist: float, radius: float) -> Vector3:
 
 
 func _build_rocks_and_cacti() -> void:
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color(0.62, 0.4, 0.28)
-	rock_mat.roughness = 0.95
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radius = 1.0
-	rock_mesh.height = 1.4
-	rock_mesh.radial_segments = 8
-	rock_mesh.rings = 4
-	rock_mesh.material = rock_mat
-
-	var cactus_mat := StandardMaterial3D.new()
-	cactus_mat.albedo_color = Color(0.25, 0.48, 0.24)
-	var trunk := CapsuleMesh.new()
-	trunk.radius = 0.35
-	trunk.height = 4.0
-	trunk.radial_segments = 8
-	trunk.rings = 2
-	trunk.material = cactus_mat
-
-	var rocks := MultiMesh.new()
-	rocks.transform_format = MultiMesh.TRANSFORM_3D
-	rocks.mesh = rock_mesh
-	rocks.instance_count = 160
-	var cacti := MultiMesh.new()
-	cacti.transform_format = MultiMesh.TRANSFORM_3D
-	cacti.mesh = trunk
-	cacti.instance_count = 140
+	# 3D-Modelle aus dem Kenney Nature Kit (CC0)
+	var rock_paths := ["rock_largeA", "rock_largeB", "rock_tallA"]
+	var rock_mms := []
+	var rocks_count := 160
+	var cacti_count := 140
+	for rk in rock_paths.size():
+		var rp: String = rock_paths[rk]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CarModel.merged_mesh("res://assets/models/nature/%s.glb" % rp)
+		mm.instance_count = (rocks_count - rk + rock_paths.size() - 1) / rock_paths.size()
+		rock_mms.append(mm)
+	var cactus_paths := ["cactus_tall", "cactus_short"]
+	var cactus_mms := []
+	for cp in cactus_paths:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CarModel.merged_mesh("res://assets/models/nature/%s.glb" % cp)
+		mm.instance_count = cacti_count / 2
+		cactus_mms.append(mm)
 
 	var body := StaticBody3D.new()
 	add_child(body)
-	for i in rocks.instance_count:
+	for i in rocks_count:
 		var p := _free_spot(22.0, 600.0)
 		var s := _rng.randf_range(0.8, 4.5)
-		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * _rng.randf_range(0.8, 1.5), s * _rng.randf_range(0.5, 1.0), s))
-		rocks.set_instance_transform(i, Transform3D(b, p + Vector3.UP * s * 0.2))
+		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * _rng.randf_range(1.6, 2.6), s * _rng.randf_range(1.6, 2.6), s * 2.0))
+		rock_mms[i % rock_mms.size()].set_instance_transform(i / rock_mms.size(), Transform3D(b, p - Vector3.UP * 0.1))
 		if p.length() < 330.0:
 			var cs := CollisionShape3D.new()
 			var sh := SphereShape3D.new()
@@ -70,11 +63,12 @@ func _build_rocks_and_cacti() -> void:
 			cs.shape = sh
 			cs.position = p
 			body.add_child(cs)
-	for i in cacti.instance_count:
+	for i in cacti_count:
 		var p := _free_spot(18.0, 500.0)
 		var h := _rng.randf_range(0.6, 1.4)
-		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1, h, 1))
-		cacti.set_instance_transform(i, Transform3D(b, p + Vector3.UP * 2.0 * h))
+		var sc := 5.5 * h
+		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
+		cactus_mms[i % 2].set_instance_transform(i / 2, Transform3D(b, p))
 		if p.length() < 330.0:
 			var cs := CollisionShape3D.new()
 			var sh := CylinderShape3D.new()
@@ -84,12 +78,10 @@ func _build_rocks_and_cacti() -> void:
 			cs.position = p + Vector3.UP * 2.0 * h
 			body.add_child(cs)
 
-	var mr := MultiMeshInstance3D.new()
-	mr.multimesh = rocks
-	add_child(mr)
-	var mc := MultiMeshInstance3D.new()
-	mc.multimesh = cacti
-	add_child(mc)
+	for mm in rock_mms + cactus_mms:
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		add_child(mi)
 
 
 func _build_tire_stacks() -> void:

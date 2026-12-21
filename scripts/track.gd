@@ -78,7 +78,7 @@ func is_on_road(world_pos: Vector3) -> bool:
 func _build_road_mesh() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var asphalt := Color(0.16, 0.16, 0.17)
+	var asphalt := Color(0.28, 0.28, 0.3)
 	var line := Color(0.92, 0.92, 0.88)
 	var red := Color(0.85, 0.12, 0.1)
 	var white := Color(0.95, 0.95, 0.95)

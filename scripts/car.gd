@@ -34,7 +34,12 @@ var tune: Dictionary = {}
 var damage := 0.0
 signal damaged(amount: float)
 var _prev_vel := Vector3.ZERO
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
+var _model: Node3D
+var _smoke: Array[CPUParticles3D] = []
+var _last_gas_input := 0.0
+var _scale := 1.0
+var _height := 1.4
 var _police_red: MeshInstance3D
 var _police_blue: MeshInstance3D
 var _mat_police_red: StandardMaterial3D
@@ -116,46 +121,36 @@ func _ready() -> void:
 	continuous_cd = true
 	_build_body()
 	_build_wheels()
+	_build_smoke()
 
 
 # ---------------------------------------------------------------- Aufbau
 
 func _build_body() -> void:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.85, 0.06, 0.08)
-	paint.metallic = 0.55
-	paint.roughness = 0.22
-	paint.clearcoat_enabled = true
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.06, 0.06, 0.07)
-	dark.roughness = 0.6
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.08, 0.12, 0.18)
-	glass.metallic = 0.8
-	glass.roughness = 0.08
-
-	# Karosserie aus Bausteinen, Maße aus CarData
 	var m := CarData.get_model(model_id)
-	paint.albedo_color = m.color if paint_override.a == 0.0 else paint_override
-	_paint = paint
-	_update_damage_look()
-	var sz: Vector3 = m.size
-	var cab: Vector3 = m.cabin
-	var hl := sz.z * 0.5
-	_hl = hl
-	_hw = sz.x * 0.5
-	_add_box(sz, Vector3(0, 0.37 + sz.y * 0.5, 0), paint)                              # Unterteil
-	var body_top := 0.37 + sz.y
-	_add_box(Vector3(cab.x, cab.y, cab.z), Vector3(0, body_top + cab.y * 0.5, m.cabin_z), glass)  # Kabine
-	_add_box(Vector3(cab.x - 0.05, 0.08, cab.z - 0.3), Vector3(0, body_top + cab.y, m.cabin_z - 0.05), paint)  # Dach
-	_add_box(Vector3(sz.x + 0.04, 0.18, 0.3), Vector3(0, 0.42, hl - 0.02), dark)      # Frontschürze
-	_add_box(Vector3(sz.x + 0.04, 0.22, 0.3), Vector3(0, 0.45, -hl + 0.02), dark)     # Heckschürze
-	if m.spoiler:
-		_add_box(Vector3(sz.x - 0.15, 0.06, 0.4), Vector3(0, body_top + 0.32, -hl + 0.2), dark)
-		for x in [-0.7, 0.7]:
-			_add_box(Vector3(0.08, 0.3, 0.08), Vector3(x, body_top + 0.15, -hl + 0.2), dark)
+	# 3D-Modell laden (Kenney Car Kit, CC0) und auf die Länge aus CarData bringen
+	var scene: Node3D = load("res://assets/models/cars/%s.glb" % m.mesh).instantiate()
+	var box := CarModel.aabb(scene)
+	var sc: float = m.size.z / box.size.z
+	_scale = sc
+	scene.scale = Vector3.ONE * sc
+	scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
+	add_child(scene)
+	_model = scene
+	_hl = box.size.z * sc * 0.5
+	_hw = box.size.x * sc * 0.5
+	_height = box.size.y * sc
 
-	# Scheinwerfer, Rücklichter, Blinker
+	# Lack: Grundfarbe des Modells wird durch die eigene Farbe ersetzt
+	_paint = CarModel.paint_material(scene, m.key)
+	_update_damage_look()
+	for part in ["body", "spoiler"]:
+		var mi := scene.find_child(part, true, false) as MeshInstance3D
+		if mi:
+			mi.material_override = _paint
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+	# Scheinwerfer, Rücklichter, Blinker (leuchtende Flächen vor dem Modell)
 	var head := StandardMaterial3D.new()
 	head.albedo_color = Color(1, 1, 0.92)
 	head.emission_enabled = true
@@ -178,17 +173,18 @@ func _build_body() -> void:
 	_mat_blink_on.emission_energy_multiplier = 4.0
 
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
+	var ly := 0.3 * sc + (_height - 0.3 * sc) * 0.3
 	for side in [1, -1]:
-		_add_box(Vector3(0.45, 0.14, 0.05), Vector3(side * (_hw - 0.31), 0.72, _hl + 0.01), head)
-		_brake_lights.append(_add_box(Vector3(0.5, 0.12, 0.05), Vector3(side * (_hw - 0.33), 0.76, -_hl - 0.01), _mat_brake_off))
-		var bf := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * (_hw - 0.07), 0.6, _hl), _mat_blink_off)
-		var br := _add_box(Vector3(0.16, 0.1, 0.05), Vector3(side * (_hw - 0.07), 0.6, -_hl), _mat_blink_off)
+		_add_box(Vector3(_hw * 0.32, 0.1, 0.03), Vector3(side * _hw * 0.55, ly, _hl + 0.005), head)
+		_brake_lights.append(_add_box(Vector3(_hw * 0.32, 0.09, 0.03), Vector3(side * _hw * 0.55, ly + 0.04, -_hl - 0.005), _mat_brake_off))
+		var bf := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly, _hl - 0.01), _mat_blink_off)
+		var br := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly + 0.04, -_hl + 0.01), _mat_blink_off)
 		if side == 1:
 			_blinker_l.append_array([bf, br])
 		else:
 			_blinker_r.append_array([bf, br])
 		var spot := SpotLight3D.new()
-		spot.position = Vector3(side * (_hw - 0.31), 0.72, _hl + 0.1)
+		spot.position = Vector3(side * _hw * 0.55, ly, _hl + 0.1)
 		spot.rotation = Vector3(deg_to_rad(-8), PI, 0)
 		spot.spot_range = 45.0
 		spot.spot_angle = 28.0
@@ -200,11 +196,8 @@ func _build_body() -> void:
 
 	# Blaulicht auf dem Dach für Streifenwagen
 	if model_id == "police":
-		var door := StandardMaterial3D.new()
-		door.albedo_color = Color(0.05, 0.05, 0.08)
-		_add_box(Vector3(sz.x + 0.02, 0.3, 1.6), Vector3(0, 0.62, 0.1), door)
-		_police_red = _add_box(Vector3(0.5, 0.15, 0.3), Vector3(0.3, 0.37 + sz.y + cab.y + 0.12, m.cabin_z), _mat_blink_off)
-		_police_blue = _add_box(Vector3(0.5, 0.15, 0.3), Vector3(-0.3, 0.37 + sz.y + cab.y + 0.12, m.cabin_z), _mat_blink_off)
+		_police_red = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(0.22, _height - 0.03, 0.0), _mat_blink_off)
+		_police_blue = _add_box(Vector3(0.32, 0.12, 0.22), Vector3(-0.22, _height - 0.03, 0.0), _mat_blink_off)
 		_mat_police_red = StandardMaterial3D.new()
 		_mat_police_red.albedo_color = Color(1, 0.1, 0.1)
 		_mat_police_red.emission_enabled = true
@@ -219,9 +212,10 @@ func _build_body() -> void:
 	# Kollisionsform der Karosserie
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(sz.x, 0.8, sz.z)
+	var body_h := clampf(_height - 0.35 * sc, 0.6, 1.6)
+	shape.size = Vector3(_hw * 2.0, body_h, _hl * 2.0)
 	cs.shape = shape
-	cs.position = Vector3(0, 0.8, 0)
+	cs.position = Vector3(0, 0.3 * sc + body_h * 0.4, 0)
 	add_child(cs)
 
 
@@ -232,60 +226,97 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	mi.mesh = bm
 	mi.material_override = mat
 	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
 
 
 func _build_wheels() -> void:
-	var tire := StandardMaterial3D.new()
-	tire.albedo_color = Color(0.05, 0.05, 0.05)
-	tire.roughness = 0.9
-	var rim := StandardMaterial3D.new()
-	rim.albedo_color = Color(0.75, 0.75, 0.78)
-	rim.metallic = 0.9
-	rim.roughness = 0.25
-	for z in [_hl - 0.82, -_hl + 0.88]:
-		for x in [_hw - 0.11, -_hw + 0.11]:
-			var w := VehicleWheel3D.new()
-			w.position = Vector3(x, 0.5, z)
-			w.wheel_radius = 0.35
-			w.wheel_rest_length = 0.16
-			w.suspension_travel = 0.18
-			w.suspension_stiffness = 48.0 * (1.0 + 0.12 * tune.get("suspension", 0))
-			w.suspension_max_force = 30000.0
-			w.damping_compression = 3.2
-			w.damping_relaxation = 4.2
-			w.wheel_roll_influence = 0.04
-			var front: bool = z > 0
-			w.use_as_steering = front
-			w.use_as_traction = (not front) or CarData.get_model(model_id).drive == "Allrad"
-			w.wheel_friction_slip = grip_front if front else grip_rear
-			add_child(w)
-			# Sichtbares Rad
-			var tm := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.35
-			cyl.bottom_radius = 0.35
-			cyl.height = 0.26
-			cyl.radial_segments = 20
-			tm.mesh = cyl
-			tm.material_override = tire
-			tm.rotation.z = PI / 2
-			w.add_child(tm)
-			var rm := MeshInstance3D.new()
-			var rc := CylinderMesh.new()
-			rc.top_radius = 0.22
-			rc.bottom_radius = 0.22
-			rc.height = 0.27
-			rc.radial_segments = 10
-			rm.mesh = rc
-			rm.material_override = rim
-			rm.rotation.z = PI / 2
-			w.add_child(rm)
-			if front:
-				front_wheels.append(w)
-			else:
-				rear_wheels.append(w)
+	var sc := _scale
+	var radius := 0.3 * sc
+	var rest := 0.16
+	for node in _model.get_children():
+		if not String(node.name).begins_with("wheel"):
+			continue
+		var wn := node as Node3D
+		var mp: Vector3 = _model.transform * wn.position
+		var front: bool = mp.z > 0.0
+		var w := VehicleWheel3D.new()
+		# Physik-Rad etwas weiter außen als das sichtbare Rad: stabiler
+		var px := signf(mp.x) * maxf(absf(mp.x), _hw - 0.3)
+		w.position = Vector3(px, radius + rest, mp.z)
+		w.wheel_radius = radius
+		w.wheel_rest_length = rest
+		w.suspension_travel = 0.18
+		w.suspension_stiffness = 48.0 * (1.0 + 0.12 * tune.get("suspension", 0))
+		w.suspension_max_force = 30000.0
+		w.damping_compression = 3.2
+		w.damping_relaxation = 4.2
+		w.wheel_roll_influence = 0.04
+		w.use_as_steering = front
+		w.use_as_traction = (not front) or CarData.get_model(model_id).drive == "Allrad"
+		w.wheel_friction_slip = grip_front if front else grip_rear
+		add_child(w)
+		# Sichtbares Rad aus dem Modell an das Physik-Rad hängen
+		var b := wn.basis
+		_model.remove_child(wn)
+		w.add_child(wn)
+		wn.transform = Transform3D(b.scaled(Vector3.ONE * sc), Vector3(mp.x - px, 0, 0))
+		if front:
+			front_wheels.append(w)
+		else:
+			rear_wheels.append(w)
+
+
+## Reifenqualm an den Hinterrädern beim Driften und Durchdrehen
+func _build_smoke() -> void:
+	if freeze:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.2, 1.2)
+	quad.material = mat
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.9, 0.88, 0.85, 0.45))
+	ramp.set_color(1, Color(0.9, 0.88, 0.85, 0.0))
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.6))
+	grow.add_point(Vector2(1, 2.6))
+	for w in rear_wheels:
+		var p := CPUParticles3D.new()
+		p.mesh = quad
+		p.amount = 24
+		p.lifetime = 1.1
+		p.emitting = false
+		p.local_coords = false
+		p.direction = Vector3(0, 1, 0)
+		p.spread = 35.0
+		p.initial_velocity_min = 0.5
+		p.initial_velocity_max = 1.6
+		p.gravity = Vector3(0, 0.6, 0)
+		p.damping_min = 0.5
+		p.damping_max = 1.0
+		p.scale_amount_curve = grow
+		p.color_ramp = ramp
+		p.position = Vector3(w.position.x, 0.25, w.position.z)
+		add_child(p)
+		_smoke.append(p)
+
+
+func _update_smoke() -> void:
+	if _smoke.is_empty():
+		return
+	var side := absf(linear_velocity.dot(global_basis.x))
+	var spd := linear_velocity.length()
+	var on_ground := rear_wheels.size() > 0 and rear_wheels[0].is_in_contact()
+	var drifting := on_ground and spd > 4.0 and side > 3.5
+	var burnout := on_ground and _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0
+	for p in _smoke:
+		p.emitting = drifting or burnout
 
 
 # ---------------------------------------------------------------- Fahren
@@ -310,6 +341,7 @@ func _physics_process(delta: float) -> void:
 		brake_in = 0.0
 		handbrake = true      # Im Menü oder beim Countdown: Auto steht fest
 		steer_in = 0.0
+	_last_gas_input = gas
 	_handbrake_now = handbrake
 
 	if is_player and not controls_enabled:
@@ -392,10 +424,8 @@ func _update_damage_look() -> void:
 	if _paint == null:
 		return
 	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
-	var k := damage / 100.0
-	_paint.albedo_color = base.lerp(Color(0.25, 0.22, 0.2), k * 0.6)
-	_paint.roughness = lerpf(0.22, 0.8, k)
-	_paint.metallic = lerpf(0.55, 0.1, k)
+	_paint.set_shader_parameter("paint", base)
+	_paint.set_shader_parameter("dirt", clampf(damage / 100.0, 0.0, 1.0) * 0.6)
 
 
 func _update_reverse_logic(gas: float, brake_in: float, abs_speed: float) -> void:
@@ -455,6 +485,7 @@ func _check_upside_down(delta: float) -> void:
 func _process(delta: float) -> void:
 	if is_player:
 		_player_toggles()
+	_update_smoke()
 	_blink_time += delta
 	var on := fmod(_blink_time, 0.8) < 0.4
 	for m in _blinker_l:

@@ -21,6 +21,18 @@ var _limit_sign: Control
 var _limit_label: Label
 var _stvo_label: Label
 var _wanted: Control
+const BANNER_W := 300.0
+const BANNER_HIDDEN := 20.0
+var _banner_img: TextureRect
+var _banner_preview := ""
+var _banner_shown := false
+var laps_visible := true:
+	set(v):
+		laps_visible = v
+		if _lap:
+			_lap.visible = v and not _banner_shown
+var _banner_tween: Tween
+var _preview: PreviewCache
 var _wanted_level := 0
 var _bust := 0.0
 var minimap: Minimap
@@ -61,8 +73,8 @@ func _process(delta: float) -> void:
 	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
 	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
 	_offroad.visible = car.off_road and _race.text == ""
-	_touch_buttons["interact"].visible = _can_enter and _banner.visible
-	_prompt.visible = _can_enter and _banner.visible and not _show_touch
+	_touch_buttons["interact"].visible = _can_enter and _banner_shown
+	_prompt.visible = _can_enter and _banner_shown and not _show_touch
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
@@ -154,17 +166,35 @@ func set_race_text(text: String) -> void:
 ## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
 ## Banner mit dem Namen eines Gebäudes oder Ortes in der Nähe. name leer = ausblenden.
 ## can_enter: Play-Button zum Betreten anzeigen.
-func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten") -> void:
-	_banner.visible = name != ""
+func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten", preview := "") -> void:
 	_can_enter = can_enter
 	_prompt.text = "[Enter] " + action
-	if name == "":
+	var show := name != ""
+	if show:
+		if name != _banner_name.text or preview != _banner_preview:
+			_banner_preview = preview
+			_banner_img.texture = _preview.get_preview(preview)
+			_banner_img.visible = preview != ""
+		_banner_name.text = name
+		_banner_name.add_theme_color_override("font_color", col.lightened(0.2))
+		_banner_sub.text = subtitle
+		_banner_sub.visible = subtitle != ""
+		_banner_style.border_color = col
+	if show == _banner_shown:
 		return
-	_banner_name.text = name
-	_banner_name.add_theme_color_override("font_color", col.lightened(0.2))
-	_banner_sub.text = subtitle
-	_banner_sub.visible = subtitle != ""
-	_banner_style.border_color = col
+	_banner_shown = show
+	# Rundenzeiten usw. weichen dem Fenster
+	_lap.visible = laps_visible and not show
+	_stvo_label.visible = not show
+	_money.visible = not show
+	if _banner_tween:
+		_banner_tween.kill()
+	_banner_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var target := -BANNER_W - 16.0 if show else BANNER_HIDDEN
+	_banner_tween.tween_property(_banner, "offset_left", target, 0.3)
+	_banner_tween.parallel().tween_property(_banner, "offset_right", target + BANNER_W, 0.3)
+	if not show:
+		_banner_name.text = ""
 
 
 func show_toast(text: String, seconds := 2.5, col := Color(1, 0.85, 0.3)) -> void:
@@ -193,8 +223,14 @@ func _build_labels() -> void:
 	add_child(root)
 	_root = root
 
+	# Rundenzeiten, Geld usw. rechts oben (links oben ist die Karte)
 	_lap = _label(24)
-	_lap.position = Vector2(20, 14)
+	_lap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_lap.offset_left = -380
+	_lap.offset_right = -20
+	_lap.offset_top = 76
+	_lap.offset_bottom = 220
+	_lap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(_lap)
 
 	_speed = _label(64, HORIZONTAL_ALIGNMENT_CENTER)
@@ -232,7 +268,12 @@ func _build_labels() -> void:
 	root.add_child(_toast)
 
 	_money = _label(28)
-	_money.position = Vector2(20, 168)
+	_money.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_money.offset_left = -380
+	_money.offset_right = -20
+	_money.offset_top = 224
+	_money.offset_bottom = 262
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_money.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
 	root.add_child(_money)
 
@@ -259,7 +300,12 @@ func _build_labels() -> void:
 
 	# StVO: Punkte und Tempolimit-Schild neben dem Tacho
 	_stvo_label = _label(20)
-	_stvo_label.position = Vector2(20, 206)
+	_stvo_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_stvo_label.offset_left = -380
+	_stvo_label.offset_right = -20
+	_stvo_label.offset_top = 262
+	_stvo_label.offset_bottom = 290
+	_stvo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(_stvo_label)
 	_limit_sign = Control.new()
 	_limit_sign.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -283,45 +329,55 @@ func _build_labels() -> void:
 	_limit_sign.visible = false
 
 	_wanted = Control.new()
-	_wanted.position = Vector2(20, 240)
-	_wanted.size = Vector2(240, 50)
+	_wanted.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_wanted.offset_left = -260
+	_wanted.offset_right = -20
+	_wanted.offset_top = 292
+	_wanted.offset_bottom = 342
 	_wanted.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wanted.draw.connect(_draw_wanted)
 	_wanted.visible = false
 	root.add_child(_wanted)
 
-	# Banner mit Gebäudenamen
-	var bc := CenterContainer.new()
-	bc.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	bc.offset_left = -400
-	bc.offset_right = 400
-	bc.offset_top = 112
-	bc.offset_bottom = 190
-	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bc)
+	# Fenster mit Gebäudenamen und Vorschaubild: gleitet von rechts herein
+	_preview = PreviewCache.new()
+	add_child(_preview)
 	_banner = PanelContainer.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_banner.offset_top = 76
+	_banner.offset_left = BANNER_HIDDEN
+	_banner.offset_right = BANNER_HIDDEN + BANNER_W
 	_banner_style = StyleBoxFlat.new()
-	_banner_style.bg_color = Color(0.03, 0.03, 0.07, 0.8)
+	_banner_style.bg_color = Color(0.03, 0.03, 0.07, 0.85)
 	_banner_style.set_border_width_all(0)
-	_banner_style.border_width_bottom = 4
-	_banner_style.set_corner_radius_all(10)
-	_banner_style.content_margin_left = 26
-	_banner_style.content_margin_right = 26
-	_banner_style.content_margin_top = 6
-	_banner_style.content_margin_bottom = 8
+	_banner_style.border_width_left = 5
+	_banner_style.set_corner_radius_all(12)
+	_banner_style.content_margin_left = 14
+	_banner_style.content_margin_right = 14
+	_banner_style.content_margin_top = 10
+	_banner_style.content_margin_bottom = 12
 	_banner.add_theme_stylebox_override("panel", _banner_style)
 	var bv := VBoxContainer.new()
 	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bv.add_theme_constant_override("separation", 0)
+	bv.add_theme_constant_override("separation", 2)
 	_banner.add_child(bv)
-	_banner_name = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner_img = TextureRect.new()
+	_banner_img.custom_minimum_size = Vector2(BANNER_W - 30, 130)
+	_banner_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_banner_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bv.add_child(_banner_img)
+	_banner_name = _label(26)
+	_banner_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_name.custom_minimum_size = Vector2(BANNER_W - 30, 0)
 	bv.add_child(_banner_name)
-	_banner_sub = _label(17, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner_sub = _label(16)
+	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_sub.custom_minimum_size = Vector2(BANNER_W - 30, 0)
 	_banner_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
 	bv.add_child(_banner_sub)
-	_banner.visible = false
-	bc.add_child(_banner)
+	root.add_child(_banner)
 
 	minimap = Minimap.new()
 
@@ -556,12 +612,12 @@ func _layout_touch() -> void:
 
 
 func _layout_minimap() -> void:
-	# Runde Karte oben rechts (unter dem Hilfe-Button)
+	# Runde Karte oben links
 	if minimap == null:
 		return
-	var d := 160.0 if _show_touch else 190.0
-	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	minimap.offset_left = -d - 16
-	minimap.offset_right = -16
-	minimap.offset_top = 76
-	minimap.offset_bottom = 76 + d
+	var d := 170.0 if _show_touch else 200.0
+	minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	minimap.offset_left = 16
+	minimap.offset_right = 16 + d
+	minimap.offset_top = 16
+	minimap.offset_bottom = 16 + d

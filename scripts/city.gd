@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 func _build_roads() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var asphalt := Color(0.17, 0.17, 0.18)
+	var asphalt := Color(0.3, 0.3, 0.32)
 	var walk := Color(0.4, 0.39, 0.37)
 	var line := Color(0.92, 0.92, 0.88)
 	var yellow := Color(0.95, 0.75, 0.15)
@@ -235,16 +235,12 @@ func _build_blocks() -> void:
 					var bh := _rng.randf_range(12.0, 30.0) + tall * _rng.randf_range(10.0, 90.0)
 					var cx := x0 + gx * half + half * 0.5
 					var cz := z0 + gz * half + half * 0.5
-					var mi := MeshInstance3D.new()
-					var bm := BoxMesh.new()
-					bm.size = Vector3(w, bh, d)
-					mi.mesh = bm
-					mi.material_override = mats[_rng.randi() % mats.size()]
+					var mi := _building_model(w, bh, d)
 					mi.position = Vector3(cx, bh * 0.5, cz)
 					add_child(mi)
 					var cs := CollisionShape3D.new()
 					var shape := BoxShape3D.new()
-					shape.size = bm.size
+					shape.size = Vector3(w, bh, d)
 					cs.shape = shape
 					cs.position = mi.position
 					body.add_child(cs)
@@ -262,7 +258,7 @@ func _build_blocks() -> void:
 					var ncol: Color = neon[_rng.randi() % neon.size()]
 					_add_ground_neon(Vector3(cx, 0, cz), w, d, ncol)
 					buildings.append({"name": bname, "kind": kind, "color": ncol,
-						"rect": Rect2(cx - w * 0.5, cz - d * 0.5, w, d)})
+						"rect": Rect2(cx - w * 0.5, cz - d * 0.5, w, d), "model": mi.get_meta("model")})
 					# Neonband und Fensterbänder
 					if _rng.randf() < 0.55:
 						var col: Color = neon[_rng.randi() % neon.size()]
@@ -293,6 +289,43 @@ func _build_blocks() -> void:
 					break
 	# Laternen-Palmen an den Gehwegen der Hauptstraße (Zubringer-Achse)
 	_build_palms()
+
+
+## Hochhaus-Modelle (Kenney City Kit Commercial, CC0): Name -> Größe im Modell
+const BUILDING_MODELS := {
+	"building-a": Vector3(0.88, 1.29, 0.94), "building-b": Vector3(0.97, 1.29, 0.94),
+	"building-d": Vector3(0.84, 1.29, 0.9), "building-f": Vector3(0.84, 1.69, 1.03),
+	"building-g": Vector3(0.97, 1.69, 0.92), "building-h": Vector3(0.88, 1.29, 1.01),
+	"building-i": Vector3(1.24, 1.68, 1.3), "building-l": Vector3(1.37, 2.27, 1.4),
+	"building-m": Vector3(1.24, 3.15, 1.24), "building-n": Vector3(2.32, 2.48, 1.82),
+	"building-skyscraper-a": Vector3(1.36, 2.88, 1.36), "building-skyscraper-b": Vector3(1.36, 4.48, 1.36),
+	"building-skyscraper-c": Vector3(1.28, 4.08, 1.39), "building-skyscraper-d": Vector3(1.28, 5.47, 1.39),
+	"building-skyscraper-e": Vector3(1.3, 4.08, 1.24),
+}
+
+
+## Gebäude aus einem passenden 3D-Modell, auf Breite w, Höhe h, Tiefe d gestreckt.
+## Der Ursprung liegt in der Mitte (wie früher die Box).
+func _building_model(w: float, h: float, d: float) -> Node3D:
+	var aspect := h / ((w + d) * 0.5)
+	# Modelle mit ähnlichem Verhältnis von Höhe zu Breite, eins davon zufällig
+	var cands := []
+	for k in BUILDING_MODELS:
+		var sz: Vector3 = BUILDING_MODELS[k]
+		var a := sz.y / ((sz.x + sz.z) * 0.5)
+		cands.append([absf(log(a / aspect)), k])
+	cands.sort_custom(func(x, y): return x[0] < y[0])
+	var pick: String = cands[_rng.randi() % mini(3, cands.size())][1]
+	var holder := Node3D.new()
+	var scene: Node3D = load("res://assets/models/city/%s.glb" % pick).instantiate()
+	var msz: Vector3 = BUILDING_MODELS[pick]
+	scene.scale = Vector3(w / msz.x, h / msz.y, d / msz.z)
+	scene.position = Vector3(0, -h * 0.5, 0)
+	if _rng.randf() < 0.5:
+		scene.rotation.y = PI
+	holder.add_child(scene)
+	holder.set_meta("model", "res://assets/models/city/%s.glb" % pick)
+	return holder
 
 
 func _landmark(i: int, j: int) -> Array:
@@ -384,28 +417,28 @@ func _build_palms() -> void:
 			spots.append(Vector3(x, 0, mid - off))
 			spots.append(Vector3(x, 0, mid + off))
 		x += 16.0
-	var mt := MultiMesh.new()
-	mt.transform_format = MultiMesh.TRANSFORM_3D
-	mt.mesh = trunk
-	mt.instance_count = spots.size()
-	var mc := MultiMesh.new()
-	mc.transform_format = MultiMesh.TRANSFORM_3D
-	mc.mesh = crown
-	mc.instance_count = spots.size()
-	for k in spots.size():
-		mt.set_instance_transform(k, Transform3D(Basis(), spots[k] + Vector3.UP * 4.5))
-		mc.set_instance_transform(k, Transform3D(Basis(), spots[k] + Vector3.UP * 9.2))
-	var it := MultiMeshInstance3D.new()
-	it.multimesh = mt
-	add_child(it)
-	var ic := MultiMeshInstance3D.new()
-	ic.multimesh = mc
-	add_child(ic)
+	# Palmen aus dem Kenney Nature Kit (CC0), zwei Sorten abwechselnd
+	var kinds := ["tree_palmTall", "tree_palmDetailedTall"]
+	for kk in kinds.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CarModel.merged_mesh("res://assets/models/nature/%s.glb" % kinds[kk])
+		var mine := []
+		for k in spots.size():
+			if k % kinds.size() == kk:
+				mine.append(spots[k])
+		mm.instance_count = mine.size()
+		for k in mine.size():
+			var sc := _rng.randf_range(6.0, 8.0)
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * sc), mine[k]))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		add_child(mi)
 
 
 func _build_dealer(center: Vector3, size: float) -> void:
 	dealer_pos = center
-	buildings.append({"name": "Autohaus Sunset Motors", "kind": "dealer", "color": Color(0.3, 0.9, 1.0),
+	buildings.append({"name": "Autohaus Sunset Motors", "kind": "dealer", "color": Color(0.3, 0.9, 1.0), "model": "res://assets/models/cars/sedan-sports.glb",
 		"rect": Rect2(center.x - size * 0.5, center.z - size * 0.5, size, size)})
 	_add_ground_neon(center + Vector3(0, 0, -size * 0.5 + 9.0), size * 0.8, 14.0, Color(0.3, 0.9, 1.0))
 	# Parkplatz

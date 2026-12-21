@@ -227,37 +227,48 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 # ---------------------------------------------------------------- Welt
 
 func _build_environment() -> void:
+	# Abendstimmung über der Wüste: tiefe Sonne, warmes Licht, Neon leuchtet
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.22, 0.42, 0.78)
-	sky_mat.sky_horizon_color = Color(0.86, 0.72, 0.6)
-	sky_mat.ground_horizon_color = Color(0.78, 0.62, 0.46)
-	sky_mat.ground_bottom_color = Color(0.45, 0.35, 0.26)
-	sky_mat.sun_angle_max = 20.0
+	sky_mat.sky_top_color = Color(0.16, 0.22, 0.48)
+	sky_mat.sky_horizon_color = Color(0.98, 0.58, 0.38)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_horizon_color = Color(0.85, 0.55, 0.38)
+	sky_mat.ground_bottom_color = Color(0.35, 0.24, 0.2)
+	sky_mat.sun_angle_max = 25.0
+	sky_mat.sun_curve = 0.08
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.58, 0.7)
+	env.ambient_light_energy = 1.1
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.1
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_hdr_threshold = 1.3
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.86, 0.74, 0.62)
-	env.fog_density = 0.0014
-	env.fog_sky_affect = 0.2
+	env.fog_light_color = Color(0.92, 0.62, 0.45)
+	env.fog_density = 0.0016
+	env.fog_sky_affect = 0.25
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-42), deg_to_rad(-35), 0)
-	sun.light_color = Color(1.0, 0.93, 0.82)
-	sun.light_energy = 1.0
+	sun.rotation = Vector3(deg_to_rad(-32), deg_to_rad(-140), 0)
+	sun.light_color = Color(1.0, 0.74, 0.5)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
+	sun.shadow_blur = 1.5
+	sun.directional_shadow_max_distance = 140.0
 	add_child(sun)
 
 
@@ -332,6 +343,8 @@ func _process(_delta: float) -> void:
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = GarageUI.total_levels(save.tuning.get(car.model_id, {})) > GarageUI.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
+	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
+	hud.laps_visible = race.is_active() or track.distance_to_center(car.global_position) < 30.0
 	if dealer_ui or world_map or garage_ui or crack_ui or home_ui or exchange_ui:
 		return
 	if Input.is_action_just_pressed("stvo_toggle"):
@@ -368,12 +381,12 @@ func _process(_delta: float) -> void:
 					_zone = "steal"
 	if _zone == "steal":
 		var sid := _steal_target.model_id
-		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken")
+		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", "res://assets/models/cars/%s.glb" % CarData.get_model(sid).mesh)
 	elif _zone == "race":
 		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten")
 	elif not _near_building.is_empty():
 		var b := _near_building
-		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "")
+		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""))
 	else:
 		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":

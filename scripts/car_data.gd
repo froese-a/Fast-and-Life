@@ -5,6 +5,7 @@ extends RefCounted
 
 const MODELS := {
 	"pico": {
+		"mesh": "sedan", "key": "e86147",
 		"brand": "Pico", "name": "Città", "kind": "Kleinwagen", "class": "D",
 		"price": 9000, "ps": 90, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Klein, wendig, sparsam. Perfekt für die ersten Runden.",
@@ -14,6 +15,7 @@ const MODELS := {
 		"color": Color(0.95, 0.75, 0.15), "spoiler": false,
 	},
 	"ranger": {
+		"mesh": "suv", "key": "82879d",
 		"brand": "Ranger", "name": "Tourer", "kind": "Kombi", "class": "C",
 		"price": 22000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Viel Platz, ruhiger Lauf, gutmütig im Grenzbereich.",
@@ -23,6 +25,7 @@ const MODELS := {
 		"color": Color(0.15, 0.35, 0.75), "spoiler": false,
 	},
 	"vortex_gt": {
+		"mesh": "hatchback-sports", "key": "5ac487",
 		"brand": "Vortex", "name": "GT", "kind": "Sportcoupé", "class": "B",
 		"price": 48000, "ps": 380, "rarity": 2, "drive": "Heck", "seats": 2,
 		"info": "Der Klassiker unter den Sportwagen. Driftet wunderbar.",
@@ -32,6 +35,7 @@ const MODELS := {
 		"color": Color(0.85, 0.06, 0.08), "spoiler": true,
 	},
 	"vortex_apex": {
+		"mesh": "race", "key": "e35e49",
 		"brand": "Vortex", "name": "Apex", "kind": "Supersportler", "class": "A",
 		"price": 140000, "ps": 620, "rarity": 3, "drive": "Heck", "seats": 2,
 		"info": "Flach, laut, brutal schnell. Nur für geübte Fahrer.",
@@ -41,6 +45,7 @@ const MODELS := {
 		"color": Color(0.1, 0.1, 0.12), "spoiler": true,
 	},
 	"voltline_spark": {
+		"mesh": "sedan-sports", "key": "e6e6ef",
 		"brand": "Voltline", "name": "Spark", "kind": "Elektro-Limousine", "class": "B",
 		"price": 36000, "ps": 300, "rarity": 1, "drive": "Heck", "seats": 5,
 		"info": "Elektroauto: zieht sofort kräftig an, oben heraus etwas zahmer.",
@@ -50,6 +55,7 @@ const MODELS := {
 		"color": Color(0.85, 0.88, 0.9), "spoiler": false,
 	},
 	"halcyon_phantom": {
+		"mesh": "race-future", "key": "607acd",
 		"brand": "Halcyon", "name": "Phantom", "kind": "Hypercar", "class": "S",
 		"price": 900000, "ps": 1100, "rarity": 4, "drive": "Allrad", "seats": 2,
 		"info": "Das schnellste Auto der Stadt. Wer es fährt, hat es geschafft.",
@@ -59,6 +65,7 @@ const MODELS := {
 		"color": Color(0.95, 0.7, 0.15), "spoiler": true,
 	},
 	"police": {
+		"mesh": "police", "key": "",
 		"brand": "LVPD", "name": "Interceptor", "kind": "Streifenwagen", "class": "A",
 		"price": 60000, "ps": 450, "rarity": 2, "drive": "Heck", "seats": 4,
 		"info": "Streifenwagen der Polizei von Las Vegas.",

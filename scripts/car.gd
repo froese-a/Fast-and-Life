@@ -274,10 +274,13 @@ func _build_body() -> void:
 func _add_spot(pos: Vector3) -> void:
 	var spot := SpotLight3D.new()
 	spot.position = pos
-	spot.rotation = Vector3(deg_to_rad(-8), PI, 0)
-	spot.spot_range = 45.0
-	spot.spot_angle = 28.0
-	spot.light_energy = 6.0
+	# Kräftiges Abblendlicht: reicht weit und leuchtet die ganze Straßenbreite aus
+	spot.rotation = Vector3(deg_to_rad(-5), PI, 0)
+	spot.spot_range = 80.0
+	spot.spot_angle = 36.0
+	spot.spot_attenuation = 0.35
+	spot.spot_angle_attenuation = 0.6
+	spot.light_energy = 18.0
 	spot.light_color = Color(1, 0.97, 0.88)
 	spot.visible = false
 	add_child(spot)

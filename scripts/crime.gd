@@ -10,7 +10,7 @@ extends Node3D
 
 signal message(text: String, col: Color)
 
-const PARKED_COUNT := 22
+const PARKED_COUNT := 36
 const LOSE_DIST := 95.0
 const BUST_DIST := 7.5
 

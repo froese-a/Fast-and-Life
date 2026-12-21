@@ -4,10 +4,10 @@ extends Node3D
 ## Straßenraster mit Ampelkreuzungen, Hochhäusern, Neon und einem Autohändler.
 ## Eine Zubringerstraße führt nach Süden zur Rennstrecke.
 
-const NX := 5                 # Straßen in Nord-Süd-Richtung (entlang z)
-const NZ := 5                 # Straßen in Ost-West-Richtung (entlang x)
+const NX := 8                 # Straßen in Nord-Süd-Richtung (entlang z)
+const NZ := 7                 # Straßen in Ost-West-Richtung (entlang x)
 const SPACING := 80.0         # Abstand der Straßen (Mitte zu Mitte)
-const ORIGIN := Vector2(-160, -760)   # Kreuzung (0, 0) in x, z
+const ORIGIN := Vector2(-320, -880)   # Kreuzung (0, 0) in x, z
 const ROAD_W := 14.0
 const LANE := 3.5             # Abstand der Fahrspur von der Straßenmitte
 const SIDEWALK := 4.0
@@ -242,8 +242,8 @@ func _build_blocks() -> void:
 					var fr: Rect2 = foot[gz]
 					var w := fr.size.x
 					var d := fr.size.y
-					var center_dist := Vector2(c0.x + SPACING * 0.5, c0.z + SPACING * 0.5).distance_to(Vector2(0, -600))
-					var tall := clampf(1.0 - center_dist / 300.0, 0.15, 1.0)
+					var center_dist := Vector2(c0.x + SPACING * 0.5, c0.z + SPACING * 0.5).distance_to(Vector2(-40, -640))
+					var tall := clampf(1.0 - center_dist / 380.0, 0.15, 1.0)
 					var area_f := clampf(w * d / (size * size * 0.3), 0.7, 1.5)
 					var bh := (_rng.randf_range(12.0, 30.0) + tall * _rng.randf_range(10.0, 90.0)) * area_f
 					if btype == "mega":
@@ -269,7 +269,7 @@ func _build_blocks() -> void:
 						bname = lm[2]
 						kind = lm[3]
 					elif btype == "mega":
-						bname = "Skyline Tower"
+						bname = "%s Tower" % NAME_A[_rng.randi() % NAME_A.size()]
 						kind = "hotel"
 					else:
 						var nb: Array = NAME_B[_rng.randi() % NAME_B.size()]
@@ -297,11 +297,11 @@ func _build_blocks() -> void:
 
 ## Art des Blocks (i, j). Die Blöcke mit Orten (LANDMARKS) und das Autohaus sind gemischt bebaut.
 func _block_type(i: int, j: int) -> String:
-	if (i == 2 and j == 1) or (i == 0 and j == 3) or (i == 3 and j == 2):
+	if [Vector2i(2, 1), Vector2i(0, 3), Vector2i(3, 2), Vector2i(5, 1), Vector2i(4, 4), Vector2i(1, 5), Vector2i(6, 3)].has(Vector2i(i, j)):
 		return "parking"
-	if i == 2 and j == 2:
+	if [Vector2i(2, 2), Vector2i(5, 3), Vector2i(3, 4)].has(Vector2i(i, j)):
 		return "park"
-	if i == 1 and j == 2:
+	if [Vector2i(1, 2), Vector2i(4, 0), Vector2i(5, 5), Vector2i(4, 2), Vector2i(6, 1)].has(Vector2i(i, j)):
 		return "mega"
 	return "mixed"
 

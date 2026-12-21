@@ -3,7 +3,7 @@ extends Node3D
 ## Stadtverkehr: KI-Autos fahren auf ihrer Spur durch das Straßenraster,
 ## halten an roten Ampeln, biegen ab und halten Abstand zum Vordermann.
 
-const COUNT := 22
+const COUNT := 40
 const STOP_DIST := 10.0      # Haltelinie: Abstand von der Kreuzungsmitte
 
 var city: City

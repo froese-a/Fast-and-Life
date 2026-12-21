@@ -13,7 +13,7 @@ var nav: Navigation
 var crime: Crime
 var markers: Array = []
 
-const WORLD := Rect2(-260, -800, 520, 1020)   # x, z Bereich der Karte
+const WORLD := Rect2(-420, -960, 820, 1180)   # x, z Bereich der Karte
 
 var _canvas: Control
 var _hint: Label

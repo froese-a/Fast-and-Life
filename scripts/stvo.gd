@@ -146,12 +146,12 @@ func _flash(c: Dictionary) -> void:
 func _build_cameras() -> void:
 	# Blitzer an Hauptstraßen und am Zubringer
 	var spots := [
-		[city.node_pos(3, 4) + Vector3(0, 0, 60), Vector3(0, 0, 1), LIMIT_CONNECTOR],
-		[city.node_pos(3, 4) + Vector3(0, 0, 200), Vector3(0, 0, 1), LIMIT_CONNECTOR],
+		[city.node_pos(5, City.NZ - 1) + Vector3(0, 0, 60), Vector3(0, 0, 1), LIMIT_CONNECTOR],
+		[city.node_pos(5, City.NZ - 1) + Vector3(0, 0, 200), Vector3(0, 0, 1), LIMIT_CONNECTOR],
 		[city.node_pos(1, 2) + Vector3(40, 0, 0), Vector3(1, 0, 0), LIMIT_CITY],
 		[city.node_pos(2, 1) + Vector3(0, 0, 40), Vector3(0, 0, 1), LIMIT_CITY],
 		[city.node_pos(0, 3) + Vector3(40, 0, 0), Vector3(1, 0, 0), LIMIT_CITY],
-		[city.node_pos(4, 1) + Vector3(0, 0, 40), Vector3(0, 0, 1), LIMIT_CITY],
+		[city.node_pos(6, 3) + Vector3(0, 0, 40), Vector3(0, 0, 1), LIMIT_CITY],
 	]
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.9, 0.9, 0.85)

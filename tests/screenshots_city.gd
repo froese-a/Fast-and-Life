@@ -17,7 +17,7 @@ func _process(_d: float) -> bool:
 			cam.name = "TopCam"
 			main.add_child(cam)
 			cam.far = 3000.0
-			cam.global_position = Vector3(0, 520, -480)
+			cam.global_position = Vector3(-40, 700, -520)
 			cam.rotation_degrees = Vector3(-75, 0, 0)
 			cam.make_current()
 		40:

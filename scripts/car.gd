@@ -43,8 +43,6 @@ signal fuel_empty
 signal explode
 var exploded := false
 var _smoke: Array[CPUParticles3D] = []
-var _hurt_smoke: CPUParticles3D       ## heller Qualm ab ca. 30 % Schaden
-var _hurt_smoke_heavy: CPUParticles3D ## dichter, schwarzer Qualm ab ca. 65 % Schaden
 var _last_gas_input := 0.0
 var _scale := 1.0
 var _height := 1.4
@@ -318,42 +316,9 @@ func _build_smoke() -> void:
 		p.position = Vector3(w.position.x, 0.25, w.position.z)
 		add_child(p)
 		_smoke.append(p)
-	_hurt_smoke = _make_hurt_smoke(quad, Color(0.75, 0.75, 0.75, 0.5), 14, 1.6, 1.2)
-	_hurt_smoke_heavy = _make_hurt_smoke(quad, Color(0.08, 0.08, 0.08, 0.8), 34, 2.0, 2.2)
-
-
-## Qualm aus der Motorhaube eines beschädigten Autos
-func _make_hurt_smoke(quad: QuadMesh, col: Color, count: int, life: float, vel: float) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.mesh = quad
-	p.amount = count
-	p.lifetime = life
-	p.emitting = false
-	p.local_coords = false
-	p.direction = Vector3(0, 1, 0)
-	p.spread = 18.0
-	p.initial_velocity_min = vel * 0.6
-	p.initial_velocity_max = vel
-	p.gravity = Vector3(0, 0.8, 0)
-	p.damping_min = 0.3
-	p.damping_max = 0.8
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.5))
-	grow.add_point(Vector2(1, 2.4))
-	p.scale_amount_curve = grow
-	var ramp := Gradient.new()
-	ramp.set_color(0, col)
-	ramp.set_color(1, Color(col.r, col.g, col.b, 0.0))
-	p.color_ramp = ramp
-	p.position = Vector3(0, _height * 0.85, _hl * 0.65)
-	add_child(p)
-	return p
 
 
 func _update_smoke() -> void:
-	if _hurt_smoke != null:
-		_hurt_smoke.emitting = damage >= 30.0 and not exploded and visible
-		_hurt_smoke_heavy.emitting = damage >= 65.0 and not exploded and visible
 	if _smoke.is_empty():
 		return
 	var side := absf(linear_velocity.dot(global_basis.x))
@@ -485,7 +450,9 @@ func _update_damage_look() -> void:
 		return
 	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
 	_paint.set_shader_parameter("paint", base)
-	_paint.set_shader_parameter("dirt", clampf(damage / 100.0, 0.0, 1.0) * 0.6)
+	var dmg := clampf(damage / 100.0, 0.0, 1.0)
+	_paint.set_shader_parameter("dirt", dmg * 0.12)
+	_paint.set_shader_parameter("damage", dmg)
 
 
 func _update_reverse_logic(gas: float, brake_in: float, abs_speed: float) -> void:

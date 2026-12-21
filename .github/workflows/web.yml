@@ -51,6 +51,8 @@ jobs:
           ~/godot/godot --headless --import || true
           ~/godot/godot --headless --fixed-fps 120 -s tests/drive_test.gd | tee test.log
           grep -q "FEHLER: keine" test.log
+          ~/godot/godot --headless --fixed-fps 120 -s tests/wheel_wobble_test.gd | tee wheels.log
+          grep -q "FEHLER: keine" wheels.log
 
       - name: Web-Version exportieren
         run: |

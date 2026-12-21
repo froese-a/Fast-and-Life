@@ -25,6 +25,10 @@ var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfo
 var on_foot := false
 var fuel: FuelStations
 var packs: RepairPacks
+var start_menu: StartMenu
+var menu_cam: Camera3D
+var menu_person: Node3D
+var _menu_t := 0.0
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
@@ -75,9 +79,17 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 
-	var start := track.sample(track.length - 25.0)
-	_spawn_car(save.current, start.pos, start.dir)
-	_last_offset = track.length - 25.0
+	GameSettings.load_settings()
+	var with_menu := not SaveGame.disabled or StartMenu.force
+	if with_menu:
+		# Start in der Stadt, mit Startbildschirm
+		var spawn: Dictionary = city.nearest_road_pose(city.node_pos(1, 1))
+		_spawn_car(save.current, spawn.pos, spawn.dir)
+		_last_offset = 0.0
+	else:
+		var start := track.sample(track.length - 25.0)
+		_spawn_car(save.current, start.pos, start.dir)
+		_last_offset = track.length - 25.0
 
 	traffic = Traffic.new()
 	traffic.city = city
@@ -155,6 +167,9 @@ func _ready() -> void:
 	hud.minimap.crime = crime
 	hud.set_money(save.money)
 	_update_lap_text()
+	hud.apply_steer_mode()
+	if not SaveGame.disabled or StartMenu.force:
+		_open_start_menu()
 
 
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
@@ -379,6 +394,8 @@ func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
 # ---------------------------------------------------------------- Spielablauf
 
 func _process(_delta: float) -> void:
+	if menu_cam:
+		_update_menu_cam(_delta)
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
@@ -814,6 +831,58 @@ func _update_fuel(delta: float) -> void:
 
 # ---------------------------------------------------------------- Totalschaden
 
+func _open_start_menu() -> void:
+	car.controls_enabled = false
+	hud.visible = false
+	start_menu = StartMenu.new()
+	start_menu.save = save
+	start_menu.play.connect(_close_start_menu.bind(false))
+	start_menu.play_with_help.connect(_close_start_menu.bind(true))
+	start_menu.set_shirt_callback(_rebuild_menu_person)
+	add_child(start_menu)
+	menu_cam = Camera3D.new()
+	add_child(menu_cam)
+	menu_cam.current = true
+	_rebuild_menu_person()
+
+
+func _rebuild_menu_person() -> void:
+	if menu_person:
+		menu_person.queue_free()
+	menu_person = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
+	add_child(menu_person)
+	var side := car.global_basis.x
+	menu_person.global_position = car.global_position + side * (car._hw + 1.1) + car.global_basis.z * 0.6
+	menu_person.global_rotation.y = atan2(side.x, side.z) + PI * 0.75
+
+
+func _update_menu_cam(delta: float) -> void:
+	_menu_t += delta
+	var center := car.global_position + car.global_basis.x * 1.0 + Vector3(0, 0.9, 0)
+	var a := _menu_t * 0.25 + 0.6
+	menu_cam.global_position = center + Vector3(cos(a) * 7.0, 2.2, sin(a) * 7.0)
+	menu_cam.look_at(center, Vector3.UP)
+
+
+func _close_start_menu(show_help: bool) -> void:
+	GameSettings.save_settings()
+	if start_menu:
+		start_menu.queue_free()
+		start_menu = null
+	if menu_person:
+		menu_person.queue_free()
+		menu_person = null
+	if menu_cam:
+		menu_cam.queue_free()
+		menu_cam = null
+	cam.current = true
+	cam.snap()
+	hud.visible = true
+	hud.apply_steer_mode()
+	car.controls_enabled = true
+	hud._help.visible = show_help
+
+
 func _on_pack_collected() -> void:
 	save.repair_packs += 1
 	save.save_game()
@@ -936,7 +1005,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

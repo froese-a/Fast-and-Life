@@ -1,0 +1,190 @@
+class_name StartMenu
+extends CanvasLayer
+## Startbildschirm: Stadtansicht mit deinem aktuellen Auto und deiner Figur.
+## Von hier geht es los ("Spielen") oder zu den Einstellungen (Lenkung, Figur).
+
+signal play
+signal play_with_help
+
+static var force := false     ## Tests: Menü trotzdem zeigen
+
+var save: SaveGame
+
+var _main_box: VBoxContainer
+var _settings_box: VBoxContainer
+var _car_label: Label
+var _sens_label: Label
+var _range_label: Label
+var _mode_buttons := {}
+var _shirt_buttons: Array[Button] = []
+var _on_shirt_changed: Callable
+
+
+func _ready() -> void:
+	layer = 6
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.03, 0.08, 0.82)
+	sb.border_color = Color(1, 0.25, 0.75)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	panel.anchor_left = 0.0
+	panel.anchor_right = 0.0
+	panel.offset_left = 28
+	panel.offset_right = 428
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(panel)
+	var holder := VBoxContainer.new()
+	panel.add_child(holder)
+
+	var title := Label.new()
+	title.text = "FAST AND LIFE"
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(1, 0.35, 0.8))
+	holder.add_child(title)
+
+	_main_box = VBoxContainer.new()
+	_main_box.add_theme_constant_override("separation", 12)
+	holder.add_child(_main_box)
+	_car_label = Label.new()
+	_car_label.add_theme_font_size_override("font_size", 20)
+	_car_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1))
+	_main_box.add_child(_car_label)
+	_main_box.add_child(_button("Spielen", func(): play.emit(), 30))
+	_main_box.add_child(_button("Einstellungen", _show_settings, 24))
+	_main_box.add_child(_button("Steuerung ansehen und spielen", func(): play_with_help.emit(), 18))
+
+	_settings_box = VBoxContainer.new()
+	_settings_box.add_theme_constant_override("separation", 10)
+	_settings_box.visible = false
+	holder.add_child(_settings_box)
+	_build_settings()
+	refresh()
+
+
+func refresh() -> void:
+	var name := CarData.full_name(save.current)
+	_car_label.text = "Dein Auto:  %s\nDeine Figur:  Hemd-Farbe wählbar in den Einstellungen" % name
+
+
+func _button(text: String, cb: Callable, font := 22) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 58 if font >= 22 else 46)
+	b.add_theme_font_size_override("font_size", font)
+	b.pressed.connect(cb)
+	return b
+
+
+func _heading(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	return l
+
+
+func _build_settings() -> void:
+	var h := Label.new()
+	h.text = "Einstellungen"
+	h.add_theme_font_size_override("font_size", 28)
+	_settings_box.add_child(h)
+
+	_settings_box.add_child(_heading("Lenkung"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_settings_box.add_child(row)
+	for entry in [["buttons", "Pfeile / Tasten"], ["wheel", "Lenkrad drehen"]]:
+		var mode: String = entry[0]
+		var b := _button(entry[1], func(): _set_mode(mode), 18)
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+		_mode_buttons[mode] = b
+
+	_sens_label = _heading("")
+	_settings_box.add_child(_sens_label)
+	var sens := HSlider.new()
+	sens.min_value = 0.5
+	sens.max_value = 2.0
+	sens.step = 0.05
+	sens.value = GameSettings.steer_sens
+	sens.custom_minimum_size = Vector2(0, 36)
+	sens.value_changed.connect(func(v: float):
+		GameSettings.steer_sens = v
+		_update_labels())
+	_settings_box.add_child(sens)
+
+	_range_label = _heading("")
+	_settings_box.add_child(_range_label)
+	var rng := HSlider.new()
+	rng.min_value = 180.0
+	rng.max_value = 720.0
+	rng.step = 30.0
+	rng.value = GameSettings.wheel_range
+	rng.custom_minimum_size = Vector2(0, 36)
+	rng.value_changed.connect(func(v: float):
+		GameSettings.wheel_range = v
+		_update_labels())
+	_settings_box.add_child(rng)
+
+	_settings_box.add_child(_heading("Figur: Farbe des Hemds"))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 6)
+	_settings_box.add_child(cols)
+	for i in GameSettings.SHIRTS.size():
+		var idx := i
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 44)
+		var st := StyleBoxFlat.new()
+		st.bg_color = GameSettings.SHIRTS[i]
+		st.set_corner_radius_all(8)
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", st)
+		b.add_theme_stylebox_override("pressed", st)
+		b.pressed.connect(func():
+			GameSettings.shirt = idx
+			_update_labels()
+			if _on_shirt_changed.is_valid():
+				_on_shirt_changed.call())
+		cols.add_child(b)
+		_shirt_buttons.append(b)
+	_settings_box.add_child(_button("Zurück", _hide_settings, 22))
+	_update_labels()
+
+
+func set_shirt_callback(cb: Callable) -> void:
+	_on_shirt_changed = cb
+
+
+func _set_mode(mode: String) -> void:
+	GameSettings.steer_mode = mode
+	_update_labels()
+
+
+func _update_labels() -> void:
+	for m in _mode_buttons:
+		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
+	_sens_label.text = "Empfindlichkeit:  %d %%" % int(round(GameSettings.steer_sens * 100.0))
+	_range_label.text = "Lenkrad-Drehung (Vollausschlag):  %d°" % int(GameSettings.wheel_range)
+	for i in _shirt_buttons.size():
+		var b := _shirt_buttons[i]
+		b.text = "✓" if i == GameSettings.shirt else ""
+		b.add_theme_font_size_override("font_size", 26)
+		b.add_theme_color_override("font_color", Color(1, 1, 1))
+
+
+func _show_settings() -> void:
+	_main_box.visible = false
+	_settings_box.visible = true
+	_update_labels()
+
+
+func _hide_settings() -> void:
+	GameSettings.save_settings()
+	_settings_box.visible = false
+	_main_box.visible = true
+	refresh()

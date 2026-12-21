@@ -24,7 +24,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.9, 0)
 	add_child(cs)
-	_visual = PersonModel.build(Color(0.2, 0.45, 0.85), Color(0.15, 0.15, 0.2))
+	_visual = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
 	add_child(_visual)
 	floor_snap_length = 0.4
 
@@ -40,6 +40,8 @@ func _physics_process(delta: float) -> void:
 		brk = maxf(Input.get_action_strength("brake"), touch_brake)
 		steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 		run = Input.is_action_pressed("handbrake")
+		if GameSettings.steer_mode == "wheel" and main != null and main.hud != null:
+			steer = clampf(steer + main.hud.wheel.value, -1.0, 1.0)
 	rotation.y += steer * TURN * delta
 	var fwd := global_basis.z
 	var v := (gas - brk * 0.6) * (RUN if run else WALK)

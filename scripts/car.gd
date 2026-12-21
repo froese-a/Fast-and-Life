@@ -59,6 +59,7 @@ var top_speed_scale := 1.0    ## Bots: etwas langsamer oder schneller
 var ai_gas := 0.0
 var ai_brake := 0.0
 var ai_steer := 0.0
+var touch_steer := 0.0     ## Lenkrad auf dem Bildschirm: +1 links, -1 rechts
 var ai_handbrake := false
 var front_wheels: Array[VehicleWheel3D] = []
 var rear_wheels: Array[VehicleWheel3D] = []
@@ -381,6 +382,7 @@ func _physics_process(delta: float) -> void:
 		brake_in = maxf(Input.get_action_strength("brake"), touch_brake)
 		handbrake = Input.is_action_pressed("handbrake")
 		steer_in = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+		steer_in = clampf(steer_in + touch_steer, -1.0, 1.0)
 	elif is_player:
 		gas = 0.0
 		brake_in = 0.0
@@ -437,6 +439,8 @@ func _physics_process(delta: float) -> void:
 	var steer_max := lerpf(steer_max_slow, steer_max_fast, sqrt(t))
 	var target := steer_in * steer_max
 	var rate := steer_speed * (1.8 if absf(target) < absf(_steer) else 1.0)
+	if is_player:
+		rate *= GameSettings.steer_sens
 	_steer = move_toward(_steer, target, rate * delta)
 	steering = _steer
 

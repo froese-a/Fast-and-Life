@@ -13,6 +13,7 @@ var _lap: Label
 var _toast: Label
 var _offroad: Label
 var _packs: Label
+var wheel: SteeringWheel
 var _money: Label
 var _race: Label
 var _prompt: Label
@@ -69,6 +70,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if car and GameSettings.steer_mode == "wheel":
+		car.touch_steer = wheel.value
+	elif car:
+		car.touch_steer = 0.0
 	if Input.is_action_just_pressed("help"):
 		_help.visible = not _help.visible
 	if _help.visible and (Input.is_action_pressed("gas") or (car and car.touch_gas > 0.0)):
@@ -448,6 +453,7 @@ func _build_help() -> void:
 	sb.set_content_margin_all(22)
 	_help.add_theme_stylebox_override("panel", sb)
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help.visible = false
 	var l := _label(19)
 	l.text = """FAST AND LIFE  ·  Phase 3: Stadtleben
 
@@ -611,6 +617,10 @@ func _add_touch_tex(name: String, action: String, b: TouchScreenButton, size: Ve
 func _build_touch() -> void:
 	_touch_root = Node2D.new()
 	add_child(_touch_root)
+	wheel = SteeringWheel.new()
+	wheel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	wheel.visible = false
+	add_child(wheel)
 	var glass := Color(1, 1, 1, 0.16)
 	_add_touch("left", "steer_left", Vector2i(150, 150), "<\nLINKS", glass)
 	_add_touch("right", "steer_right", Vector2i(150, 150), ">\nRECHTS", glass)
@@ -650,6 +660,8 @@ func _build_touch() -> void:
 func _layout_touch() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var m := 24.0
+	wheel.position = Vector2(m, s.y - 230 - m)
+	apply_steer_mode()
 	_touch_buttons["left"].position = Vector2(m, s.y - 150 - m)
 	_touch_buttons["right"].position = Vector2(m + 170, s.y - 150 - m)
 	_touch_buttons["gas"].position = Vector2(s.x - 105 - m, s.y - 230 - m)
@@ -663,6 +675,14 @@ func _layout_touch() -> void:
 	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
 	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
 	_layout_minimap()
+
+
+## Lenkrad oder Pfeil-Tasten je nach Einstellung
+func apply_steer_mode() -> void:
+	var use_wheel := GameSettings.steer_mode == "wheel"
+	wheel.visible = use_wheel
+	_touch_buttons["left"].visible = not use_wheel
+	_touch_buttons["right"].visible = not use_wheel
 
 
 func _layout_minimap() -> void:

@@ -1,0 +1,41 @@
+class_name GameSettings
+extends RefCounted
+## Einstellungen des Spielers (Steuerung, Figur). Eigene Datei, unabhängig vom Spielstand.
+
+const PATH := "user://settings.cfg"
+const SHIRTS: Array[Color] = [
+	Color(0.2, 0.45, 0.85), Color(0.85, 0.25, 0.25), Color(0.25, 0.7, 0.4),
+	Color(0.95, 0.75, 0.2), Color(0.7, 0.35, 0.85), Color(0.15, 0.15, 0.18),
+]
+
+static var steer_mode := "buttons"     ## "buttons" (Pfeile / Tasten) oder "wheel" (Lenkrad)
+static var steer_sens := 1.0           ## Empfindlichkeit der Lenkung 0.5 .. 2.0
+static var wheel_range := 360.0        ## Lenkrad: Grad für Vollausschlag (links bis rechts)
+static var shirt := 0                  ## Farbe der Figur
+
+
+static func load_settings() -> void:
+	if SaveGame.disabled:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return
+	steer_mode = cfg.get_value("steer", "mode", "buttons")
+	steer_sens = clampf(cfg.get_value("steer", "sens", 1.0), 0.5, 2.0)
+	wheel_range = clampf(cfg.get_value("steer", "wheel_range", 360.0), 180.0, 720.0)
+	shirt = clampi(cfg.get_value("figure", "shirt", 0), 0, SHIRTS.size() - 1)
+
+
+static func save_settings() -> void:
+	if SaveGame.disabled:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("steer", "mode", steer_mode)
+	cfg.set_value("steer", "sens", steer_sens)
+	cfg.set_value("steer", "wheel_range", wheel_range)
+	cfg.set_value("figure", "shirt", shirt)
+	cfg.save(PATH)
+
+
+static func shirt_color() -> Color:
+	return SHIRTS[clampi(shirt, 0, SHIRTS.size() - 1)]

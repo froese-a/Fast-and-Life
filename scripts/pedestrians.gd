@@ -139,4 +139,4 @@ func _process(delta: float) -> void:
 		n.global_position = pos
 		var look := move if move.length() > 0.1 else fwd
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(look.x, look.z), 1.0 - exp(-delta * 8.0))
-		PersonModel.animate(n, 0.0, 1.0 if p.flee > 0.0 else 0.3)
+		PersonModel.animate_speed(n, 5.5 if p.flee > 0.0 else speed)

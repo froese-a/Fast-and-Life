@@ -82,6 +82,53 @@ static func animate(root: Node3D, _phase: float, amount: float) -> void:
 		ap.speed_scale = 1.0
 
 
+## Animation passend zum echten Tempo (m/s): die Füße setzen dort auf, wo sich die Figur
+## hinbewegt, statt über den Boden zu rutschen. Bis ~2,4 m/s Gehen, darüber Laufen.
+static func animate_speed(root: Node3D, mps: float) -> void:
+	var ap: AnimationPlayer = root.get_meta("anim", null)
+	if ap == null:
+		return
+	var want := "Idle"
+	if mps > WALK_MAX:
+		want = "Run"
+	elif mps > 0.15:
+		want = "Walk"
+	if ap.current_animation != want:
+		ap.play(want, 0.2)
+	if want == "Idle":
+		ap.speed_scale = 1.0
+	else:
+		ap.speed_scale = clampf(mps / natural_speed(ap, want), 0.5, 2.6)
+
+
+const WALK_MAX := 2.4
+
+static var _nat_cache := {}
+
+## Tempo (m/s), bei dem die Animation ohne Rutschen läuft: Weg des Fußes während er am
+## Boden steht, zwei Schritte pro Durchlauf
+static func natural_speed(ap: AnimationPlayer, anim: String) -> float:
+	var a := ap.get_animation(anim)
+	if a == null:
+		return 1.3
+	if _nat_cache.has(a):
+		return _nat_cache[a]
+	var v := 1.3 if anim == "Walk" else 2.6
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_POSITION_3D and String(a.track_get_path(t)).ends_with(":Foot.L"):
+			var zmin := INF
+			var zmax := -INF
+			for i in 60:
+				var p: Vector3 = a.position_track_interpolate(t, a.length * i / 60.0)
+				zmin = minf(zmin, p.z)
+				zmax = maxf(zmax, p.z)
+			if zmax > zmin:
+				v = 2.0 * (zmax - zmin) / a.length
+			break
+	_nat_cache[a] = v
+	return v
+
+
 static func _recolor(mi: MeshInstance3D, surface: int, col: Color, rough: float) -> void:
 	if surface >= mi.mesh.get_surface_count():
 		return

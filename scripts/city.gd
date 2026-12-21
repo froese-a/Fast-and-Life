@@ -588,7 +588,7 @@ func _neon_box(size: Vector3, col: Color) -> MeshInstance3D:
 	m.albedo_color = col
 	m.emission_enabled = true
 	m.emission = col
-	m.emission_energy_multiplier = 2.2
+	m.emission_energy_multiplier = 1.6
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

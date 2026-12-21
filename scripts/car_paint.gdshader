@@ -29,16 +29,35 @@ void fragment() {
 			body = h.y < 0.25 && abs(h.z - key_hsv.z) < 0.09;
 		}
 	}
-	float metal = 0.1;
-	float rough = 0.65;
+	float metal = 0.05;
+	float rough = 0.7;
+	float spec = 0.4;
+	// Scheiben: die hellblauen Felder der Kenney-Palette
+	bool glass = !body && h.x > 0.5 && h.x < 0.68 && h.y > 0.08 && h.y < 0.55 && h.z > 0.7;
 	if (body) {
+		// Klarlack: glatte, leicht metallische Oberfläche, die den Himmel spiegelt
 		c = paint.rgb * clamp(h.z / max(key_hsv.z, 0.01), 0.5, 1.3);
-		metal = 0.5;
-		rough = 0.25;
+		metal = 0.35;
+		rough = 0.12;
+		spec = 0.75;
+	} else if (glass) {
+		c = vec3(0.04, 0.05, 0.06) + c * 0.05;
+		metal = 0.9;
+		rough = 0.04;
+		spec = 0.9;
+	} else if (h.z < 0.3) {
+		// Reifen und Gummi
+		rough = 0.9;
+		spec = 0.2;
 	}
 	c = mix(c, vec3(0.22, 0.19, 0.16), dirt * 0.6);
 	ALBEDO = c;
 	METALLIC = mix(metal, 0.1, dirt);
 	ROUGHNESS = mix(rough, 0.85, dirt);
-	SPECULAR = 0.6;
+	SPECULAR = mix(spec, 0.3, dirt);
+	// Leichter Glanzrand an Kanten (Fresnel) für den Lack
+	if (body || glass) {
+		float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.6, fr * (1.0 - dirt));
+	}
 }

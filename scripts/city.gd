@@ -11,6 +11,7 @@ const AREA := Rect2(-470, -1090, 1230, 670)   # muss zu Terrain.FLAT[0] passen
 const ROAD_W := 14.0
 const LANE := 3.5             # Abstand der Fahrspur von der Straßenmitte
 const SIDEWALK := 4.0
+const RAMP_W := 3.6
 const STOP_DIST := 10.0       # Haltelinie: Abstand von der Kreuzungsmitte
 const CONNECTOR_X := 80.0     # Zubringer zur Rennstrecke (Ende an der Strecke)
 const CONNECTOR_Z_END := -150.0
@@ -1475,9 +1476,23 @@ func _ramp(base: Vector3, dir: Vector3, length: float, width: float, height: flo
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	_body.add_child(cs)
-	ramps.append({"pos": base + dir * length * 0.5, "dir": dir})
+	var corners: Array[Vector2] = []
+	for v in [p0, p1, q0, q1]:
+		corners.append(Vector2(v.x, v.z))
+	ramps.append({"pos": base + dir * length * 0.5, "dir": dir, "corners": corners})
 	var c2 := Vector2(base.x + dir.x * length * 0.5, base.z + dir.z * length * 0.5)
 	_occupy(c2, Vector2(length * 0.5 + 1.0, width * 0.5 + 1.0), Vector2(dir.x, dir.z).angle())
+
+
+## Liegt die Rampe ganz neben allen Fahrbahnen?
+func _ramp_clear(base: Vector3, dir: Vector3, length: float) -> bool:
+	var right := dir.cross(Vector3.UP)
+	for a in [0.0, 0.5, 1.0]:
+		for b in [-0.5, 0.5]:
+			var q: Vector3 = base + dir * length * a + right * RAMP_W * b
+			if _nearest(Vector2(q.x, q.z), 30.0)[0] < ROAD_W * 0.5 + 0.2:
+				return false
+	return true
 
 
 ## Kleine Rampen am Straßenrand, ab und zu in der ganzen Stadt
@@ -1500,15 +1515,19 @@ func _build_roadside_ramps() -> void:
 		var forward := _rng.randf() < 0.5
 		var dir: Vector3 = ps.dir if forward else -ps.dir
 		var right := dir.cross(Vector3.UP)
-		var base: Vector3 = ps.pos + right * 6.6 - dir * 3.5
+		var hi := _rng.randf() < 0.35
+		var length := 7.0 if not hi else 9.0
+		# Rampe steht neben der Fahrbahn auf dem Gehweg, nicht auf der Straße
+		var base: Vector3 = ps.pos + right * (ROAD_W * 0.5 + RAMP_W * 0.5 + 0.4) - dir * length * 0.5
+		if not _ramp_clear(base, dir, length):
+			continue
 		var too_close := false
 		for rp in ramps:
 			if Vector2(rp.pos.x, rp.pos.z).distance_to(Vector2(base.x, base.z)) < 140.0:
 				too_close = true
 		if too_close:
 			continue
-		var hi := _rng.randf() < 0.35
-		_ramp(base, dir, 7.0 if not hi else 9.0, 3.6, 1.3 if not hi else 2.0)
+		_ramp(base, dir, length, RAMP_W, 1.3 if not hi else 2.0)
 		placed += 1
 
 
@@ -1832,17 +1851,38 @@ func _build_traffic_lights() -> void:
 		# Für jede Zufahrt eine Ampel rechts vor der Kreuzung
 		for ei in node_edges[n]:
 			var e: Dictionary = edges[ei]
-			var s: float = e.len - STOP_DIST if e.b == n else STOP_DIST
-			var ps := pose_at(ei, s)
+			var p := _light_spot(ei, n, h)
+			var ps := pose_at(ei, e.len - STOP_DIST if e.b == n else STOP_DIST)
 			var dir: Vector3 = ps.dir if e.b == n else -ps.dir      # Fahrtrichtung zur Kreuzung hin
-			var right: Vector3 = dir.cross(Vector3.UP)
-			var p: Vector3 = ps.pos + dir * (STOP_DIST - h) + right * h
-			p.y = 0.0
 			var light := _build_light(p, -dir, pole_mat)
 			light["axis"] = light_axis(dir)
 			_lights.append(light)
 			light.detector.body_entered.connect(func(b: Node3D): _on_light_hit(light, b))
 	_update_light_visuals()
+
+
+## Platz für die Ampel rechts vor der Kreuzung, auf dem Gehweg und nie auf einer Fahrbahn.
+## Bei spitzen Winkeln rückt sie weiter von der Kreuzung weg.
+func _light_spot(ei: int, n: int, h: float) -> Vector3:
+	var e: Dictionary = edges[ei]
+	var back := 0.0
+	while back <= 30.0:
+		var d := STOP_DIST - 2.0 + back
+		var s: float = clampf(e.len - d if e.b == n else d, 0.0, e.len)
+		var ps := pose_at(ei, s)
+		var dir: Vector3 = ps.dir if e.b == n else -ps.dir
+		var right: Vector3 = dir.cross(Vector3.UP)
+		for lat in [h, h + 1.2, h + 2.4]:
+			var p: Vector3 = ps.pos + right * lat
+			if _nearest(Vector2(p.x, p.z), 30.0)[0] >= ROAD_W * 0.5 + 0.8:
+				p.y = 0.0
+				return p
+		back += 2.0
+	var ps0 := pose_at(ei, e.len - STOP_DIST if e.b == n else STOP_DIST)
+	var d0: Vector3 = ps0.dir if e.b == n else -ps0.dir
+	var p0: Vector3 = ps0.pos + d0.cross(Vector3.UP) * (h + 2.4)
+	p0.y = 0.0
+	return p0
 
 
 func _build_light(p: Vector3, facing: Vector3, pole_mat: Material) -> Dictionary:

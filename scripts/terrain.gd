@@ -339,6 +339,11 @@ func _build_water() -> void:
 
 
 ## Kleines Übersichtsbild für die große Karte (Wasser blau, Berge schattiert)
+## Farben der großen Karte
+const MAP_WATER := Color(0.56, 0.8, 0.93)
+const MAP_SAND := Color(0.79, 0.67, 0.46)
+
+
 static func overview_texture() -> ImageTexture:
 	var img := Image.create(_nx, _nz, false, Image.FORMAT_RGBA8)
 	for iz in _nz:
@@ -346,15 +351,17 @@ static func overview_texture() -> ImageTexture:
 			var h := _grid[iz * _nx + ix]
 			var col: Color
 			if h < WATER_Y and not in_pit(X0 + ix * STEP, Z0 + iz * STEP):
-				col = Color(0.14, 0.38, 0.6, 0.9) if h > -3.0 else Color(0.1, 0.3, 0.5, 0.9)
+				col = MAP_WATER if h > -3.0 else MAP_WATER.darkened(0.08)
 			else:
 				var hl := _grid[iz * _nx + maxi(ix - 1, 0)]
 				var hr := _grid[iz * _nx + mini(ix + 1, _nx - 1)]
 				var hu := _grid[maxi(iz - 1, 0) * _nx + ix]
 				var hd := _grid[mini(iz + 1, _nz - 1) * _nx + ix]
-				var shade := clampf(0.5 + ((hl - hr) * 0.6 + (hu - hd) * 0.4) * 0.03, 0.2, 0.85)
-				col = Color(0.45, 0.35, 0.24).lerp(Color(0.62, 0.58, 0.52), clampf(h / 120.0, 0.0, 1.0)) * (0.55 + shade * 0.7)
-				col.a = 0.6
+				# Sand in einem ruhigen Gelbbraun, Hügel nur leicht schattiert
+				var shade := clampf(((hl - hr) * 0.6 + (hu - hd) * 0.4) * 0.03, -0.3, 0.3)
+				col = MAP_SAND.lerp(MAP_SAND.darkened(0.25), clampf(h / 160.0, 0.0, 1.0))
+				col = col.lightened(shade * 0.35) if shade > 0.0 else col.darkened(-shade * 0.35)
+				col.a = 1.0
 			img.set_pixel(ix, iz, col)
 	return ImageTexture.create_from_image(img)
 

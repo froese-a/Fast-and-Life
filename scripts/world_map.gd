@@ -131,16 +131,15 @@ func _build_selection_panel() -> void:
 	_sel_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.9))
 	_sel_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_sel_sub)
-	var go := Button.new()
-	go.text = "Route starten"
-	go.add_theme_font_size_override("font_size", 22)
-	go.custom_minimum_size = Vector2(0, 52)
-	go.pressed.connect(func():
-		nav.set_target(_sel_pos, _sel_name.text, _sel_radius)
-		_sel_panel.visible = false
-		_has_sel = false
-		_update_hint())
-	v.add_child(go)
+
+
+## Route zum gewählten Punkt sofort berechnen (kein extra Knopf)
+func _start_route() -> void:
+	if not _has_sel or nav == null:
+		return
+	nav.set_target(_sel_pos, _sel_name.text, _sel_radius)
+	_has_sel = false
+	_update_hint()
 
 
 func _show_selection(name: String, kind: String, model: String, pos: Vector3, radius: float) -> void:
@@ -153,6 +152,8 @@ func _show_selection(name: String, kind: String, model: String, pos: Vector3, ra
 	_sel_img.visible = model != ""
 	_sel_panel.visible = true
 	_canvas.queue_redraw()
+	# Erst nach dem Loslassen des Fingers / der Maus (der Tipp ist dann vorbei)
+	_start_route.call_deferred()
 
 
 func _update_hint() -> void:
@@ -281,7 +282,7 @@ func _on_input(event: InputEvent) -> void:
 func _tap(pos: Vector2) -> void:
 	var w := _to_world(pos)
 	var w3 := Vector3(w.x, 0, w.y)
-	# Ort oder Gebäude angetippt? Dann Banner mit Bild, die Route startet erst mit dem Knopf
+	# Ort oder Gebäude angetippt? Banner mit Bild, und die Route startet sofort
 	var best_d := 30.0 / _scale()
 	var best_m := {}
 	for m in markers:
@@ -305,28 +306,26 @@ func _tap(pos: Vector2) -> void:
 			var rad: float = maxf(b.rect.size.x, b.rect.size.y) * 0.5 + 12.0
 			_show_selection(b.name, b.kind, b.get("model", ""), Vector3(rc.x, 0, rc.y), rad)
 			return
-	# Freie Stelle: erst Banner mit „Route starten“, nichts passiert von allein
+	# Freie Stelle: Route zu genau diesem Punkt
 	_show_selection("Gewählter Punkt", "", "", w3, Navigation.ARRIVE_DIST)
 
 
 func _draw_map() -> void:
 	var sc := _scale()
 	var road_w := maxf(3.0, City.ROAD_W * sc * 0.6)
-	var road := Color(0.8, 0.8, 0.82)
+	var road := Color(0.66, 0.66, 0.67)     # Straßen: etwas heller als die Häuser
+	var house := Color(0.45, 0.45, 0.46)
 	# Wüste
 	var tl := _to_screen(WORLD.position)
-	_canvas.draw_rect(Rect2(tl, WORLD.size * sc), Color(0.45, 0.35, 0.24, 0.5))
+	_canvas.draw_rect(Rect2(tl, WORLD.size * sc), Terrain.MAP_SAND)
 	if _terrain_tex == null:
 		_terrain_tex = Terrain.overview_texture()
 	_canvas.draw_texture_rect(_terrain_tex, Rect2(_to_screen(Vector2(Terrain.X0, Terrain.Z0)), Vector2(Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) * sc), false)
 	if crime != null and crime.wanted > 0:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.8, 0.05, 0.05, 0.28))
 	if city:
-		var b := city.bounds()
-		_canvas.draw_rect(Rect2(_to_screen(b.position), b.size * sc), Color(0.25, 0.25, 0.28, 0.35))
 		for bd in city.buildings:
-			var col: Color = bd.color
-			col.a = 0.7
+			var col := house
 			var poly := PackedVector2Array()
 			for q in City.building_corners(bd):
 				poly.append(_to_screen(q))
@@ -342,7 +341,7 @@ func _draw_map() -> void:
 	var pts := PackedVector2Array()
 	for p in _track_pts:
 		pts.append(_to_screen(p))
-	_canvas.draw_polyline(pts, Color(1, 0.4, 0.4), road_w)
+	_canvas.draw_polyline(pts, road, road_w)
 	# Route
 	if nav.has_target and nav.route.size() > 1:
 		var rp := PackedVector2Array()

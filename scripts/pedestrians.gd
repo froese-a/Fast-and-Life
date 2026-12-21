@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 		n.global_position = pos
 		var look := move if move.length() > 0.1 else fwd
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(look.x, look.z), 1.0 - exp(-delta * 8.0))
-		PersonModel.animate(n, 0.0, 1.0 if p.flee > 0.0 else 0.3)
+		PersonModel.animate_speed(n, 5.5 if p.flee > 0.0 else speed)
 
 
 # ---------------------------------------------------------------- Anfahren
@@ -201,7 +201,7 @@ func _update_knocked(p: Dictionary, delta: float) -> void:
 			p.flying = false
 			var yaw := atan2(vel.x, vel.z)
 			n.rotation = Vector3(-PI / 2.0, yaw, 0)
-			PersonModel.animate(n, 0.0, 0.0)
+			PersonModel.animate_speed(n, 0.0)
 		p.vel = vel
 	elif p.down > 0.0:
 		p.down -= delta
@@ -216,7 +216,7 @@ func _update_knocked(p: Dictionary, delta: float) -> void:
 		var dir: Vector3 = p.run_dir
 		pos += dir * 5.0 * delta
 		n.rotation.y = atan2(dir.x, dir.z)
-		PersonModel.animate(n, 0.0, 1.0)
+		PersonModel.animate_speed(n, 5.0)
 		if p.run <= 0.0:
 			_place(p)
 			return

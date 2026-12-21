@@ -464,6 +464,9 @@ func _physics_process(delta: float) -> void:
 ## Zusammenstoß: Schaden je nach Aufprallstärke
 func _on_hit(_body: Node) -> void:
 	var impact := (_prev_vel - linear_velocity).length()
+	# Verkehrsautos fliegen bei einem kräftigen Stoß weg
+	if is_player and _body is Traffic.TrafficCar and _prev_vel.length() > 5.0:
+		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel)
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
 		var add := minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune)
@@ -586,6 +589,19 @@ func _player_toggles() -> void:
 	horn = Input.is_action_pressed("horn")
 	if Input.is_action_just_pressed("reset_car"):
 		reset_to_track()
+
+
+var driver: Node3D = null
+
+
+## Fahrer ins Auto setzen (oder mit null-Farbe entfernen)
+func set_driver(on: bool, shirt := Color(0.2, 0.3, 0.6), variant := -1) -> void:
+	if driver and is_instance_valid(driver):
+		driver.queue_free()
+	driver = null
+	if on:
+		driver = PersonModel.build_driver(Vector3(_hw * 2.0, _height, _hl * 2.0), shirt, variant, CarModel.driver_seat(CarData.get_model(model_id).mesh))
+		add_child(driver)
 
 
 func set_lights(on: bool) -> void:

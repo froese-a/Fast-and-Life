@@ -176,6 +176,7 @@ func _spawn_cop() -> void:
 	c.roads = main
 	c.siren_on = true
 	add_child(c)
+	c.set_driver(true, Color(0.07, 0.1, 0.24), 0)
 	var to_player := (player.global_position - best)
 	to_player.y = 0.0
 	c.place_at(best, to_player.normalized())

@@ -41,6 +41,26 @@ static func build(shirt: Color, pants: Color, _skin := Color(0.9, 0.72, 0.58), v
 	return root
 
 
+## Sitzender Fahrer für ein Auto. size: Maße des Autos (Breite, Höhe, Länge) in Metern.
+## Auto-Koordinaten: vorn = +Z, links = +X (Fahrersitz links), Boden y = 0.
+## seat: [Sitz vorn/hinten als Anteil der Länge, Hüfthöhe als Anteil der Höhe]
+static func build_driver(size: Vector3, shirt: Color, variant := -1, seat := Vector2(0.04, 0.34)) -> Node3D:
+	var p := build(shirt, Color(0.15, 0.15, 0.2), Color(), variant)
+	var sc := 0.94
+	p.scale = Vector3.ONE * sc
+	var hip_y := size.y * seat.y
+	p.position = Vector3(size.x * 0.21, hip_y - 0.93 * sc, size.z * seat.x)
+	var sp := SitPose.attach(p)
+	sp.thigh_dir = Vector3(0, 0.08, 1.0)
+	sp.shin_dir = Vector3(0, -0.75, 0.65)
+	sp.arms_forward = 1.0
+	sp.upper_arm_dir = Vector3(0, -0.4, 0.9)
+	sp.lower_arm_dir = Vector3(0, 0.3, 1.0)
+	for mi in p.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 ## phase wird nicht mehr gebraucht (die Animation läuft selbst), amount 0..1: Tempo
 static func animate(root: Node3D, _phase: float, amount: float) -> void:
 	var ap: AnimationPlayer = root.get_meta("anim", null)

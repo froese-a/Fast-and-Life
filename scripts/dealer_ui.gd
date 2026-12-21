@@ -185,6 +185,7 @@ func _update_details() -> void:
 		["0–100 km/h", "%.1f s" % CarData.zero_to_100(id)],
 		["Klasse", m["class"]],
 		["Antrieb", m.drive],
+		["Gelände", CarData.offroad_label(id)],
 		["Sitze", str(m.seats)],
 	]
 	for r in rows:

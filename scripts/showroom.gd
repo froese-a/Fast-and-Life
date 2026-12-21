@@ -137,4 +137,4 @@ func show_car(id: String, tune := {}, damage := 0.0) -> void:
 	_car.damage = damage
 	_car.freeze = true
 	_turntable.add_child(_car)
-	_car.position = Vector3(0, 0.02, 0)
+	_car.position = Vector3(0, 0.02 + _car.show_lift(), 0)

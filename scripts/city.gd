@@ -57,6 +57,11 @@ var buildings: Array = []
 var parking_lots: Array = []
 var parking_slots: Array = []
 var park_palm_spots: Array[Vector3] = []
+## Alle Palmen (Fuß des Stamms), jede hat einen festen Stamm
+var palm_spots: Array[Vector3] = []
+const PALM_TRUNK_RADIUS := 0.45
+## Ampel umgefahren: liegt so lange, dann steht sie wieder (wenn niemand in der Nähe ist)
+const LIGHT_RESPAWN_TIME := 45.0
 ## Besondere Orte: Name und Art
 const LANDMARKS := [
 	["home", "Dein Autohaus", "home"],
@@ -113,6 +118,7 @@ func _ready() -> void:
 	_build_roadside_ramps()
 	_build_frontage()
 	_assign_landmarks()
+	_limit_casinos(8)
 	_flush_buildings()
 	_build_palms()
 	_build_traffic_lights()
@@ -364,6 +370,7 @@ func _process(delta: float) -> void:
 		_phase_time = 0.0
 		light_phase = (light_phase + 1) % 4
 		_update_light_visuals()
+	_update_fallen_lights(delta)
 
 
 # ---------------------------------------------------------------- Straßennetz
@@ -1118,6 +1125,18 @@ func _build_specials() -> void:
 			_build_parking(cl)
 
 
+## Nur ein paar Kasinos ohne festen Ort (alle Kasinos stehen auf der Karte), der Rest sind Hotels
+func _limit_casinos(keep: int) -> void:
+	var n := 0
+	for b in buildings:
+		if b.kind != "casino" or LANDMARKS.any(func(l): return l[1] == b.name):
+			continue
+		n += 1
+		if n > keep:
+			b.kind = "hotel"
+			b.name = "%s Hotel" % NAME_A[_rng.randi() % NAME_A.size()]
+
+
 ## Die besonderen Orte (Börse, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
 ## nicht alle nebeneinander. Davor steht eine leuchtende Säule.
 func _assign_landmarks() -> void:
@@ -1730,6 +1749,19 @@ func _build_palms() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		add_child(mi)
+	# Stämme sind fest: man kann nicht mehr durch Palmen fahren
+	var trunk_body := StaticBody3D.new()
+	trunk_body.name = "PalmTrunks"
+	add_child(trunk_body)
+	for sp in spots:
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = PALM_TRUNK_RADIUS
+		sh.height = 6.0
+		cs.shape = sh
+		cs.position = sp + Vector3.UP * 3.0
+		trunk_body.add_child(cs)
+	palm_spots = spots
 
 
 # ---------------------------------------------------------------- Ampeln
@@ -1769,14 +1801,46 @@ func _build_traffic_lights() -> void:
 			var light := _build_light(p, -dir, pole_mat)
 			light["axis"] = light_axis(dir)
 			_lights.append(light)
+			light.detector.body_entered.connect(func(b: Node3D): _on_light_hit(light, b))
 	_update_light_visuals()
 
 
 func _build_light(p: Vector3, facing: Vector3, pole_mat: Material) -> Dictionary:
-	var root := Node3D.new()
+	# Die Ampel ist ein Physik-Körper, der erst beim Anfahren losgelassen wird.
+	# Solange sie steht, kollidiert sie mit nichts (kein Betonpfosten-Effekt):
+	# ein Auto fährt sie um, statt an ihr abzuprallen.
+	var root := RigidBody3D.new()
 	root.position = p
+	root.mass = 60.0
+	root.freeze = true
+	root.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	root.collision_layer = 0
+	root.collision_mask = 0
 	add_child(root)
 	root.look_at(p + facing, Vector3.UP)   # -Z zeigt zum ankommenden Verkehr
+	var shape_pole := CollisionShape3D.new()
+	var sp := BoxShape3D.new()
+	sp.size = Vector3(0.24, 4.2, 0.24)
+	shape_pole.shape = sp
+	shape_pole.position = Vector3(0, 2.1, 0)
+	root.add_child(shape_pole)
+	var shape_box := CollisionShape3D.new()
+	var sbx := BoxShape3D.new()
+	sbx.size = Vector3(0.45, 1.3, 0.35)
+	shape_box.shape = sbx
+	shape_box.position = Vector3(0, 4.6, 0)
+	root.add_child(shape_box)
+	var det := Area3D.new()
+	det.collision_layer = 0
+	det.collision_mask = 1
+	var dcs := CollisionShape3D.new()
+	var dsh := CylinderShape3D.new()
+	dsh.radius = 0.6
+	dsh.height = 3.0
+	dcs.shape = dsh
+	dcs.position = Vector3(0, 1.5, 0)
+	det.add_child(dcs)
+	root.add_child(det)
 	var pole := MeshInstance3D.new()
 	var pm := CylinderMesh.new()
 	pm.top_radius = 0.1
@@ -1794,7 +1858,7 @@ func _build_light(p: Vector3, facing: Vector3, pole_mat: Material) -> Dictionary
 	box.material_override = pole_mat
 	box.position = Vector3(0, 4.6, 0)
 	root.add_child(box)
-	var res := {}
+	var res := {"body": root, "detector": det, "home": root.transform, "down": false, "down_time": 0.0}
 	var names := ["red", "yellow", "green"]
 	for k in 3:
 		var bulb := MeshInstance3D.new()
@@ -1812,6 +1876,8 @@ func _build_light(p: Vector3, facing: Vector3, pole_mat: Material) -> Dictionary
 
 func _update_light_visuals() -> void:
 	for l in _lights:
+		if l.down:
+			continue
 		var state := "red"
 		if l.axis == "ns":
 			state = "green" if light_phase == 0 else ("yellow" if light_phase == 1 else "red")
@@ -1820,3 +1886,45 @@ func _update_light_visuals() -> void:
 		l.red.material_override = _mat_red if state == "red" else _mat_off
 		l.yellow.material_override = _mat_yellow if state == "yellow" else _mat_off
 		l.green.material_override = _mat_green if state == "green" else _mat_off
+
+
+## Ein Auto fährt in die Ampel: sie kippt in Fahrtrichtung um und geht aus.
+func _on_light_hit(l: Dictionary, b: Node3D) -> void:
+	if l.down or not (b is RigidBody3D):
+		return
+	var v: Vector3 = (b as RigidBody3D).linear_velocity
+	v.y = 0.0
+	if v.length() < 1.5:
+		return
+	l.down = true
+	l.down_time = 0.0
+	var body: RigidBody3D = l.body
+	body.collision_layer = 2       # fällt auf den Boden, Autos schieben sie weg
+	body.collision_mask = 1
+	body.freeze = false
+	var push := v.normalized() * clampf(v.length(), 3.0, 25.0) * body.mass * 0.6
+	body.apply_impulse(push, Vector3.UP * 3.5)
+	for k in ["red", "yellow", "green"]:
+		l[k].material_override = _mat_off
+
+
+func _update_fallen_lights(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	for l in _lights:
+		if not l.down:
+			continue
+		l.down_time += delta
+		if l.down_time < LIGHT_RESPAWN_TIME:
+			continue
+		var home: Transform3D = l.home
+		if cam and cam.global_position.distance_to(to_global(home.origin)) < 70.0:
+			continue
+		var body: RigidBody3D = l.body
+		body.freeze = true
+		body.collision_layer = 0
+		body.collision_mask = 0
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		body.transform = home
+		l.down = false
+		_update_light_visuals()

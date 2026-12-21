@@ -119,6 +119,118 @@ static func _collect(n: Node, xf: Transform3D, tools: Dictionary) -> void:
 		_collect(c, t, tools)
 
 
+static var _lamp_cache := {}
+
+## Leuchten eines realistischen Modells nach Seite getrennt, in Modell-Koordinaten.
+## Ergebnis: {"Signallight": {"LF": ArrayMesh, ...}, "Headlight": {"LF": AABB, ...}}
+## L = links (+X), R = rechts, F = vorne (+Z), B = hinten.
+## Die Blinker-Meshes sind etwas aufgebläht, damit sie leuchtend über der Leuchte des Modells liegen.
+static func lamps(path: String, scene: Node3D) -> Dictionary:
+	if _lamp_cache.has(path):
+		return _lamp_cache[path]
+	var tris := {}      # Quadrant -> PackedVector3Array (je 3 Punkte ein Dreieck)
+	var norms := {}
+	var boxes := {}     # "Headlight LF" -> AABB
+	_lamp_collect(scene, Transform3D(), tris, norms, boxes)
+	var sig := {}
+	for q in tris:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var v: PackedVector3Array = tris[q]
+		var n: PackedVector3Array = norms[q]
+		for i in v.size():
+			st.set_normal(n[i])
+			st.add_vertex(v[i] + n[i] * 0.004)
+		sig[q] = st.commit()
+	var out := {"Signallight": sig, "boxes": boxes}
+	_lamp_cache[path] = out
+	return out
+
+
+static func _lamp_collect(n: Node, xf: Transform3D, tris: Dictionary, norms: Dictionary, boxes: Dictionary) -> void:
+	for c in n.get_children():
+		var t := xf
+		if c is Node3D:
+			t = xf * c.transform
+		if String(c.name).begins_with("wheel"):
+			continue
+		if c is MeshInstance3D and c.mesh:
+			for si in c.mesh.get_surface_count():
+				var m: Material = c.mesh.surface_get_material(si)
+				var nm: String = m.resource_name if m else ""
+				if not nm in ["Signallight", "Headlight", "Brakelight"]:
+					continue
+				var arr: Array = c.mesh.surface_get_arrays(si)
+				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				if idx.is_empty():
+					idx = PackedInt32Array(range(verts.size()))
+				var nb := t.basis.inverse().transposed()
+				for i in range(0, idx.size() - 2, 3):
+					var a := t * verts[idx[i]]
+					var b := t * verts[idx[i + 1]]
+					var d := t * verts[idx[i + 2]]
+					var cen := (a + b + d) / 3.0
+					var q := ("L" if cen.x > 0.0 else "R") + ("F" if cen.z > 0.0 else "B")
+					var key := nm + " " + q
+					boxes[key] = AABB(a, Vector3.ZERO) if not boxes.has(key) else boxes[key]
+					boxes[key] = boxes[key].expand(a).expand(b).expand(d)
+					if nm != "Signallight":
+						continue
+					if not tris.has(q):
+						tris[q] = PackedVector3Array()
+						norms[q] = PackedVector3Array()
+					for j in 3:
+						var vi := idx[i + j]
+						tris[q].append(t * verts[vi])
+						norms[q].append((nb * nrm[vi]).normalized() if nrm.size() > vi else Vector3.UP)
+		_lamp_collect(c, t, tris, norms, boxes)
+
+
+static var _profile_cache := {}
+
+## Umriss der Karosserie ohne Räder (Modell-Koordinaten):
+## roof = Dachfläche (oberste Punkte), rear_top = Höhe der Karosserie ganz hinten
+static func body_profile(path: String, scene: Node3D) -> Dictionary:
+	if _profile_cache.has(path):
+		return _profile_cache[path]
+	var pts := PackedVector3Array()
+	_profile_collect(scene, Transform3D(), pts)
+	var box := AABB(pts[0], Vector3.ZERO) if pts.size() > 0 else AABB(Vector3(-0.8, 0, -2), Vector3(1.6, 1.4, 4))
+	for v in pts:
+		box = box.expand(v)
+	var top := box.end.y
+	var roof := AABB()
+	var roof_set := false
+	var rear_top := box.position.y + box.size.y * 0.6
+	var rear_z := box.position.z + box.size.z * 0.1
+	for v in pts:
+		if v.y > top - box.size.y * 0.06:
+			roof = roof.expand(v) if roof_set else AABB(v, Vector3.ZERO)
+			roof_set = true
+		if v.z < rear_z:
+			rear_top = maxf(rear_top, v.y) if v.y < top - 0.05 else rear_top
+	var out := {"roof": roof, "rear_top": rear_top, "box": box}
+	_profile_cache[path] = out
+	return out
+
+
+static func _profile_collect(n: Node, xf: Transform3D, pts: PackedVector3Array) -> void:
+	for c in n.get_children():
+		if String(c.name).begins_with("wheel"):
+			continue
+		var t := xf
+		if c is Node3D:
+			t = xf * c.transform
+		if c is MeshInstance3D and c.mesh:
+			for si in c.mesh.get_surface_count():
+				var verts: PackedVector3Array = c.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+				for i in range(0, verts.size(), 3):
+					pts.append(t * verts[i])
+		_profile_collect(c, t, pts)
+
+
 static var _puff: GradientTexture2D
 
 ## Weiche, runde Rauch-/Feuerwolke als Textur (ohne sie sind Partikel eckige Kästen)
@@ -135,3 +247,16 @@ static func puff_texture() -> GradientTexture2D:
 		_puff.width = 64
 		_puff.height = 64
 	return _puff
+
+
+## Fahrersitz je Modell: [vorn/hinten als Anteil der Länge, Hüfthöhe als Anteil der Höhe]
+const DRIVER_SEAT := {
+	"concept": Vector2(-0.02, 0.3),
+	"van_1992": Vector2(0.27, 0.37),
+	"suv_1965": Vector2(-0.02, 0.4),
+	"compact_2007": Vector2(0.02, 0.42),
+}
+
+
+static func driver_seat(mesh: String) -> Vector2:
+	return DRIVER_SEAT.get(mesh.get_file(), Vector2(0.04, 0.34))

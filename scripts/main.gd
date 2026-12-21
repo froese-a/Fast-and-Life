@@ -39,6 +39,7 @@ var exchange_ui: ExchangeUI
 var clothes_ui: ClothesUI
 var casino_ui: CasinoUI
 var poker_ui: PokerUI
+var pedestrians: Pedestrians
 var interior: Interior          ## Begehbarer Innenraum (Kasino, dein Autohaus) oder null
 var _interior_spot := {}
 var _outside_pos := Vector3.ZERO
@@ -110,6 +111,11 @@ func _ready() -> void:
 	traffic.city = city
 	traffic.player = car
 	add_child(traffic)
+	pedestrians = Pedestrians.new()
+	pedestrians.city = city
+	pedestrians.main = self
+	pedestrians.player = car
+	add_child(pedestrians)
 
 	race = Race.new()
 	race.track = track
@@ -188,13 +194,16 @@ func _ready() -> void:
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
 		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors"},
 	]
+	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
+	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
 	for b in city.buildings:
-		if b.kind in ["exchange", "garage", "police", "casino", "fence", "home", "clothes"] and City.LANDMARKS.any(func(l): return l[1] == b.name):
+		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
+		if b.kind == "dealer":
+			b["on_map"] = true
+		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt"]:
+			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
-		elif b.kind == "stunt":
-			var sc: Vector2 = b.rect.get_center()
-			markers.append({"pos": Vector3(sc.x, 0, sc.y), "color": b.color, "name": b.name})
 	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk"})
 	for st in fuel.stations:
 		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME})
@@ -243,10 +252,19 @@ func _set_player_refs() -> void:
 	cam.target = avatar
 	cam.snap()
 	hud.car = car
+	if car:
+		# Du sitzt sichtbar am Steuer, wenn du fährst
+		var drive := not on_foot and riding == null
+		if drive and car.driver == null:
+			car.set_driver(true, GameSettings.shirt_color(), 0)
+		elif not drive and car.driver != null:
+			car.set_driver(false)
 	if car and Gfx.night and not car.lights_on:
 		car.set_lights(true)
 	if traffic:
 		traffic.player = avatar
+	if pedestrians:
+		pedestrians.player = avatar
 	if packs:
 		packs.player = avatar
 	if race:
@@ -264,6 +282,7 @@ func switch_to_stolen(target: Car) -> void:
 	if on_foot:
 		_leave_foot_mode()
 	var own := car
+	own.set_driver(false)
 	own.is_player = false
 	own.ai_gas = 0.0
 	own.ai_brake = 1.0
@@ -376,6 +395,8 @@ func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
 
 func _process(_delta: float) -> void:
 	_rescue_from_void()
+	if car and car.driver:
+		car.driver.visible = not cam.cockpit and start_menu == null
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
@@ -426,15 +447,15 @@ func _process(_delta: float) -> void:
 	if _zone == "fuel":
 		var ppl := FuelStations.price_per_liter(market)
 		var need := car.fuel_capacity - car.fuel
-		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken")
+		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
-		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false))
+		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
 	elif _zone == "race":
-		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten")
-	elif not _near_building.is_empty():
+		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten", "", "race")
+	elif not _near_building.is_empty() and _near_building.get("on_map", false):
 		var b := _near_building
-		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""))
+		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""), _zone)
 	else:
 		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":
@@ -470,8 +491,6 @@ func _on_car_damaged(amount: float) -> void:
 	save.damage[car.model_id] = car.damage
 	if car.damage > 50.0 and car.damage - amount <= 50.0:
 		hud.show_toast("Schwerer Schaden: Das Auto ist verbeult. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
-	elif amount > 6.0:
-		hud.show_toast("Rums! Schaden %d %%" % int(car.damage), 1.5, Color(1, 0.6, 0.3))
 	save.save_game()
 
 
@@ -1005,6 +1024,7 @@ func _on_car_exploded() -> void:
 
 func _explosion_fx(pos: Vector3) -> void:
 	var fire := CPUParticles3D.new()
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # Rauch wirft keinen dunklen Fleck
 	var q := QuadMesh.new()
 	q.size = Vector2(2.4, 2.4)
 	var m := StandardMaterial3D.new()
@@ -1186,18 +1206,13 @@ func _door_pressed(cand: Dictionary) -> void:
 
 
 func _exit_car() -> void:
-	if crime.stolen_car != null:
-		hud.show_toast("Erst das geklaute Auto zum Hehler bringen!", 3.0, Color(1, 0.5, 0.3))
-		return
 	if absf(car.speed_kmh) > 8.0:
 		hud.show_toast("Halte erst an, dann kannst du aussteigen.", 2.5, Color(1, 0.75, 0.35))
 		return
-	walker = Walker.new()
-	walker.main = self
-	add_child(walker)
-	var side := car.global_basis.x
-	walker.global_transform = Transform3D(Basis(Vector3.UP, atan2(car.global_basis.z.x, car.global_basis.z.z)),
-		car.global_position + side * (car._hw + 0.9) + Vector3.UP * 0.3)
+	if crime.stolen_car != null:
+		_abandon_stolen()
+		return
+	_spawn_walker_beside(car)
 	car.is_player = false
 	car.ai_gas = 0.0
 	car.ai_brake = 0.0   # Bremse im Stand würde den Rückwärtsgang auslösen
@@ -1209,6 +1224,62 @@ func _exit_car() -> void:
 	hud.set_on_foot(true)
 	_set_player_refs()
 	hud.show_toast("Du läufst. Tür-Symbol: wieder einsteigen oder ein Auto klauen.", 3.0)
+
+
+func _spawn_walker_beside(c: Car) -> void:
+	walker = Walker.new()
+	walker.main = self
+	add_child(walker)
+	var side := c.global_basis.x
+	walker.global_transform = Transform3D(Basis(Vector3.UP, atan2(c.global_basis.z.x, c.global_basis.z.z)),
+		c.global_position + side * (c._hw + 0.9) + Vector3.UP * 0.3)
+
+
+## Aus dem geklauten Auto aussteigen, ohne es zum Hehler zu bringen: es bleibt stehen
+## (man kann es später wieder knacken), dein eigenes Auto steht weiter dort, wo du es
+## zurückgelassen hast. Eine laufende Fahndung bleibt bestehen.
+func _abandon_stolen() -> void:
+	var stolen: Car = crime.stolen_car
+	var own: Car = crime.own_car
+	crime.stolen_car = null
+	crime.own_car = null
+	_spawn_walker_beside(stolen)
+	stolen.set_driver(false)
+	stolen.is_player = false
+	stolen.ai_gas = 0.0
+	stolen.ai_brake = 0.0
+	stolen.ai_handbrake = true
+	crime.parked.append(stolen)
+	if own != null and is_instance_valid(own):
+		# Eigenes Auto frisch aufbauen (ein aufgetautes Auto bekam kaputte Räder)
+		var id := own.model_id
+		var oxf := own.global_transform
+		if own.fuel_enabled:
+			save.fuel[id] = own.fuel
+		save.damage[id] = own.damage
+		own.queue_free()
+		car = Car.new()
+		car.name = "PlayerCar"
+		car.model_id = id
+		car.roads = self
+		car.tune = save.tuning.get(id, {})
+		car.damage = save.damage.get(id, 0.0)
+		car.damaged.connect(_on_car_damaged)
+		add_child(car)
+		car.fuel_enabled = true
+		car.fuel = minf(save.fuel.get(id, car.fuel_capacity), car.fuel_capacity)
+		car.fuel_empty.connect(_on_fuel_empty)
+		car.explode.connect(_on_car_exploded)
+		car.place_at(oxf.origin, oxf.basis.z)
+		car.is_player = false
+		car.ai_handbrake = true
+	on_foot = true
+	cam.distance = 4.2
+	cam.height = 1.9
+	cam.cockpit = false
+	hud.set_on_foot(true)
+	_set_player_refs()
+	hud.show_toast("Du hast das geklaute Auto stehen lassen. Dein eigenes Auto wartet, wo du es abgestellt hast.", 3.5)
 
 
 func _leave_foot_mode() -> void:
@@ -1370,7 +1441,7 @@ func _update_interior() -> void:
 	if sp.is_empty():
 		hud.set_banner("")
 		return
-	hud.set_banner(sp.title, sp.sub, sp.color, true, sp.action)
+	hud.set_banner(sp.title, sp.sub, sp.color, true, sp.action, "", String(sp.kind))
 	if not Input.is_action_just_pressed("interact"):
 		return
 	match String(sp.kind):

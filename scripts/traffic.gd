@@ -10,6 +10,11 @@ var city: City
 var player: Node3D
 var cars: Array = []
 var _rng := RandomNumberGenerator.new()
+var _driver_timer := 0.0
+const DRIVER_NEAR := 60.0      ## Fahrer sichtbar bis zu dieser Entfernung
+const DRIVER_FAR := 75.0
+const DRIVER_MAX := 14
+const WRECK_TIME := 18.0       ## So lange liegt ein weggeschleudertes Auto herum
 
 
 func _ready() -> void:
@@ -26,11 +31,81 @@ func _ready() -> void:
 		if used.has(key) and _rng.randf() < 0.7:
 			continue
 		used[key] = true
-		var car := TrafficCar.new()
-		car.traffic = self
-		car.setup(_rng, ei, forward)
-		add_child(car)
-		cars.append(car)
+		_spawn(ei, forward)
+
+
+func _spawn(ei: int, forward: bool) -> TrafficCar:
+	var car := TrafficCar.new()
+	car.traffic = self
+	car.setup(_rng, ei, forward)
+	add_child(car)
+	cars.append(car)
+	return car
+
+
+## Ein neues Auto weit weg vom Spieler (Ersatz für ein weggeschleudertes)
+func _respawn_far() -> void:
+	for t in 30:
+		var ei := _rng.randi() % city.edges.size()
+		if not city.is_traffic_edge(ei):
+			continue
+		var mid: Dictionary = city.pose_at(ei, city.edges[ei].len * 0.5)
+		if player and mid.pos.distance_to(player.global_position) < 140.0:
+			continue
+		_spawn(ei, _rng.randf() < 0.5)
+		return
+
+
+## Fahrer nur in Autos nahe beim Spieler (spart Rechenzeit auf dem Handy)
+func _process(delta: float) -> void:
+	_driver_timer -= delta
+	if _driver_timer > 0.0 or player == null:
+		return
+	_driver_timer = 0.4
+	var p := player.global_position
+	var active := 0
+	for c in cars:
+		if is_instance_valid(c) and c.driver != null:
+			active += 1
+	for c in cars:
+		if not is_instance_valid(c):
+			continue
+		var d: float = c.global_position.distance_to(p)
+		if c.driver == null and d < DRIVER_NEAR and active < DRIVER_MAX:
+			c.set_driver(true)
+			active += 1
+		elif c.driver != null and d > DRIVER_FAR:
+			c.set_driver(false)
+			active -= 1
+
+
+## Ein Verkehrsauto wird angefahren: es wird zum echten Physik-Körper und fliegt weg
+func knock(tc: TrafficCar, push: Vector3) -> void:
+	if not is_instance_valid(tc) or not cars.has(tc):
+		return
+	cars.erase(tc)
+	var rb := RigidBody3D.new()
+	rb.mass = 1000.0
+	rb.angular_damp = 0.4
+	add_child(rb)
+	rb.global_transform = tc.global_transform
+	for c in tc.get_children():
+		var xf: Transform3D = c.transform if c is Node3D else Transform3D()
+		tc.remove_child(c)
+		rb.add_child(c)
+		if c is Node3D:
+			c.transform = xf
+	var flat := Vector3(push.x, 0, push.z)
+	var power := clampf(flat.length(), 4.0, 40.0)
+	rb.linear_velocity = flat.normalized() * power * 0.7 + Vector3.UP * clampf(power * 0.18, 1.5, 6.0)
+	rb.angular_velocity = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-2.5, 2.5), _rng.randf_range(-1, 1)) * clampf(power / 12.0, 0.3, 1.6)
+	tc.driver = null
+	tc.queue_free()
+	var t := get_tree().create_timer(WRECK_TIME)
+	t.timeout.connect(func():
+		if is_instance_valid(rb):
+			rb.queue_free()
+		_respawn_far())
 
 
 static func lane_right(d: Vector3) -> Vector3:
@@ -79,6 +154,8 @@ class TrafficCar extends AnimatableBody3D:
 	var model_id := "t_sedan"
 	var paint := Color(0, 0, 0, 0)
 	var _stuck := 0.0         ## Sekunden, die das Auto ohne Grund stillsteht
+	var driver: Node3D = null
+	var size := Vector3(1.8, 1.4, 4.4)
 	var _ghost := 0.0         ## Sekunden, in denen es andere Autos ignoriert (löst Staus)
 
 	func setup(rng: RandomNumberGenerator, ei: int, forward: bool) -> void:
@@ -159,13 +236,22 @@ class TrafficCar extends AnimatableBody3D:
 				col = real_cols[rng.randi() % real_cols.size()]
 		paint = col
 		CarModel.real_paint(scene, col)
-		var size := box.size * sc
+		size = box.size * sc
 		var cs := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(size.x, 1.3, size.z)
 		cs.shape = shape
 		cs.position = Vector3(0, 0.85, 0)
 		add_child(cs)
+
+	func set_driver(on: bool) -> void:
+		if driver and is_instance_valid(driver):
+			driver.queue_free()
+		driver = null
+		if on:
+			var shirts := [Color(0.85, 0.85, 0.82), Color(0.15, 0.2, 0.4), Color(0.6, 0.15, 0.15), Color(0.2, 0.4, 0.25), Color(0.3, 0.3, 0.32)]
+			driver = PersonModel.build_driver(size, shirts[_rng.randi() % shirts.size()], -1, CarModel.driver_seat(CarData.get_model(model_id).mesh))
+			add_child(driver)
 
 	func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
 		var mi := MeshInstance3D.new()

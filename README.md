@@ -27,7 +27,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Phase 3 (neu):**
 - **StVO-Modus** (Taste V oder Button „StVO“): Tempolimits (Stadt 50, Zubringer 70, außerorts 100, Rennstrecke frei), Blitzer, rote Ampeln, Blinkerpflicht beim Abbiegen. Bußgelder nach deutschem Katalog, Punkte in „Flensburg“, ab 8 Punkten 3 Minuten Fahrverbot in der Stadt. Wer sauber fährt, bekommt einen kleinen Bonus.
-- **Turbo Garage:** Motor, Bremsen, Reifen, Fahrwerk und Leichtbau in Stufen, Lackfarben und Reparatur. Zu viel Tuning: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
+- **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit und Tank in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
+- **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Der Literpreis hängt am Kurs der Dune-Oil-Aktie. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
 - **Schaden:** Unfälle machen das Auto langsamer und zerkratzen den Lack.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 4 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
@@ -72,6 +73,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
 | `scripts/showroom.gd` | 3D-Drehscheibe für Autos in Menüs |
 | `scripts/garage_ui.gd` | Tuning-Garage |
+| `scripts/tuning.gd` | Tuning-Teile, Reifen, Preise |
+| `scripts/fuel_stations.gd` | Tankstellen |
+| `scripts/car_model.gd` | lädt die 3D-Automodelle und den Lack |
 | `scripts/home_ui.gd` | dein eigenes Autohaus (Sammlung) |
 | `scripts/market.gd` | Börse und Sparkonto (Kurse, Nachrichten, Zinsen) |
 | `scripts/exchange_ui.gd` | Menü der Börse |

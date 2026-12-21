@@ -21,6 +21,8 @@ var _limit_sign: Control
 var _limit_label: Label
 var _stvo_label: Label
 var _wanted: Control
+var _fuel_gauge: Control
+var _fuel_frac := 1.0
 const BANNER_W := 300.0
 const BANNER_HIDDEN := 20.0
 var _banner_img: TextureRect
@@ -328,6 +330,17 @@ func _build_labels() -> void:
 	_limit_sign.add_child(_limit_label)
 	_limit_sign.visible = false
 
+	# Tankanzeige rechts neben dem Tacho
+	_fuel_gauge = Control.new()
+	_fuel_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_fuel_gauge.offset_left = 170
+	_fuel_gauge.offset_right = 300
+	_fuel_gauge.offset_top = -64
+	_fuel_gauge.offset_bottom = -34
+	_fuel_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fuel_gauge.draw.connect(_draw_fuel)
+	root.add_child(_fuel_gauge)
+
 	_wanted = Control.new()
 	_wanted.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_wanted.offset_left = -260
@@ -621,3 +634,24 @@ func _layout_minimap() -> void:
 	minimap.offset_right = 16 + d
 	minimap.offset_top = 16
 	minimap.offset_bottom = 16 + d
+
+
+## Tankfüllung 0..1 (negativ = keine Anzeige)
+func set_fuel(frac: float) -> void:
+	if absf(frac - _fuel_frac) < 0.002:
+		return
+	_fuel_frac = frac
+	_fuel_gauge.visible = frac >= 0.0
+	_fuel_gauge.queue_redraw()
+
+
+func _draw_fuel() -> void:
+	var font := ThemeDB.fallback_font
+	var low := _fuel_frac < 0.15
+	var blink := low and fmod(Time.get_ticks_msec() / 400.0, 2.0) < 1.0
+	_fuel_gauge.draw_string_outline(font, Vector2(0, 21), "TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0))
+	_fuel_gauge.draw_string(font, Vector2(0, 21), "TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.4, 0.3) if blink else Color(1, 1, 1))
+	var r := Rect2(46, 8, 80, 14)
+	_fuel_gauge.draw_rect(r.grow(2), Color(0, 0, 0, 0.6))
+	var col := Color(1, 0.3, 0.25) if low else Color(1, 0.75, 0.3)
+	_fuel_gauge.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(_fuel_frac, 0, 1), r.size.y)), col)

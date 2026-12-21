@@ -36,6 +36,10 @@ signal damaged(amount: float)
 var _prev_vel := Vector3.ZERO
 var _paint: ShaderMaterial
 var _model: Node3D
+var fuel_capacity := 45.0
+var fuel := 45.0                 ## Liter im Tank
+var fuel_enabled := false        ## nur beim Spielerauto
+signal fuel_empty
 var _smoke: Array[CPUParticles3D] = []
 var _last_gas_input := 0.0
 var _scale := 1.0
@@ -100,15 +104,20 @@ func _ready() -> void:
 	grip_rear_handbrake = m.grip_rear * 0.52
 	mass = m.mass
 	# Tuning anwenden
-	var e: int = tune.get("engine", 0)
-	engine_force_max *= 1.0 + 0.12 * e
-	top_speed_kmh *= 1.0 + 0.04 * e
-	brake_force *= 1.0 + 0.15 * tune.get("brakes", 0)
-	var tg: float = 1.0 + 0.07 * tune.get("tires", 0)
-	grip_front *= tg
-	grip_rear *= tg
-	grip_rear_handbrake *= tg
-	mass *= 1.0 - 0.05 * tune.get("weight", 0)
+	engine_force_max *= 1.0 + 0.12 * int(tune.get("power", 0))
+	top_speed_kmh *= 1.0 + 0.05 * int(tune.get("speed", 0))
+	fuel_capacity = Tuning.tank_capacity(tune)
+	# Reifen: Grip klebt auf der Straße, Drift lässt das Heck leicht ausbrechen
+	match Tuning.tires_on(tune):
+		"grip":
+			grip_front *= 1.18
+			grip_rear *= 1.2
+			grip_rear_handbrake *= 1.15
+		"drift":
+			grip_front *= 1.05
+			grip_rear *= 0.78
+			grip_rear_handbrake *= 0.7
+			stability_assist *= 0.4
 	if tune.has("color"):
 		paint_override = tune.color
 	if is_player:
@@ -116,7 +125,7 @@ func _ready() -> void:
 		max_contacts_reported = 4
 		body_entered.connect(_on_hit)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.18 - 0.03 * tune.get("suspension", 0), 0.05)
+	center_of_mass = Vector3(0, 0.18, 0.05)
 	angular_damp = 0.6
 	continuous_cd = true
 	_build_body()
@@ -248,7 +257,7 @@ func _build_wheels() -> void:
 		w.wheel_radius = radius
 		w.wheel_rest_length = rest
 		w.suspension_travel = 0.18
-		w.suspension_stiffness = 48.0 * (1.0 + 0.12 * tune.get("suspension", 0))
+		w.suspension_stiffness = 48.0
 		w.suspension_max_force = 30000.0
 		w.damping_compression = 3.2
 		w.damping_relaxation = 4.2
@@ -357,12 +366,21 @@ func _physics_process(delta: float) -> void:
 		var top := top_speed_kmh / 3.6
 		var falloff := clampf(1.0 - pow(maxf(v_fwd, 0.0) / top, 3.0), 0.0, 1.0)
 		drive = gas * engine_force_max * falloff * (1.0 - 0.3 * damage / 100.0)
+		if fuel_enabled and fuel <= 0.0:
+			drive = 0.0
 		braking = brake_in * brake_force
 	else:
 		var rtop := reverse_top_kmh / 3.6
 		var rfall := clampf(1.0 - maxf(-v_fwd, 0.0) / rtop, 0.0, 1.0)
 		drive = -brake_in * reverse_force_max * rfall
 		braking = gas * brake_force
+
+	# Benzinverbrauch: je schneller und je mehr Gas, desto mehr
+	if fuel_enabled and fuel > 0.0:
+		var use := absf(v_fwd) * delta * 0.004 * (0.5 + 0.5 * gas) * sqrt(engine_force_max / 8000.0)
+		fuel = maxf(fuel - use, 0.0)
+		if fuel <= 0.0:
+			fuel_empty.emit()
 
 	# Rollwiderstand, damit das Auto ohne Gas ausrollt
 	if gas < 0.05 and brake_in < 0.05 and speed < 2.0:
@@ -381,7 +399,7 @@ func _physics_process(delta: float) -> void:
 	# --- Lenkung: bei hohem Tempo weniger Einschlag ---
 	var t := clampf(absf(v_fwd) / (top_speed_kmh / 3.6), 0.0, 1.0)
 	var steer_max := lerpf(steer_max_slow, steer_max_fast, sqrt(t))
-	var pull := maxf(damage - 50.0, 0.0) / 50.0 * 0.04 * signf(absf(v_fwd))
+	var pull := maxf(damage - 50.0, 0.0) / 50.0 * 0.025 * signf(absf(v_fwd))
 	var target := steer_in * steer_max + pull
 	var rate := steer_speed * (1.8 if absf(target) < absf(_steer) else 1.0)
 	_steer = move_toward(_steer, target, rate * delta)

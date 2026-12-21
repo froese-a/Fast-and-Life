@@ -37,6 +37,7 @@ func _ready() -> void:
 	_canvas.offset_left = 20
 	_canvas.offset_right = -20
 	_canvas.draw.connect(_draw_map)
+	_canvas.clip_contents = true
 	_canvas.gui_input.connect(_on_input)
 	add_child(_canvas)
 	var bar := HBoxContainer.new()
@@ -53,6 +54,14 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(_hint)
+	for zb in [["+", 1.5], ["-", 1.0 / 1.5]]:
+		var b := Button.new()
+		b.text = zb[0]
+		b.add_theme_font_size_override("font_size", 26)
+		b.custom_minimum_size = Vector2(56, 52)
+		var f: float = zb[1]
+		b.pressed.connect(func(): zoom_at(_canvas.size * 0.5, f))
+		bar.add_child(b)
 	_stop = Button.new()
 	_stop.text = "Route löschen"
 	_stop.add_theme_font_size_override("font_size", 20)
@@ -78,37 +87,116 @@ func _update_hint() -> void:
 		var label := nav.target_name if nav.target_name != "" else "Ziel"
 		_hint.text = "Route zu %s: %.1f km. Folge der grünen Linie." % [label, dist / 1000.0]
 	else:
-		_hint.text = "Tippe auf einen Ort, um eine Route zu planen."
+		_hint.text = "Tippe auf einen Ort für eine Route. Zoomen: zwei Finger oder + / -, verschieben: wischen."
 	_stop.visible = nav.has_target
 	_canvas.queue_redraw()
 
 
+var _zoom := 1.0
+var _center := WORLD.get_center()
+var _touches := {}          ## Finger-Index -> Position
+var _pinch_dist := 0.0
+var _press_pos := Vector2.INF
+var _moved := false
+
+
 func _scale() -> float:
 	var s := _canvas.size
-	return minf(s.x / WORLD.size.x, s.y / WORLD.size.y)
-
-
-func _offset() -> Vector2:
-	var sc := _scale()
-	return (_canvas.size - WORLD.size * sc) * 0.5
+	return minf(s.x / WORLD.size.x, s.y / WORLD.size.y) * _zoom
 
 
 func _to_screen(w: Vector2) -> Vector2:
-	return _offset() + (w - WORLD.position) * _scale()
+	return _canvas.size * 0.5 + (w - _center) * _scale()
 
 
 func _to_world(s: Vector2) -> Vector2:
-	return (s - _offset()) / _scale() + WORLD.position
+	return (s - _canvas.size * 0.5) / _scale() + _center
+
+
+## Zoomen um einen Punkt auf dem Bildschirm (der Punkt bleibt, wo er ist)
+func zoom_at(screen_pos: Vector2, factor: float) -> void:
+	var before := _to_world(screen_pos)
+	_zoom = clampf(_zoom * factor, 1.0, 8.0)
+	var after := _to_world(screen_pos)
+	_center += before - after
+	_clamp_center()
+	_canvas.queue_redraw()
+
+
+func _clamp_center() -> void:
+	if _zoom <= 1.0:
+		_center = WORLD.get_center()
+		return
+	_center.x = clampf(_center.x, WORLD.position.x, WORLD.end.x)
+	_center.y = clampf(_center.y, WORLD.position.y, WORLD.end.y)
+
+
+func _pan(screen_delta: Vector2) -> void:
+	_center -= screen_delta / _scale()
+	_clamp_center()
+	_canvas.queue_redraw()
 
 
 func _on_input(event: InputEvent) -> void:
-	var pos := Vector2.INF
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		pos = event.position
-	elif event is InputEventScreenTouch and event.pressed:
-		pos = event.position
-	if pos == Vector2.INF:
+	# Vom Finger nachgemachte Mausereignisse ignorieren (sonst doppelt)
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
+	# Mausrad: zoomen
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_at(event.position, 1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+		return
+	if event is InputEventMagnifyGesture:
+		zoom_at(event.position, event.factor)
+		return
+	# Finger: einer schiebt, zwei zoomen
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+			if _touches.size() == 1:
+				_press_pos = event.position
+				_moved = false
+			elif _touches.size() == 2:
+				_moved = true
+				var v: Array = _touches.values()
+				_pinch_dist = v[0].distance_to(v[1])
+		else:
+			_touches.erase(event.index)
+			if _touches.is_empty() and not _moved and _press_pos != Vector2.INF:
+				_tap(event.position)
+			_press_pos = Vector2.INF
+		return
+	if event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		if _touches.size() >= 2:
+			var v: Array = _touches.values()
+			var d: float = v[0].distance_to(v[1])
+			if _pinch_dist > 1.0:
+				zoom_at((v[0] + v[1]) * 0.5, d / _pinch_dist)
+			_pinch_dist = d
+		else:
+			if _press_pos != Vector2.INF and event.position.distance_to(_press_pos) > 12.0:
+				_moved = true
+			if _moved:
+				_pan(event.relative)
+		return
+	# Maus: ziehen schiebt, Klick wählt
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press_pos = event.position
+			_moved = false
+		else:
+			if not _moved and _press_pos != Vector2.INF:
+				_tap(event.position)
+			_press_pos = Vector2.INF
+		return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) and _press_pos != Vector2.INF:
+		if event.position.distance_to(_press_pos) > 8.0:
+			_moved = true
+		if _moved:
+			_pan(event.relative)
+
+
+func _tap(pos: Vector2) -> void:
 	var w := _to_world(pos)
 	# Ort in der Nähe angetippt? Dann genau diesen Ort als Ziel
 	var best_name := ""

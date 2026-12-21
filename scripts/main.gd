@@ -20,6 +20,9 @@ var nav: Navigation
 var stvo: StVO
 var crime: Crime
 var market: Market
+var fuel: FuelStations
+var _fuel_save_t := 0.0
+var _tow_t := 0.0
 var home_ui: HomeUI
 var exchange_ui: ExchangeUI
 var crack_ui: CrackUI
@@ -117,6 +120,14 @@ func _ready() -> void:
 	market.news.connect(_on_market_news)
 	add_child(market)
 
+	# Tankstellen: an der Rennstrecke, am Zubringer und am Westrand der Stadt
+	fuel = FuelStations.new()
+	add_child(fuel)
+	var s0 := track.sample(track.length - 110.0)
+	var side0: Vector3 = s0.dir.cross(Vector3.UP).normalized()
+	var city_w := city.node_pos(0, 2) + Vector3(-26, 0, 0)
+	fuel.setup([s0.pos + side0 * 30.0, Vector3(City.CONNECTOR_X + 22.0, 0, -300.0), city_w] as Array[Vector3],
+		[s0.dir, Vector3(0, 0, 1), Vector3(0, 0, 1)] as Array[Vector3])
 	# Orte für Karten und Navi
 	markers = [
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
@@ -126,6 +137,8 @@ func _ready() -> void:
 		if b.kind in ["exchange", "garage", "police", "casino", "fence", "home"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
+	for st in fuel.stations:
+		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME})
 	hud.add_minimap(track, city, car, markers, nav, race)
 	hud.minimap.open_map.connect(_open_map)
 	hud.minimap.crime = crime
@@ -136,6 +149,8 @@ func _ready() -> void:
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
 func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	if car:
+		if car.fuel_enabled:
+			save.fuel[car.model_id] = car.fuel
 		car.queue_free()
 	car = Car.new()
 	car.name = "PlayerCar"
@@ -145,6 +160,9 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.damage = save.damage.get(model_id, 0.0)
 	car.damaged.connect(_on_car_damaged)
 	add_child(car)
+	car.fuel_enabled = true
+	car.fuel = minf(save.fuel.get(model_id, car.fuel_capacity), car.fuel_capacity)
+	car.fuel_empty.connect(_on_fuel_empty)
 	car.place_at(pos, dir)
 	_set_player_refs()
 
@@ -212,7 +230,7 @@ func pay_fine(text: String, amount: int) -> void:
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
 
 func is_on_road(p: Vector3) -> bool:
-	return track.is_on_road(p) or city.is_on_road(p)
+	return track.is_on_road(p) or city.is_on_road(p) or (fuel != null and fuel.near(p, 14.0))
 
 
 func nearest_road_pose(p: Vector3) -> Dictionary:
@@ -341,8 +359,9 @@ func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
 
 func _process(_delta: float) -> void:
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
-	stvo.not_road_legal = GarageUI.total_levels(save.tuning.get(car.model_id, {})) > GarageUI.TUV_LIMIT
+	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
+	_update_fuel(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
 	hud.laps_visible = race.is_active() or track.distance_to_center(car.global_position) < 30.0
 	if dealer_ui or world_map or garage_ui or crack_ui or home_ui or exchange_ui:
@@ -379,7 +398,13 @@ func _process(_delta: float) -> void:
 				_steal_target = crime.parked_near(p)
 				if _steal_target:
 					_zone = "steal"
-	if _zone == "steal":
+			if fuel.near(p) and car.fuel_enabled:
+				_zone = "fuel"
+	if _zone == "fuel":
+		var ppl := FuelStations.price_per_liter(market)
+		var need := car.fuel_capacity - car.fuel
+		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken")
+	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", "res://assets/models/cars/%s.glb" % CarData.get_model(sid).mesh)
 	elif _zone == "race":
@@ -400,6 +425,8 @@ func _process(_delta: float) -> void:
 			_open_exchange()
 		elif _zone == "steal":
 			_open_crack()
+		elif _zone == "fuel":
+			_refuel()
 		elif _zone == "fence":
 			var pay := crime.sell_to_fence()
 			save.money += pay
@@ -414,7 +441,9 @@ func _process(_delta: float) -> void:
 
 func _on_car_damaged(amount: float) -> void:
 	save.damage[car.model_id] = car.damage
-	if amount > 6.0:
+	if car.damage > 50.0 and car.damage - amount <= 50.0:
+		hud.show_toast("Schwerer Schaden: Das Auto zieht nach links. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
+	elif amount > 6.0:
 		hud.show_toast("Rums! Schaden %d %%" % int(car.damage), 1.5, Color(1, 0.6, 0.3))
 	save.save_game()
 
@@ -708,3 +737,54 @@ func _on_market_news(text: String, col: Color) -> void:
 	# Börsennachrichten nur zeigen, wenn du Aktien hast (sonst nervt es beim Fahren)
 	if exchange_ui == null and not save.shares.is_empty():
 		hud.show_toast("Börse: " + text, 3.0, col)
+
+
+# ---------------------------------------------------------------- Benzin
+
+func _refuel() -> void:
+	var ppl := FuelStations.price_per_liter(market)
+	var need := car.fuel_capacity - car.fuel
+	var liters := minf(need, float(save.money) / ppl)
+	if liters < 0.5:
+		hud.show_toast("Nicht genug Geld zum Tanken.", 2.5, Color(1, 0.4, 0.3))
+		return
+	var cost := int(ceil(liters * ppl))
+	save.money -= cost
+	car.fuel += liters
+	save.fuel[car.model_id] = car.fuel
+	save.save_game()
+	hud.set_money(save.money)
+	hud.show_toast("Getankt: %d Liter für %s" % [int(round(liters)), SaveGame.fmt_money(cost)], 2.5, Color(1, 0.75, 0.35))
+
+
+func _on_fuel_empty() -> void:
+	hud.show_toast("Tank leer! Bleib stehen, der Abschleppdienst kommt (%s)." % SaveGame.fmt_money(FuelStations.TOW_PRICE), 4.0, Color(1, 0.4, 0.3))
+
+
+## Wird jedes Bild aufgerufen: Tankanzeige, Speichern und Abschleppen bei leerem Tank
+func _update_fuel(delta: float) -> void:
+	if car == null:
+		return
+	hud.set_fuel(car.fuel / car.fuel_capacity if car.fuel_enabled else -1.0)
+	if not car.fuel_enabled:
+		return
+	_fuel_save_t += delta
+	if _fuel_save_t > 10.0:
+		_fuel_save_t = 0.0
+		save.fuel[car.model_id] = car.fuel
+		save.save_game()
+	if car.fuel <= 0.0 and absf(car.speed_kmh) < 3.0 and not race.is_active():
+		_tow_t += delta
+		if _tow_t > 2.5:
+			_tow_t = 0.0
+			var st := fuel.nearest(car.global_position)
+			var pose := nearest_road_pose(st)
+			car.place_at(st + (pose.pos - st).normalized() * 8.0 if pose.pos.distance_to(st) > 1.0 else st + Vector3(0, 0, 8), pose.dir)
+			car.fuel = 8.0
+			save.money -= FuelStations.TOW_PRICE
+			save.fuel[car.model_id] = car.fuel
+			save.save_game()
+			hud.set_money(save.money)
+			hud.show_toast("Abgeschleppt zur Tankstelle: -%s. Jetzt volltanken!" % SaveGame.fmt_money(FuelStations.TOW_PRICE), 4.0, Color(1, 0.75, 0.35))
+	else:
+		_tow_t = 0.0

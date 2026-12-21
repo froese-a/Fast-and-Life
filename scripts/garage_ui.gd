@@ -1,22 +1,15 @@
 class_name GarageUI
 extends CanvasLayer
-## Tuning-Garage "Turbo Garage": Teile einbauen, lackieren, reparieren.
-## Jede Stufe macht das Auto stärker. Zu viel Tuning: nicht mehr straßenzugelassen (TÜV).
+## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Tank, Lack und Reifen.
+## Zu viel Leistung und Tempo: nicht mehr straßenzugelassen (TÜV).
 
 signal changed
 signal closed
 
-const PARTS := [
-	["engine", "Motor", "Chip-Tuning, Turbo, Auspuff: mehr Leistung und Spitze", [3000, 7000, 15000]],
-	["brakes", "Bremsen", "Sportbremse, Keramik: kürzerer Bremsweg", [1500, 3500, 7000]],
-	["tires", "Reifen", "Sport, Semi-Slick, Rennreifen: mehr Grip", [1200, 3000, 6000]],
-	["suspension", "Fahrwerk", "Federn, Dämpfer, Tieferlegung: stabiler in Kurven", [2000, 4500, 9000]],
-	["weight", "Leichtbau", "Leichtbauteile, Rennsitze: weniger Gewicht", [4000, 10000]],
-]
 const COLORS := [Color(0.85, 0.06, 0.08), Color(0.95, 0.75, 0.15), Color(0.15, 0.35, 0.75), Color(0.1, 0.65, 0.3),
 	Color(0.95, 0.95, 0.95), Color(0.08, 0.08, 0.1), Color(1.0, 0.3, 0.75), Color(0.95, 0.45, 0.1), Color(0.55, 0.2, 0.85)]
 const PAINT_PRICE := 800
-const TUV_LIMIT := 9      # mehr Stufen insgesamt: nicht straßenzugelassen
+const TUV_LIMIT := Tuning.TUV_LIMIT
 
 var save: SaveGame
 var car_id := ""
@@ -94,12 +87,8 @@ func _ready() -> void:
 	refresh()
 
 
-func _factor() -> float:
-	return clampf(CarData.get_model(car_id).price / 48000.0, 0.4, 6.0)
-
-
 func level_price(base: int) -> int:
-	return int(round(base * _factor() / 50.0) * 50)
+	return Tuning.price(car_id, base)
 
 
 func repair_price() -> int:
@@ -110,10 +99,7 @@ func repair_price() -> int:
 
 
 static func total_levels(tune: Dictionary) -> int:
-	var n := 0
-	for k in ["engine", "brakes", "tires", "suspension", "weight"]:
-		n += int(tune.get(k, 0))
-	return n
+	return Tuning.total_levels(tune)
 
 
 func refresh() -> void:
@@ -121,7 +107,7 @@ func refresh() -> void:
 	for c in _parts.get_children():
 		c.queue_free()
 	var tune := save.tune(car_id)
-	for p in PARTS:
+	for p in Tuning.PARTS:
 		var key: String = p[0]
 		var prices: Array = p[3]
 		var lvl: int = tune.get(key, 0)
@@ -169,6 +155,41 @@ func refresh() -> void:
 		cb.pressed.connect(func(): _paint(col))
 		paint_row.add_child(cb)
 	_parts.add_child(paint_row)
+	# Reifen: kaufen und dann auswählen, welche drauf sind
+	var tl := Label.new()
+	tl.text = "Reifen"
+	tl.add_theme_font_size_override("font_size", 20)
+	_parts.add_child(tl)
+	var owned: Array = Tuning.tires_owned(tune)
+	var on := Tuning.tires_on(tune)
+	for t in Tuning.TIRES:
+		var tid: String = t[0]
+		var row2 := HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 10)
+		var info2 := Label.new()
+		info2.text = "%s%s\n%s" % [t[1], "  (montiert)" if tid == on else "", t[2]]
+		info2.add_theme_font_size_override("font_size", 17)
+		info2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if tid == on:
+			info2.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
+		row2.add_child(info2)
+		var b2 := Button.new()
+		b2.custom_minimum_size = Vector2(170, 60)
+		b2.add_theme_font_size_override("font_size", 18)
+		if tid == on:
+			b2.text = "Montiert"
+			b2.disabled = true
+		elif owned.has(tid):
+			b2.text = "Aufziehen"
+			b2.pressed.connect(func(): _mount(tid))
+		else:
+			var tp := level_price(t[3])
+			b2.text = "Kaufen\n%s" % SaveGame.fmt_money(tp)
+			b2.disabled = save.money < tp
+			b2.pressed.connect(func(): _buy_tires(tid, tp))
+		row2.add_child(b2)
+		_parts.add_child(row2)
 	_update_stats()
 	_show.show_car(car_id, tune, save.damage.get(car_id, 0.0))
 
@@ -176,14 +197,17 @@ func refresh() -> void:
 func _update_stats() -> void:
 	var m := CarData.get_model(car_id)
 	var tune := save.tune(car_id)
-	var e: int = tune.get("engine", 0)
-	var ps := int(m.ps * (1.0 + 0.12 * e))
-	var top := int(m.top_kmh * (1.0 + 0.04 * e))
-	var mass := int(m.mass * (1.0 - 0.05 * tune.get("weight", 0)))
+	var ps := int(m.ps * (1.0 + 0.12 * int(tune.get("power", 0))))
+	var top := int(m.top_kmh * (1.0 + 0.05 * int(tune.get("speed", 0))))
+	var tank := int(Tuning.tank_capacity(tune))
 	var d: float = save.damage.get(car_id, 0.0)
 	var lv := total_levels(tune)
 	var tuv := "TÜV: straßenzugelassen" if lv <= TUV_LIMIT else "TÜV: NICHT straßenzugelassen (im StVO-Modus drohen Kontrollen)"
-	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Gewicht %d kg  ·  Schaden %d %%\n%s" % [ps, top, mass, int(d), tuv]
+	var tire_name := ""
+	for t in Tuning.TIRES:
+		if t[0] == Tuning.tires_on(tune):
+			tire_name = t[1]
+	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  %s  ·  Schaden %d %%\n%s" % [ps, top, tank, tire_name, int(d), tuv]
 	var rp := repair_price()
 	if rp == 0:
 		_repair.text = "Kein Schaden"
@@ -225,12 +249,22 @@ func _on_repair() -> void:
 	refresh()
 
 
-## Was in ein Auto an Tuning investiert wurde (für den Wiederverkauf)
-static func tuning_spent(id: String, tune: Dictionary) -> int:
-	var factor := clampf(CarData.get_model(id).price / 48000.0, 0.4, 6.0)
-	var sum := 0
-	for p in PARTS:
-		var lv := int(tune.get(p[0], 0))
-		for i in mini(lv, p[3].size()):
-			sum += int(round(p[3][i] * factor / 50.0) * 50)
-	return sum
+func _buy_tires(tid: String, price: int) -> void:
+	if save.money < price:
+		return
+	save.money -= price
+	var tune := save.tune(car_id)
+	var owned: Array = Tuning.tires_owned(tune).duplicate()
+	owned.append(tid)
+	tune["tires_owned"] = owned
+	tune["tires"] = tid
+	save.save_game()
+	changed.emit()
+	refresh()
+
+
+func _mount(tid: String) -> void:
+	save.tune(car_id)["tires"] = tid
+	save.save_game()
+	changed.emit()
+	refresh()

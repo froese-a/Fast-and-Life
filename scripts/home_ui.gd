@@ -28,7 +28,7 @@ var _show: Showroom
 static func sell_price(save: SaveGame, id: String) -> int:
 	var m := CarData.get_model(id)
 	var dmg: float = save.damage.get(id, 0.0)
-	var v: float = m.price * SELL_SHARE + GarageUI.tuning_spent(id, save.tuning.get(id, {})) * TUNING_SHARE
+	var v: float = m.price * SELL_SHARE + Tuning.spent(id, save.tuning.get(id, {})) * TUNING_SHARE
 	v *= 1.0 - clampf(dmg / 100.0, 0.0, 1.0) * 0.5
 	return int(round(v / 50.0) * 50)
 
@@ -149,7 +149,7 @@ func refresh() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 66)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var lv := GarageUI.total_levels(save.tuning.get(id, {}))
+		var lv := Tuning.total_levels(save.tuning.get(id, {}))
 		var extra := ("  ·  Tuning %d" % lv) if lv > 0 else ""
 		if id == save.current:
 			extra += "  ·  fährst du"
@@ -198,7 +198,7 @@ func _update_details(total: int) -> void:
 	var dmg: float = save.damage.get(id, 0.0)
 	_info.text = "Stellplätze %d/%d  ·  Wert deiner Sammlung %s\nTuning-Stufen %d  ·  Schaden %d %%  ·  Neupreis %s" % [
 		save.owned.size(), save.garage_slots, SaveGame.fmt_money(total),
-		GarageUI.total_levels(save.tuning.get(id, {})), int(dmg), SaveGame.fmt_money(CarData.get_model(id).price)]
+		Tuning.total_levels(save.tuning.get(id, {})), int(dmg), SaveGame.fmt_money(CarData.get_model(id).price)]
 	_drive.text = "Fährst du gerade" if id == save.current else "Fahren"
 	_drive.disabled = id == save.current
 	_sell.text = "Verkaufen für %s" % SaveGame.fmt_money(sell_price(save, id))

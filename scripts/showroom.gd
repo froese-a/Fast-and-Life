@@ -68,11 +68,61 @@ func _ready() -> void:
 	_viewport.add_child(cam)
 	cam.look_at(Vector3(0, 0.6, 0))
 	cam.current = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_hint = Label.new()
+	_hint.text = "Zum Drehen wischen"
+	_hint.add_theme_font_size_override("font_size", 16)
+	_hint.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.offset_left = 12
+	_hint.offset_top = -34
+	_hint.offset_bottom = -8
+	_hint.offset_right = 300
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
+
+
+var _drag_idle := 99.0      ## Sekunden seit dem letzten Drehen mit Finger/Maus
+var _spin := 0.0            ## Schwung nach dem Loslassen
+var _hint: Label
 
 
 func _process(delta: float) -> void:
-	if _turntable:
+	if _turntable == null:
+		return
+	_drag_idle += delta
+	if absf(_spin) > 0.01:
+		_turntable.rotation.y += _spin * delta
+		_spin = lerpf(_spin, 0.0, 1.0 - exp(-delta * 3.0))
+	elif _drag_idle > 4.0:
+		# Nach ein paar Sekunden ohne Berührung dreht sie sich wieder von selbst
 		_turntable.rotation.y += delta * 0.5
+	if _hint:
+		_hint.modulate.a = lerpf(_hint.modulate.a, 0.0 if _drag_idle < 99.0 else 0.8, delta * 3.0)
+
+
+## Auto mit dem Finger oder der Maus drehen
+func _gui_input(event: InputEvent) -> void:
+	# Vom Finger nachgemachte Mausereignisse ignorieren (sonst doppelt)
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var dx := 0.0
+	if event is InputEventScreenDrag:
+		dx = event.relative.x
+	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		dx = event.relative.x
+	elif event is InputEventScreenTouch or event is InputEventMouseButton:
+		if event.pressed:
+			_spin = 0.0
+			_drag_idle = 0.0
+		accept_event()
+		return
+	if dx != 0.0:
+		var a := dx * 0.012
+		_turntable.rotation.y += a
+		_spin = clampf(a / maxf(get_process_delta_time(), 0.001), -6.0, 6.0)
+		_drag_idle = 0.0
+		accept_event()
 
 
 ## Zeigt ein Auto. tune: Tuning (z. B. Lackfarbe), damage: Schaden 0..100

@@ -25,6 +25,7 @@ var shares := {}                ## Aktie -> Anzahl
 var stock_prices := {}          ## Aktie -> [Kursverlauf]
 var savings := 0.0              ## Sparkonto
 var cars_stolen := 0
+var fuel := {}                  ## Auto-ID -> Liter im Tank
 
 
 func load_game() -> void:
@@ -48,6 +49,9 @@ func load_game() -> void:
 	stock_prices = cfg.get_value("bank", "prices", {})
 	savings = cfg.get_value("bank", "savings", 0.0)
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
+	fuel = cfg.get_value("cars", "fuel", {})
+	for id in tuning:
+		Tuning.migrate(tuning[id])
 	if not owned.has(current):
 		current = owned[0] if not owned.is_empty() else "pico"
 
@@ -71,13 +75,15 @@ func save_game() -> void:
 	cfg.set_value("bank", "prices", stock_prices)
 	cfg.set_value("bank", "savings", savings)
 	cfg.set_value("player", "cars_stolen", cars_stolen)
+	cfg.set_value("cars", "fuel", fuel)
 	cfg.save(PATH)
 
 
 ## Tuning eines Autos (mit Standardwerten)
 func tune(id: String) -> Dictionary:
 	if not tuning.has(id):
-		tuning[id] = {"engine": 0, "brakes": 0, "tires": 0, "suspension": 0, "weight": 0}
+		tuning[id] = {"power": 0, "speed": 0, "tank": 0, "tires": "standard", "tires_owned": ["standard"]}
+	Tuning.migrate(tuning[id])
 	return tuning[id]
 
 

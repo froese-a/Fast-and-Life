@@ -27,7 +27,6 @@ var _blink_button: Button
 var _navline_button: Button
 var _stvo_button: Button
 var _mode_buttons := {}
-var _shirt_buttons: Array[Button] = []
 var _on_shirt_changed: Callable
 var _on_nav_line_changed: Callable
 
@@ -113,7 +112,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var name := CarData.full_name(save.current)
-	_car_label.text = "Dein Auto:  %s\nDeine Figur:  Hemd-Farbe wählbar in den Einstellungen" % name
+	_car_label.text = "Dein Auto:  %s\nDeine Figur:  neue Hemden gibt es im Kleiderladen Neon Threads" % name
 
 
 func _button(text: String, cb: Callable, font := 22) -> Button:
@@ -224,27 +223,6 @@ func _build_settings() -> void:
 			_on_nav_line_changed.call(), 18)
 	_settings_box.add_child(_navline_button)
 
-	_settings_box.add_child(_heading("Figur: Farbe des Hemds"))
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 6)
-	_settings_box.add_child(cols)
-	for i in GameSettings.SHIRTS.size():
-		var idx := i
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(52, 44)
-		var st := StyleBoxFlat.new()
-		st.bg_color = GameSettings.SHIRTS[i]
-		st.set_corner_radius_all(8)
-		b.add_theme_stylebox_override("normal", st)
-		b.add_theme_stylebox_override("hover", st)
-		b.add_theme_stylebox_override("pressed", st)
-		b.pressed.connect(func():
-			GameSettings.shirt = idx
-			_update_labels()
-			if _on_shirt_changed.is_valid():
-				_on_shirt_changed.call())
-		cols.add_child(b)
-		_shirt_buttons.append(b)
 	_settings_box.add_child(_button("Steuerung ansehen (Hilfe) und spielen", func(): play_with_help.emit(), 18))
 	_back_btn = _button("Zurück", _hide_settings, 22)
 	_back_btn.visible = false
@@ -276,11 +254,6 @@ func _update_labels() -> void:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
 	_sens_label.text = "Empfindlichkeit:  %d %%" % int(round(GameSettings.steer_sens * 100.0))
 	_range_label.text = "Lenkrad-Drehung (Vollausschlag):  %d°" % int(GameSettings.wheel_range)
-	for i in _shirt_buttons.size():
-		var b := _shirt_buttons[i]
-		b.text = "✓" if i == GameSettings.shirt else ""
-		b.add_theme_font_size_override("font_size", 26)
-		b.add_theme_color_override("font_color", Color(1, 1, 1))
 
 
 func _show_settings() -> void:

@@ -202,6 +202,17 @@ func _process(_d: float) -> bool:
 			if not "Sonderlack" in txt or not "Unterboden" in txt:
 				fails.append("Garage zeigt Belohnungen nicht")
 			main._close_garage()
+			# Bootsrennen: Ufer an Land, Bojen im Wasser
+			var shore := m._lake_shore(1)
+			if Terrain.depth(shore.x, shore.z) > 0.0:
+				fails.append("Auftraggeber Bootsrennen steht im Wasser")
+			var gates := m._boat_gates(1, shore)
+			print("Bojen: ", gates.size())
+			if gates.size() < 4:
+				fails.append("zu wenig Bojen: %d" % gates.size())
+			for gp in gates:
+				if Terrain.depth(gp.x, gp.z) < 1.0:
+					fails.append("Boje nicht im Wasser")
 		240:
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()

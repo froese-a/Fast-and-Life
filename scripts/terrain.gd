@@ -14,12 +14,17 @@ const BED := -4.5
 ## Seen: Mitte, Radius in x, Radius in z
 const LAKES := [
 	[Vector2(560, -250), 150.0, 105.0],
+	[Vector2(-190, -1005), 82.0, 52.0],      # Stadtsee im Nordwesten der Stadt
 	[Vector2(-560, 250), 125.0, 90.0],
 	[Vector2(380, 640), 85.0, 60.0],
 	[Vector2(-300, 820), 90.0, 65.0],
 ]
-## Flüsse: Punkte, halbe Breite
+## Flüsse: Punkte, halbe Breite. Zusammen verbinden sie alle Seen zu einer Kette:
+## Stadtsee -> (durch die Stadt) -> Ostsee -> Südostsee -> Südsee -> Westsee
 const RIVERS := [
+	[[Vector2(-125, -985), Vector2(-40, -950), Vector2(40, -880), Vector2(140, -815), Vector2(250, -760),
+		Vector2(340, -680), Vector2(410, -585), Vector2(470, -480), Vector2(520, -370)], 11.0],
+	[[Vector2(320, 680), Vector2(180, 745), Vector2(40, 785), Vector2(-110, 800), Vector2(-225, 812)], 13.0],
 	[[Vector2(860, -800), Vector2(760, -600), Vector2(660, -420), Vector2(590, -300)], 15.0],
 	[[Vector2(530, -150), Vector2(470, 50), Vector2(420, 250), Vector2(395, 420), Vector2(380, 590)], 15.0],
 	[[Vector2(-860, -250), Vector2(-700, -60), Vector2(-600, 140)], 14.0],
@@ -27,19 +32,20 @@ const RIVERS := [
 ]
 ## Flache Zonen (Stadt, Rennstrecke, Zubringer): Rect2 mit Rand
 const FLAT := [
-	Rect2(-365, -925, 650, 550),
+	Rect2(-470, -1090, 1230, 670),     # Stadt (City.AREA)
 	Rect2(-245, -205, 510, 450),
-	Rect2(20, -380, 120, 200),
+	Rect2(20, -430, 120, 250),
 	# Bergwerk: Plateau und Zufahrt von der Stadt
 	Rect2(-780, -700, 260, 260),
-	Rect2(-540, -600, 200, 80),
+	Rect2(-540, -620, 200, 120),
 ]
 ## Bergwerk: Mitte des Plateaus und der Grube
 const MINE_C := Vector2(-650, -570)
 const PIT_C := Vector2(-650, -870)
 const PIT_R := 170.0
 const PIT_DEPTH := 48.0
-## Parks der Stadt (Rect2), von City eingetragen: bekommen sanfte Hügel
+## Parks der Stadt, von City eingetragen: [Mitte (Vector2), halbe Seitenlänge, Drehung].
+## Sie bekommen sanfte Hügel.
 static var PARKS: Array = []
 
 static var _noise: FastNoiseLite
@@ -66,14 +72,14 @@ static func _init_noise() -> void:
 ## Sanfte Hügel im Ring um den Brunnen eines Parks (Wege bleiben eben)
 static func _park_h(x: float, z: float) -> float:
 	var out := 0.0
-	for r: Rect2 in PARKS:
-		if not r.has_point(Vector2(x, z)):
+	for pk: Array in PARKS:
+		var half: float = pk[1]
+		var l: Vector2 = (Vector2(x, z) - pk[0]).rotated(-pk[2])
+		if absf(l.x) > half or absf(l.y) > half:
 			continue
-		var c := r.get_center()
-		var half := r.size.x * 0.5
-		var q := maxf(absf(x - c.x), absf(z - c.y)) / half
+		var q := maxf(absf(l.x), absf(l.y)) / half
 		var m := smoothstep(0.3, 0.55, q) * (1.0 - smoothstep(0.78, 1.0, q))
-		var path := minf(absf(x - c.x), absf(z - c.y))
+		var path := minf(absf(l.x), absf(l.y))
 		m *= smoothstep(2.6, 7.0, path)
 		out = maxf(out, 7.0 * m)
 	return out
@@ -103,6 +109,7 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## Abstand zum Wasserrand (negativ = im Wasserbecken)
 static func water_dist(x: float, z: float) -> float:
+	_init_noise()
 	var w := Vector2(_warp.get_noise_2d(x, z), _warp.get_noise_2d(z + 400.0, x - 300.0)) * 38.0
 	var p := Vector2(x, z) + w
 	var best := INF
@@ -127,7 +134,7 @@ static func _compute(x: float, z: float) -> float:
 		var val := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 		h = amp * (6.0 + 95.0 * pow(clampf(val, 0.0, 1.0), 2.2))
 		var e := minf(minf(x - X0, X1 - x), minf(z - Z0, Z1 - z))
-		h += smoothstep(260.0, 40.0, e) * 140.0
+		h += smoothstep(260.0, 40.0, e) * 140.0 * smoothstep(0.0, 120.0, d)
 	h += _park_h(x, z)
 	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
 	if pr < 1.35:
@@ -237,8 +244,9 @@ func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 		var fr: Rect2 = FLAT[k]
 		if fr.has_point(Vector2(x, z)):
 			return Color(0.52, 0.49, 0.46) if k == 3 else Color(0.5, 0.42, 0.34)
-	for pk: Rect2 in PARKS:
-		if pk.has_point(Vector2(x, z)):
+	for pk: Array in PARKS:
+		var l: Vector2 = (Vector2(x, z) - pk[0]).rotated(-pk[2])
+		if absf(l.x) <= pk[1] and absf(l.y) <= pk[1]:
 			return Color(0.48, 0.6, 0.36).lerp(Color(0.62, 0.55, 0.42), clampf(_park_h(x, z) / 14.0, 0.0, 0.4))
 	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
 	if pr < 1.0:
@@ -247,6 +255,8 @@ func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 		var cc := Color(0.62, 0.36, 0.22).lerp(Color(0.2, 0.15, 0.14), band / 5.0)
 		return cc.lerp(Color(0.75, 0.6, 0.45), 0.55 * (1.0 - smoothstep(0.0, 0.3, sb - band)))
 	if h == 0.0 and _flat_dist(x, z) == 0.0:
+		if FLAT[0].has_point(Vector2(x, z)):
+			return Color(0.5, 0.48, 0.45)     # Stadt: Beton und Pflaster zwischen den Häusern
 		return sand
 	var c := sand
 	var slope := 1.0 - n.y

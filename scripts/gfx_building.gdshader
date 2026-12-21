@@ -7,6 +7,7 @@ uniform float night = 0.0;     // 1 = Nacht: ein Teil der Fenster leuchtet
 
 varying vec3 wpos;
 varying vec3 wnrm;
+varying float iseed;   // pro Gebäude im MultiMesh (INSTANCE_CUSTOM.r), sonst 0
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -20,12 +21,16 @@ vec3 rgb2hsv(vec3 c) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	iseed = INSTANCE_CUSTOM.r;
 }
 
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec3 h = rgb2hsv(c);
 	float seed = fract(sin(dot(floor(NODE_POSITION_WORLD.xz), vec2(12.9898, 78.233))) * 43758.5453);
+	if (iseed > 0.001) {
+		seed = iseed;
+	}
 	bool glass = h.x > 0.53 && h.x < 0.7 && h.y > 0.1 && h.z > 0.5;
 	// Wandkoordinaten: horizontal entlang der Fassade, vertikal die Höhe
 	vec2 wall = vec2(wpos.x * abs(wnrm.z) + wpos.z * abs(wnrm.x), wpos.y);

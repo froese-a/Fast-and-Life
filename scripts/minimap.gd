@@ -20,6 +20,7 @@ var markers: Array = []
 
 var meters := 260.0      # Sichtweite: Radius in Metern
 var _track_pts: Array[Vector2] = []
+var _roads: Array = []
 
 
 func _ready() -> void:
@@ -118,12 +119,15 @@ func _draw() -> void:
 	var rw := 3.0
 	if city:
 		# Gebäude als kleine Flächen in ihrer Neonfarbe
+		var pv := Vector2(player.global_position.x, player.global_position.z)
+		var reach := meters + 40.0
 		for b in city.buildings:
-			var r: Rect2 = b.rect
-			var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+			var bc: Vector2 = b.rect.get_center()
+			if absf(bc.x - pv.x) > reach or absf(bc.y - pv.y) > reach:
+				continue
 			var poly := PackedVector2Array()
 			var inside := true
-			for q in corners:
+			for q in City.building_corners(b):
 				var m := _to_map(q)
 				if m.length() > rad - 3.0:
 					inside = false
@@ -133,15 +137,20 @@ func _draw() -> void:
 				var col: Color = b.color
 				col.a = 0.55
 				draw_colored_polygon(poly, col)
-		var a := city.node_pos(0, 0)
-		var e := city.node_pos(City.NX - 1, City.NZ - 1)
-		for j in City.NZ:
-			var z := a.z + j * City.SPACING
-			_line(c, Vector2(a.x, z), Vector2(e.x, z), road, rw)
-		for i in City.NX:
-			var x := a.x + i * City.SPACING
-			_line(c, Vector2(x, a.z), Vector2(x, e.z), road, rw)
-		_line(c, Vector2(City.CONNECTOR_X, e.z), Vector2(City.CONNECTOR_X, City.CONNECTOR_Z_END), road, rw)
+		if _roads.is_empty():
+			_roads = city.road_lines()
+		for line: PackedVector2Array in _roads:
+			if line.is_empty():
+				continue
+			var near := false
+			for k in range(0, line.size(), 4):
+				if absf(line[k].x - pv.x) < reach and absf(line[k].y - pv.y) < reach:
+					near = true
+					break
+			if not near:
+				continue
+			for k in range(1, line.size()):
+				_line(c, line[k - 1], line[k], road, rw)
 	for k in range(1, _track_pts.size()):
 		_line(c, _track_pts[k - 1], _track_pts[k], Color(1, 0.4, 0.4, 0.95), rw)
 	# Navi-Route

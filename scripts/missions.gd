@@ -65,32 +65,32 @@ const KM_TASKS := ["drive_km", "clean_km", "stvo_km", "stolen_km", "boat_km", "s
 ## Geschichte: Missionen nacheinander. at/to: ["node", i, j], ["building", kind], ["mine"], ["race"], ["lake", n]
 const STORY := [
 	{"id": "s_courier", "title": "Eilpaket", "giver": "Vegas Kurierdienst", "type": "courier", "icon": "courier",
-		"desc": "Bring das Paket rechtzeitig zum Ziel.", "at": ["node", 2, 2], "to": ["node", 6, 5],
+		"desc": "Bring das Paket rechtzeitig zum Ziel.", "at": ["node", 4, 3], "to": ["node", 11, 6],
 		"reward": {"money": 800}},
 	{"id": "s_taxi", "title": "Fahrgast zum Kasino", "giver": "Lucky Cab", "type": "taxi", "icon": "taxi",
 		"desc": "Hol den Fahrgast ab und bring ihn ins Golden Dune Casino. Jeder Unfall kostet Trinkgeld.",
-		"at": ["node", 5, 1], "to": ["building", "casino"], "reward": {"money": 1000, "paint": "pearl"}},
+		"at": ["node", 9, 2], "to": ["building", "casino"], "reward": {"money": 1000, "paint": "pearl"}},
 	{"id": "s_school", "title": "Fahrschule", "giver": "Fahrschule Desert Drive", "type": "stvo", "icon": "stvo",
 		"desc": "Fahr im StVO-Modus zum Ziel. Ein einziger Fehler und die Prüfung ist vorbei.",
-		"at": ["node", 1, 4], "to": ["building", "exchange"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
+		"at": ["node", 2, 6], "to": ["building", "exchange"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
 	{"id": "s_order", "title": "Bestellung für Rusty Joe", "giver": "Rusty Joe", "type": "theft", "icon": "steal",
 		"desc": "Rusty Joe will ein seltenes Auto (Selten oder besser). Knacken, Polizei abhängen, abliefern.",
 		"at": ["building", "fence"], "rarity": 2, "reward": {"money": 3000, "glow": "blue"}},
 	{"id": "s_desert", "title": "Lieferung ins Bergwerk", "giver": "Dune Oil", "type": "courier", "icon": "offroad",
 		"desc": "Ersatzteile ins Bergwerk, quer durch die Wüste. Ein Geländewagen hilft.",
-		"at": ["node", 0, 1], "to": ["mine"], "time_bonus": 1.5, "reward": {"money": 2000, "glow": "green"}},
+		"at": ["node", 0, 3], "to": ["mine"], "time_bonus": 1.5, "reward": {"money": 2000, "glow": "green"}},
 	{"id": "s_escape", "title": "Die große Flucht", "giver": "Unbekannter Anrufer", "type": "escape", "icon": "wanted",
 		"desc": "Du startest mit 3 Sternen. Häng die Polizei ab, ohne erwischt zu werden.",
-		"at": ["node", 6, 1], "stars": 3, "reward": {"money": 2500, "paint": "gold"}},
+		"at": ["node", 11, 2], "stars": 3, "reward": {"money": 2500, "paint": "gold"}},
 	{"id": "s_boat", "title": "Bootsrennen am See", "giver": "Bootsverleih", "type": "boat", "icon": "boat",
 		"desc": "Steig in das Leihboot und fahr durch alle Bojen, bevor die Zeit abläuft.",
 		"at": ["lake", 1], "lake": 1, "reward": {"money": 2500, "coupon": {"kind": "dealer", "pct": 15}}},
 	{"id": "s_vip", "title": "VIP zur Rennstrecke", "giver": "Royal Limousines", "type": "taxi", "icon": "taxi",
 		"desc": "Ein Star will zur Rennstrecke. Keine Kratzer, sonst steigt er aus.",
-		"at": ["node", 3, 5], "to": ["race"], "no_damage": true, "reward": {"money": 3000, "glow": "pink"}},
+		"at": ["node", 6, 7], "to": ["race"], "no_damage": true, "reward": {"money": 3000, "glow": "pink"}},
 	{"id": "s_casino", "title": "Glückssträhne", "giver": "Golden Dune Casino", "type": "casino", "icon": "casino",
 		"desc": "Gewinne 1.500 $ im Kasino. Verluste zählen dagegen.",
-		"at": ["node", 2, 3], "amount": 1500, "reward": {"money": 4000, "paint": "lime"}},
+		"at": ["node", 4, 5], "amount": 1500, "reward": {"money": 4000, "paint": "lime"}},
 	{"id": "s_final", "title": "Großer Preis von Vegas", "giver": "Rennleitung", "type": "race", "icon": "race",
 		"desc": "Gewinne ein Rennen auf der Rennstrecke.",
 		"at": ["race"], "reward": {"money": 10000, "glow": "rainbow", "coupon": {"kind": "dealer", "pct": 25}}},
@@ -98,9 +98,9 @@ const STORY := [
 ## Aufträge, die es immer gibt (zufälliges Ziel)
 const JOBS := [
 	{"id": "job_courier", "title": "Kurierfahrt", "giver": "Vegas Kurierdienst", "type": "courier", "icon": "courier",
-		"desc": "Paket zu einer Adresse in der Stadt, gegen die Uhr.", "at": ["node", 4, 3], "to": ["random"]},
+		"desc": "Paket zu einer Adresse in der Stadt, gegen die Uhr.", "at": ["node", 7, 4], "to": ["random"]},
 	{"id": "job_taxi", "title": "Taxifahrt", "giver": "Lucky Cab", "type": "taxi", "icon": "taxi",
-		"desc": "Fahrgast abholen und hinbringen. Unfälle kosten Trinkgeld.", "at": ["node", 1, 1], "to": ["random"]},
+		"desc": "Fahrgast abholen und hinbringen. Unfälle kosten Trinkgeld.", "at": ["node", 3, 2], "to": ["random"]},
 ]
 ## Belohnungen, die es zusätzlich zufällig gibt (Tagesbonus, manchmal bei Aufträgen)
 const BONUS_COUPONS := [10, 15, 20]
@@ -395,7 +395,7 @@ func _place(at: Array, road: bool) -> Vector3:
 		"node":
 			p = main.city.node_pos(at[1], at[2])
 			# Neben die Kreuzung, damit niemand mitten auf der Kreuzung steht
-			p += Vector3(0, 0, City.SPACING * 0.35)
+			p += Vector3(0, 0, 28.0)
 		"building":
 			p = main._building_pos(at[1])
 		"mine":
@@ -417,11 +417,11 @@ func _place(at: Array, road: bool) -> Vector3:
 
 func _random_city_spot(from: Vector3) -> Vector3:
 	for k in 30:
-		var p: Vector3 = main.city.node_pos(_rng.randi_range(0, City.NX - 1), _rng.randi_range(0, City.NZ - 1))
-		p += Vector3(_rng.randf_range(-0.4, 0.4) * City.SPACING, 0, 0)
+		var p: Vector3 = main.city.node_pos(_rng.randi_range(0, City.GI - 1), _rng.randi_range(0, City.GJ - 1))
+		p += Vector3(_rng.randf_range(-30.0, 30.0), 0, 0)
 		if p.distance_to(from) > 220.0:
 			return p
-	return main.city.node_pos(City.NX - 1, City.NZ - 1)
+	return main.city.node_pos(City.GI - 1, City.GJ - 1)
 
 
 ## Ufer am Leihboot eines Sees: dort steht der Auftraggeber

@@ -1,8 +1,9 @@
 extends SceneTree
-## Test: Startmenü, Spawn in der Stadt, Lenkrad
+## Test: Startmenü (Auto steht auf dem Boden), Spawn in der Stadt, Lenkrad
 var main: Node3D
 var frame := 0
 var fails := []
+var _t := 0.0
 func _initialize() -> void:
 	SaveGame.disabled = true
 	StartMenu.force = true
@@ -10,6 +11,10 @@ func _initialize() -> void:
 	root.add_child(main)
 func _process(_d: float) -> bool:
 	frame += 1
+	# Beim Start landet das Auto erst noch (höchstens 2 s), dann hält das Menü das Spiel an
+	_t += _d
+	if frame == 30 and not paused and _t < 3.0:
+		frame -= 1
 	match frame:
 		30:
 			if not paused:
@@ -20,6 +25,8 @@ func _process(_d: float) -> bool:
 				fails.append("Spawn noch an der Rennstrecke")
 			if main.hud._help.visible:
 				fails.append("Hilfe offen")
+			if not main.car.front_wheels[0].is_in_contact() or not main.car.rear_wheels[0].is_in_contact():
+				fails.append("Auto schwebt im Startmenü (y=%.2f)" % main.car.global_position.y)
 			print("Spawn: ", main.car.global_position)
 			main.start_menu.play.emit()
 		40:

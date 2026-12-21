@@ -33,6 +33,7 @@ var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
 var exchange_ui: ExchangeUI
+var casino_ui: CasinoUI
 var crack_ui: CrackUI
 var _steal_target: Car
 var world_map: WorldMap
@@ -363,7 +364,7 @@ func _process(_delta: float) -> void:
 			_near_building = city.building_near(p, 10.0)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage", "home", "exchange"] and not busy:
+			if kind in ["dealer", "garage", "home", "exchange", "casino"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
@@ -398,6 +399,8 @@ func _process(_delta: float) -> void:
 			_open_home()
 		elif _zone == "exchange":
 			_open_exchange()
+		elif _zone == "casino":
+			_open_casino()
 		elif _zone == "steal":
 			_open_crack()
 		elif _zone == "fuel":
@@ -481,9 +484,9 @@ func _open_crack() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
-	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange"]:
+	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange", "casino"]:
 		return "Geschlossen, solange die Polizei dich sucht"
-	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange"]:
+	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange", "casino"]:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
@@ -499,7 +502,7 @@ func _building_subtitle(b: Dictionary) -> String:
 		"police":
 			return "Polizei von Las Vegas"
 		"casino":
-			return "Kasino  ·  öffnet bald"
+			return "Kasino  ·  Blackjack, Spielautomat, Poker"
 		"hotel":
 			return "Hotel"
 		"parking":
@@ -707,6 +710,25 @@ func _close_exchange() -> void:
 	if exchange_ui:
 		exchange_ui.queue_free()
 		exchange_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
+func _open_casino() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	casino_ui = CasinoUI.new()
+	casino_ui.save = save
+	casino_ui.changed.connect(func(): hud.set_money(save.money))
+	casino_ui.closed.connect(_close_casino)
+	add_child(casino_ui)
+	hud.visible = false
+
+
+func _close_casino() -> void:
+	if casino_ui:
+		casino_ui.queue_free()
+		casino_ui = null
 	hud.visible = true
 	car.controls_enabled = true
 
@@ -959,7 +981,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or casino_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

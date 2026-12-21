@@ -96,6 +96,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
+| `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
 | `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Börse |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |

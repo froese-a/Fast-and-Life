@@ -11,6 +11,27 @@ var _pressed := false
 
 const WHITE := Color(1, 1, 1, 0.97)
 
+## Zeichenziel: normalerweise das Symbol selbst. paint() zeichnet damit auf eine
+## andere Fläche (z. B. die Karte), an Position _o mit Kantenlänge _sz.
+var _ci: CanvasItem = self
+var _o := Vector2.ZERO
+var _sz := -1.0
+static var _painter: ActionIcon
+
+
+## Symbol auf eine fremde Fläche zeichnen (nur innerhalb von deren draw-Aufruf).
+## center: Mitte, px: Durchmesser in Pixeln.
+static func paint(ci: CanvasItem, center: Vector2, px: float, kind_name: String, col: Color) -> void:
+	if _painter == null:
+		_painter = ActionIcon.new("", 10)
+	_painter._ci = ci
+	_painter._o = center - Vector2(px, px) * 0.5
+	_painter._sz = px
+	_painter.kind = kind_name
+	_painter.accent = col
+	_painter._draw()
+	_painter._ci = _painter
+
 
 func _init(action := "interact", size_px := 84) -> void:
 	custom_minimum_size = Vector2(size_px, size_px)
@@ -45,39 +66,48 @@ func _process(_d: float) -> void:
 
 # Koordinaten in einem 100er-Raster auf die echte Größe umrechnen
 func _p(x: float, y: float) -> Vector2:
-	return Vector2(x, y) * size.x / 100.0
+	return _o + Vector2(x, y) * _w() / 100.0
+
+
+## Wie _p, aber ohne Verschiebung (für Größen und gedrehte Teile)
+func _v(x: float, y: float) -> Vector2:
+	return Vector2(x, y) * _w() / 100.0
 
 
 func _s(v: float) -> float:
-	return v * size.x / 100.0
+	return v * _w() / 100.0
+
+
+func _w() -> float:
+	return _sz if _sz > 0.0 else size.x
 
 
 func _line(pts: Array, w: float, col := WHITE) -> void:
 	var pv := PackedVector2Array()
 	for q in pts:
 		pv.append(_p(q.x, q.y))
-	draw_polyline(pv, col, _s(w), true)
+	_ci.draw_polyline(pv, col, _s(w), true)
 	for q in pv:
-		draw_circle(q, _s(w) * 0.5, col, true, -1.0, true)
+		_ci.draw_circle(q, _s(w) * 0.5, col, true, -1.0, true)
 
 
 func _poly(pts: Array, col := WHITE) -> void:
 	var pv := PackedVector2Array()
 	for q in pts:
 		pv.append(_p(q.x, q.y))
-	draw_colored_polygon(pv, col)
+	_ci.draw_colored_polygon(pv, col)
 
 
 func _rect(x0: float, y0: float, x1: float, y1: float, col := WHITE) -> void:
-	draw_rect(Rect2(_p(x0, y0), _p(x1 - x0, y1 - y0)), col)
+	_ci.draw_rect(Rect2(_p(x0, y0), _v(x1 - x0, y1 - y0)), col)
 
 
 func _circle(x: float, y: float, r: float, col := WHITE) -> void:
-	draw_circle(_p(x, y), _s(r), col, true, -1.0, true)
+	_ci.draw_circle(_p(x, y), _s(r), col, true, -1.0, true)
 
 
 func _ring(x: float, y: float, r: float, w: float, col := WHITE) -> void:
-	draw_arc(_p(x, y), _s(r), 0, TAU, 48, col, _s(w), true)
+	_ci.draw_arc(_p(x, y), _s(r), 0, TAU, 48, col, _s(w), true)
 
 
 func _draw() -> void:
@@ -165,7 +195,7 @@ func _draw() -> void:
 			_rect(23, 41, 77, 61)
 			var font := ThemeDB.fallback_font
 			var fs := int(_s(30))
-			draw_string(font, _p(23, 61) + Vector2(0, -_s(3)), "$", HORIZONTAL_ALIGNMENT_CENTER, _s(54), fs, bg)
+			_ci.draw_string(font, _p(23, 61) + Vector2(0, -_s(3)), "$", HORIZONTAL_ALIGNMENT_CENTER, _s(54), fs, bg)
 		"steal":
 			# Schlüssel
 			_circle(32, 50, 16)
@@ -223,7 +253,7 @@ func _draw() -> void:
 			_circle(50, 50, 32)
 			_ring(50, 50, 27, 8, Color(0.85, 0.1, 0.1))
 			var f := ThemeDB.fallback_font
-			draw_string(f, _p(30, 61), "50", HORIZONTAL_ALIGNMENT_CENTER, _s(40), int(_s(28)), Color(0.08, 0.08, 0.1))
+			_ci.draw_string(f, _p(30, 61), "50", HORIZONTAL_ALIGNMENT_CENTER, _s(40), int(_s(28)), Color(0.08, 0.08, 0.1))
 		"wanted":
 			# Polizeistern
 			_poly(_star(50, 50, 34, 16))
@@ -246,24 +276,24 @@ func _draw() -> void:
 			_poly([Vector2(40, 30), Vector2(33, 42), Vector2(47, 42)], hole)
 		"drift":
 			# Auto schräg mit Rauchwolken
-			draw_set_transform(_p(56, 50), -0.5, Vector2.ONE)
-			draw_rect(Rect2(-_p(12, 22), _p(24, 44)), WHITE)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_ci.draw_set_transform(_p(56, 50), -0.5, Vector2.ONE)
+			_ci.draw_rect(Rect2(-_v(12, 22), _v(24, 44)), WHITE)
+			_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_circle(26, 70, 9)
 			_circle(18, 58, 6)
 			_circle(34, 80, 6)
 		"jump":
 			_poly([Vector2(12, 80), Vector2(44, 80), Vector2(44, 64)])
-			draw_set_transform(_p(66, 40), -0.35, Vector2.ONE)
-			draw_rect(Rect2(-_p(18, 7), _p(36, 14)), WHITE)
-			draw_circle(_p(-10, 9) - _p(0, 0), _s(6), WHITE)
-			draw_circle(_p(10, 9), _s(6), WHITE)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_ci.draw_set_transform(_p(66, 40), -0.35, Vector2.ONE)
+			_ci.draw_rect(Rect2(-_v(18, 7), _v(36, 14)), WHITE)
+			_ci.draw_circle(_v(-10, 9), _s(6), WHITE)
+			_ci.draw_circle(_v(10, 9), _s(6), WHITE)
+			_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_line([Vector2(30, 52), Vector2(40, 46)], 3)
 			_line([Vector2(26, 42), Vector2(36, 36)], 3)
 		"speed":
 			# Tacho
-			draw_arc(_p(50, 58), _s(30), PI, TAU, 32, WHITE, _s(7), true)
+			_ci.draw_arc(_p(50, 58), _s(30), PI, TAU, 32, WHITE, _s(7), true)
 			_line([Vector2(50, 58), Vector2(72, 38)], 6)
 			_circle(50, 58, 7)
 		"map":
@@ -292,6 +322,40 @@ func _draw() -> void:
 			_rect(30, 16, 36, 30)
 			_rect(64, 16, 70, 30)
 			_line([Vector2(34, 58), Vector2(46, 70), Vector2(68, 46)], 7, hole)
+		"police":
+			# Polizeistern
+			_poly(_star(50, 52, 36, 16))
+			_circle(50, 52, 8, hole)
+		"clothes":
+			# T-Shirt
+			_poly([Vector2(16, 36), Vector2(36, 20), Vector2(64, 20), Vector2(84, 36), Vector2(74, 50),
+				Vector2(68, 45), Vector2(68, 82), Vector2(32, 82), Vector2(32, 45), Vector2(26, 50)])
+			_circle(50, 20, 9, hole)
+		"hotel":
+			# Bett
+			_rect(16, 30, 24, 78)
+			_rect(16, 50, 84, 66)
+			_rect(76, 56, 84, 78)
+			_rect(28, 38, 46, 48)
+			_rect(48, 40, 84, 50)
+		"office":
+			# Hochhaus mit Fenstern
+			_rect(30, 16, 70, 84)
+			for row in 4:
+				for col in 3:
+					_rect(36 + col * 11, 22 + row * 13, 42 + col * 11, 30 + row * 13, hole)
+			_rect(45, 72, 55, 84, hole)
+		"park":
+			# Baum
+			_rect(45, 54, 55, 84)
+			_circle(50, 38, 24)
+			_circle(34, 50, 12)
+			_circle(66, 50, 12)
+		"parking":
+			# P
+			_line([Vector2(38, 80), Vector2(38, 22), Vector2(54, 22)], 10)
+			_line([Vector2(38, 54), Vector2(54, 54)], 10)
+			_ci.draw_arc(_p(54, 38), _s(16), -PI / 2, PI / 2, 20, WHITE, _s(10), true)
 		_:
 			# Unbekannt: Pfeil nach rechts
 			_poly([Vector2(38, 28), Vector2(72, 50), Vector2(38, 72)])
@@ -299,15 +363,15 @@ func _draw() -> void:
 
 func _card(x: float, y: float, rot: float) -> void:
 	var c := _p(x + 18, y + 30)
-	draw_set_transform(c, rot, Vector2.ONE)
-	var r := Rect2(-_p(18, 30), _p(36, 60))
+	_ci.draw_set_transform(c, rot, Vector2.ONE)
+	var r := Rect2(-_v(18, 30), _v(36, 60))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = WHITE
 	sb.set_corner_radius_all(int(_s(5)))
 	sb.border_color = Color(0.2, 0.2, 0.25)
 	sb.set_border_width_all(maxi(1, int(_s(1.5))))
-	draw_style_box(sb, r)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_ci.draw_style_box(sb, r)
+	_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _spade(x: float, y: float, col: Color) -> void:

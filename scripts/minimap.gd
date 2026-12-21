@@ -163,7 +163,7 @@ func _draw() -> void:
 	# Orte
 	for m in markers:
 		var mp: Vector3 = m.pos
-		_edge_dot(c, Vector2(mp.x, mp.z), m.color, 6.0)
+		_edge_icon(c, Vector2(mp.x, mp.z), WorldMap.icon_kind(m.get("kind", "")), m.color, 18.0)
 	# Gegner im Rennen als rote Punkte
 	if race and race.is_active():
 		for r in race.racers:
@@ -197,6 +197,17 @@ func _draw() -> void:
 	draw_circle(np, 9.0, Color(0, 0, 0, 0.7))
 	draw_string(ThemeDB.fallback_font, np + Vector2(-5, 6), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
 	draw_arc(c, rad, 0, TAU, 64, Color(1, 1, 1, 0.55), 2.0, true)
+
+
+## Symbol zeichnen; liegt es außerhalb, kommt es an den Rand (zeigt die Richtung)
+func _edge_icon(c: Vector2, w: Vector2, kind: String, col: Color, px: float) -> void:
+	if not w.is_finite():
+		return
+	var m := _to_map(w)
+	var rad := _radius() - px * 0.5 - 2.0
+	if m.length() > rad:
+		m = m.normalized() * rad
+	ActionIcon.paint(self, c + m, px, kind, col)
 
 
 ## Punkt zeichnen; liegt er außerhalb, wird er an den Rand gesetzt (zeigt die Richtung)

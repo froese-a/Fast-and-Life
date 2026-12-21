@@ -203,8 +203,8 @@ func _ready() -> void:
 	hud.set_repair_packs(save.repair_packs)
 	# Orte für Karten und Navi
 	markers = [
-		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
-		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors"},
+		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke", "kind": "race"},
+		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors", "kind": "dealer"},
 	]
 	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
 	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
@@ -215,10 +215,10 @@ func _ready() -> void:
 		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
-			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
-	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk"})
+			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
+	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk", "kind": "mine"})
 	for st in fuel.stations:
-		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME})
+		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME, "kind": "fuel"})
 	hud.add_minimap(track, city, car, markers, nav, race)
 	hud.minimap.open_map.connect(_open_map)
 	hud.minimap.crime = crime

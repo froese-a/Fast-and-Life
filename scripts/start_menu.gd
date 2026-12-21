@@ -24,6 +24,7 @@ var _car_label: Label
 var _sens_label: Label
 var _range_label: Label
 var _blink_button: Button
+var _stvo_button: Button
 var _mode_buttons := {}
 var _shirt_buttons: Array[Button] = []
 var _on_shirt_changed: Callable
@@ -178,6 +179,13 @@ func _build_settings() -> void:
 		_update_labels())
 	_settings_box.add_child(cd)
 
+	_settings_box.add_child(_heading("StVO-Modus (Tempolimits, Ampeln, Blinker)"))
+	_stvo_button = _button("", func():
+		save.stvo_on = not save.stvo_on
+		save.save_game()
+		_update_labels(), 18)
+	_settings_box.add_child(_stvo_button)
+
 	_settings_box.add_child(_heading("Blinker-Tasten auf dem Bildschirm"))
 	_blink_button = _button("", func():
 		GameSettings.show_blinker = not GameSettings.show_blinker
@@ -223,6 +231,7 @@ func _set_mode(mode: String) -> void:
 
 
 func _update_labels() -> void:
+	_stvo_button.text = "StVO-Modus: AN" if save.stvo_on else "StVO-Modus: aus"
 	var tilt := "flach" if GameSettings.cam_angle < 0.2 else ("mittel" if GameSettings.cam_angle < 0.6 else "von oben")
 	_cam_angle_label.text = "Kamerawinkel:  %s  (%d %%)" % [tilt, int(round(GameSettings.cam_angle * 100.0))]
 	_cam_dist_label.text = "Kameraabstand:  %d %%" % int(round(GameSettings.cam_dist * 100.0))

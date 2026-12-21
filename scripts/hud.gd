@@ -660,7 +660,7 @@ func _build_touch() -> void:
 	hb.texture_normal = _make_handbrake_icon(140, false)
 	hb.texture_pressed = _make_handbrake_icon(140, true)
 	_add_touch_tex("handbrake", "handbrake", hb, Vector2i(140, 140), "P", 40, Color(0.78, 0.78, 0.8, 0.75))
-	for entry in [["bl", "blinker_left", "left"], ["hz", "hazard", "hazard"], ["br", "blinker_right", "right"]]:
+	for entry in [["bl", "blinker_left", "bleft"], ["hz", "hazard", "hazard"], ["br", "blinker_right", "bright"]]:
 		var ib := TouchScreenButton.new()
 		ib.texture_normal = _make_icon(entry[2], 84, false)
 		ib.texture_pressed = _make_icon(entry[2], 84, true)
@@ -673,7 +673,6 @@ func _build_touch() -> void:
 	camb.texture_normal = _make_icon("camera", 70, false)
 	camb.texture_pressed = _make_icon("camera", 70, true)
 	_add_touch_tex("cam", "camera", camb, Vector2i(70, 70), "", 0)
-	_add_touch("stvo", "stvo_toggle", Vector2i(70, 56), "StVO", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
 	var door := TouchScreenButton.new()
 	door.texture_normal = _make_door_icon(120, false)
@@ -698,16 +697,13 @@ func _layout_touch() -> void:
 	_touch_buttons["brake"].position = Vector2(s.x - 105 - 150 - m - 30, s.y - 170 - m)
 	_touch_buttons["handbrake"].position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
 	# Blinker: über dem Lenkrad bzw. den Pfeiltasten
-	var by := s.y - 230 - m - 96
+	var by := s.y - 230 - m - 192
 	_touch_buttons["bl"].position = Vector2(m, by)
 	_touch_buttons["hz"].position = Vector2(m + 98, by)
 	_touch_buttons["br"].position = Vector2(m + 196, by)
-	_touch_buttons["lights"].position = Vector2(m + 294, by)
-	_touch_buttons["cam"].position = Vector2(m + 392, by + 7)
-	var top := ["stvo"]
-	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
-	for i in top.size():
-		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
+	# Licht und Kamera in einer Reihe darunter
+	_touch_buttons["lights"].position = Vector2(m, by + 96)
+	_touch_buttons["cam"].position = Vector2(m + 98 + 7, by + 96 + 7)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
 	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
 	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
@@ -805,9 +801,9 @@ func _make_icon(kind: String, size: int, pressed: bool) -> ImageTexture:
 				col = Color(0.9, 0.9, 0.95, a + 0.25)
 			var on := false
 			match kind:
-				"left", "right":
+				"left", "right", "bleft", "bright":
 					var q := p
-					if kind == "right":
+					if kind == "right" or kind == "bright":
 						q = Vector2(f - p.x, p.y)
 					# Pfeil nach links: Spitze links, Schaft rechts
 					on = _tri_inside(q, Vector2(f * 0.18, f * 0.5), Vector2(f * 0.5, f * 0.22), Vector2(f * 0.5, f * 0.78)) \

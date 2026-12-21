@@ -175,6 +175,7 @@ var _center := WORLD.get_center()
 var _touches := {}          ## Finger-Index -> Position
 var _pinch_dist := 0.0
 var _press_pos := Vector2.INF
+var _press_time := 0
 var _moved := false
 
 
@@ -232,6 +233,7 @@ func _on_input(event: InputEvent) -> void:
 			_touches[event.index] = event.position
 			if _touches.size() == 1:
 				_press_pos = event.position
+				_press_time = Time.get_ticks_msec()
 				_moved = false
 			elif _touches.size() == 2:
 				_moved = true
@@ -239,7 +241,7 @@ func _on_input(event: InputEvent) -> void:
 				_pinch_dist = v[0].distance_to(v[1])
 		else:
 			_touches.erase(event.index)
-			if _touches.is_empty() and not _moved and _press_pos != Vector2.INF:
+			if _touches.is_empty() and not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 14.0 and Time.get_ticks_msec() - _press_time < 600:
 				_tap(event.position)
 			_press_pos = Vector2.INF
 		return
@@ -261,9 +263,10 @@ func _on_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press_pos = event.position
+			_press_time = Time.get_ticks_msec()
 			_moved = false
 		else:
-			if not _moved and _press_pos != Vector2.INF:
+			if not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 10.0 and Time.get_ticks_msec() - _press_time < 600:
 				_tap(event.position)
 			_press_pos = Vector2.INF
 		return
@@ -301,11 +304,8 @@ func _tap(pos: Vector2) -> void:
 			var rad: float = maxf(b.rect.size.x, b.rect.size.y) * 0.5 + 12.0
 			_show_selection(b.name, b.kind, b.get("model", ""), Vector3(rc.x, 0, rc.y), rad)
 			return
-	# Freie Stelle: direkt dorthin navigieren
-	_sel_panel.visible = false
-	_has_sel = false
-	nav.set_target(w3, "")
-	_update_hint()
+	# Freie Stelle: erst Banner mit „Route starten“, nichts passiert von allein
+	_show_selection("Gewählter Punkt", "", "", w3, Navigation.ARRIVE_DIST)
 
 
 func _draw_map() -> void:
@@ -348,6 +348,10 @@ func _draw_map() -> void:
 			rp.append(_to_screen(Vector2(p.x, p.z)))
 		_canvas.draw_polyline(rp, Color(0.2, 1, 0.35), road_w + 3.0)
 		_canvas.draw_circle(_to_screen(Vector2(nav.target.x, nav.target.z)), 10.0, Color(0.2, 1, 0.35))
+	if _has_sel:
+		var sp0 := _to_screen(Vector2(_sel_pos.x, _sel_pos.z))
+		_canvas.draw_circle(sp0, 9.0, Color(1, 0.85, 0.2))
+		_canvas.draw_arc(sp0, 14.0, 0, TAU, 24, Color(1, 1, 1), 3.0)
 	if boats:
 		for b in boats.list:
 			if is_instance_valid(b) and b.kind == "rental":

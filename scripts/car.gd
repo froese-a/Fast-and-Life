@@ -468,35 +468,74 @@ func _build_smoke() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = CarModel.puff_texture()
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = _soft_puff()
+	mat.disable_receive_shadows = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.2, 1.2)
+	quad.size = Vector2(0.8, 0.8)
 	quad.material = mat
+	# Viele kleine, sehr durchsichtige Wölkchen, die beim Aufsteigen wachsen und sich verlieren:
+	# zusammen ergeben sie eine weiche Wolke statt einzelner Kugeln
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.9, 0.88, 0.85, 0.45))
-	ramp.set_color(1, Color(0.9, 0.88, 0.85, 0.0))
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.08, Color(1, 1, 1, 0.22))
+	ramp.add_point(0.45, Color(1, 1, 1, 0.12))
 	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.6))
-	grow.add_point(Vector2(1, 2.6))
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(0.4, 1.6))
+	grow.add_point(Vector2(1, 3.2))
 	for w in rear_wheels:
 		var p := CPUParticles3D.new()
 		p.mesh = quad
-		p.amount = 24
-		p.lifetime = 1.1
+		p.amount = 70
+		p.lifetime = 1.6
+		p.randomness = 0.4
 		p.emitting = false
 		p.local_coords = false
-		p.direction = Vector3(0, 1, 0)
-		p.spread = 35.0
-		p.initial_velocity_min = 0.5
-		p.initial_velocity_max = 1.6
-		p.gravity = Vector3(0, 0.6, 0)
-		p.damping_min = 0.5
-		p.damping_max = 1.0
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.12, 0.04, 0.18)
+		# nach hinten und leicht zur Seite aus dem Radkasten
+		p.direction = Vector3(signf(w.position.x) * 0.35, 0.5, -1.0)
+		p.spread = 25.0
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 2.6
+		p.gravity = Vector3(0, 0.35, 0)
+		p.damping_min = 1.2
+		p.damping_max = 2.2
+		p.angle_min = 0.0
+		p.angle_max = 360.0
+		p.angular_velocity_min = -30.0
+		p.angular_velocity_max = 30.0
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.3
 		p.scale_amount_curve = grow
 		p.color_ramp = ramp
-		p.position = Vector3(w.position.x, 0.25, w.position.z)
+		p.color = Color(0.92, 0.91, 0.9)
+		p.position = Vector3(w.position.x, 0.12, w.position.z - 0.15)
 		add_child(p)
 		_smoke.append(p)
+
+
+static var _soft_tex: GradientTexture2D
+
+## Sehr weicher Rauchpunkt (ohne sichtbaren Rand)
+static func _soft_puff() -> GradientTexture2D:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		g.add_point(0.7, Color(1, 1, 1, 0.12))
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.gradient = g
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(1.0, 0.5)
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	return _soft_tex
 
 
 func _update_smoke() -> void:
@@ -507,8 +546,11 @@ func _update_smoke() -> void:
 	var on_ground := rear_wheels.size() > 0 and rear_wheels[0].is_in_contact()
 	var drifting := on_ground and spd > 4.0 and side > 3.5
 	var burnout := on_ground and _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0
+	# Im Sand Staub (sandfarben), auf Asphalt heller Reifenqualm
+	var tint := Color(0.82, 0.72, 0.56) if off_road else Color(0.92, 0.91, 0.9)
 	for p in _smoke:
 		p.emitting = drifting or burnout
+		p.color = tint
 
 
 # ---------------------------------------------------------------- Fahren

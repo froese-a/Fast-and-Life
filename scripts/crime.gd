@@ -1,0 +1,280 @@
+class_name Crime
+extends Node3D
+## Autodiebstahl, Polizei und Hehler.
+## - Geparkte Autos in der Stadt lassen sich knacken (Minispiel).
+## - Teure Autos haben eine Alarmanlage, manchmal sieht ein Zeuge zu: Fahndung!
+## - Fahndungsstufe 1 bis 4: mehr Streifenwagen, je länger die Flucht dauert.
+## - Abhängen: eine Weile außer Reichweite bleiben. Erwischt: Auto weg, Strafe.
+## - Beim Hehler (Schrottplatz) gibt es Geld für das geklaute Auto.
+## Comic-haft: keine Gewalt gegen Personen.
+
+signal message(text: String, col: Color)
+
+const PARKED_COUNT := 14
+const LOSE_DIST := 95.0
+const BUST_DIST := 7.5
+
+var main: Node3D           # Hauptszene (für Auto-Wechsel)
+var city: City
+var nav: Navigation
+
+var parked: Array = []          # geparkte Autos (Car, eingefroren)
+var cops: Array = []            # Streifenwagen
+var wanted := 0                 # Fahndungsstufe 0..4
+var stolen_car: Car             # aktuell gefahrenes geklautes Auto
+var own_car: Car                # eigenes Auto, steht solange geparkt
+
+var _wanted_time := 0.0
+var _out_of_sight := 0.0
+var _seen := false
+var busts := 0
+const FENCE_MAX := 60000
+var _bust_time := 0.0
+var _route_timer := 0.0
+var _cop_routes := {}
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	for k in PARKED_COUNT:
+		_spawn_parked()
+
+
+# ---------------------------------------------------------------- Geparkte Autos
+
+func _spawn_parked() -> void:
+	# Am Straßenrand mitten zwischen zwei Kreuzungen
+	for attempt in 20:
+		var horizontal := _rng.randf() < 0.5
+		var i := _rng.randi_range(0, City.NX - (2 if horizontal else 1))
+		var j := _rng.randi_range(0, City.NZ - (1 if horizontal else 2))
+		var a := city.node_pos(i, j)
+		var dir := Vector3(1, 0, 0) if horizontal else Vector3(0, 0, 1)
+		if _rng.randf() < 0.5:
+			dir = -dir
+		var along := _rng.randf_range(22.0, City.SPACING - 22.0)
+		var base := a + (Vector3(along, 0, 0) if horizontal else Vector3(0, 0, along))
+		var pos := base + dir.cross(Vector3.UP).normalized() * (City.ROAD_W * 0.5 - 1.3)
+		var free := true
+		for p in parked:
+			if p.global_position.distance_to(pos) < 9.0:
+				free = false
+		if not free:
+			continue
+		var c := Car.new()
+		c.model_id = CarData.random_parked(_rng)
+		c.is_player = false
+		c.freeze = true
+		c.paint_override = Color.from_hsv(_rng.randf(), _rng.randf_range(0.3, 0.8), _rng.randf_range(0.3, 0.9))
+		add_child(c)
+		c.place_at(pos, dir)
+		c.global_position.y = 0.0
+		parked.append(c)
+		return
+
+
+## Geparktes Auto in der Nähe (nur wenn man fast steht)
+func parked_near(p: Vector3) -> Car:
+	for c in parked:
+		if is_instance_valid(c) and c.global_position.distance_to(p) < 7.5:
+			return c
+	return null
+
+
+static func car_value(id: String) -> int:
+	return CarData.get_model(id).price
+
+
+## Diebstahl gelungen: in das geklaute Auto wechseln
+func steal(target: Car, alarm_triggered: bool) -> void:
+	parked.erase(target)
+	own_car = main.car
+	stolen_car = target
+	main.switch_to_stolen(target)
+	var m := CarData.get_model(target.model_id)
+	var alarm: bool = alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35
+	if alarm:
+		set_wanted(1)
+		message.emit("Alarm! Die Polizei sucht dich. Häng sie ab und fahr zum Hehler.", Color(1, 0.35, 0.3))
+	else:
+		message.emit("Geknackt! Bring den %s zum Hehler (Schrottplatz)." % CarData.full_name(target.model_id), Color(0.5, 1, 0.55))
+	_spawn_parked()
+
+
+## Beim Hehler abgeben: Geld je nach Wert und Schaden
+func sell_to_fence() -> int:
+	if stolen_car == null:
+		return 0
+	var value := car_value(stolen_car.model_id)
+	var share := lerpf(0.4, 0.1, clampf(stolen_car.damage / 100.0, 0.0, 1.0))
+	# Der Hehler hat nicht unbegrenzt Bargeld
+	var pay := mini(int(round(value * share / 10.0) * 10), FENCE_MAX)
+	main.restore_own_car(stolen_car.global_position)
+	stolen_car = null
+	return pay
+
+
+# ---------------------------------------------------------------- Fahndung
+
+func set_wanted(level: int) -> void:
+	level = clampi(level, 0, 4)
+	if level == wanted:
+		return
+	if level > 0 and wanted == 0:
+		_wanted_time = 0.0
+		_out_of_sight = 0.0
+		_seen = false
+	wanted = level
+	if wanted == 0:
+		for c in cops:
+			if is_instance_valid(c):
+				c.queue_free()
+		cops.clear()
+		_cop_routes.clear()
+	else:
+		while cops.size() < wanted:
+			_spawn_cop()
+
+
+func _spawn_cop() -> void:
+	var player: Car = main.car
+	# Startpunkt: Kreuzung in 120 bis 220 m Entfernung
+	var best := Vector3.ZERO
+	var found := false
+	for attempt in 30:
+		var i := _rng.randi_range(0, City.NX - 1)
+		var j := _rng.randi_range(0, City.NZ - 1)
+		var n := city.node_pos(i, j)
+		var d := n.distance_to(player.global_position)
+		if d > 110.0 and d < 260.0:
+			best = n
+			found = true
+			break
+	if not found:
+		var dirv := -player.global_basis.z
+		best = main.nearest_road_pose(player.global_position + dirv * 150.0).pos
+	var c := Car.new()
+	c.model_id = "police"
+	c.is_player = false
+	c.roads = main
+	c.siren_on = true
+	add_child(c)
+	var to_player := (player.global_position - best)
+	to_player.y = 0.0
+	c.place_at(best, to_player.normalized())
+	cops.append(c)
+
+
+func _physics_process(delta: float) -> void:
+	var player: Car = main.car
+	if player == null:
+		return
+	if wanted <= 0:
+		return
+	_wanted_time += delta
+	# Je länger die Flucht, desto höher die Stufe
+	var level_by_time := 1 + int(_wanted_time / 40.0)
+	if level_by_time > wanted and wanted < 4:
+		set_wanted(mini(level_by_time, 4))
+		message.emit("Fahndungsstufe %d!" % wanted, Color(1, 0.35, 0.3))
+	# Abhängen: kein Streifenwagen in der Nähe
+	var nearest := INF
+	for c in cops:
+		if is_instance_valid(c):
+			nearest = minf(nearest, c.global_position.distance_to(player.global_position))
+	if nearest <= LOSE_DIST:
+		_seen = true
+	# Abhängen geht erst, wenn dich die Polizei einmal gesehen hat (oder nach 30 s)
+	if nearest > LOSE_DIST and (_seen or _wanted_time > 30.0):
+		_out_of_sight += delta
+		if _out_of_sight > 6.0 + wanted * 3.0:
+			set_wanted(0)
+			message.emit("Abgehängt! Die Polizei hat dich verloren.", Color(0.5, 1, 0.55))
+			return
+	else:
+		_out_of_sight = 0.0
+	# Erwischt: Streifenwagen direkt dran und du stehst fast
+	if nearest < BUST_DIST and absf(player.speed_kmh) < 8.0:
+		_bust_time += delta
+		if _bust_time > 2.5:
+			_busted()
+			return
+	else:
+		_bust_time = maxf(_bust_time - delta, 0.0)
+	_drive_cops(delta)
+
+
+func busted_progress() -> float:
+	return clampf(_bust_time / 2.5, 0.0, 1.0)
+
+
+func _busted() -> void:
+	var fine := 500 * wanted
+	busts += 1
+	_bust_time = 0.0
+	set_wanted(0)
+	var station := Vector3.ZERO
+	for b in city.buildings:
+		if b.kind == "police":
+			var rc: Vector2 = b.rect.get_center()
+			station = Vector3(rc.x, 0, rc.y)
+	if stolen_car:
+		main.restore_own_car(station)
+		stolen_car = null
+	else:
+		var pose: Dictionary = city.nearest_road_pose(station)
+		main.car.place_at(pose.pos, pose.dir)
+	main.pay_fine("Erwischt! Das Auto ist weg. Strafe", fine)
+
+
+func _drive_cops(delta: float) -> void:
+	var player: Car = main.car
+	_route_timer -= delta
+	var replan := _route_timer <= 0.0
+	if replan:
+		_route_timer = 0.6
+	for c in cops:
+		if not is_instance_valid(c):
+			continue
+		var cp: Vector3 = c.global_position
+		var pp: Vector3 = player.global_position
+		var d: float = cp.distance_to(pp)
+		var target := pp + player.linear_velocity * 0.4
+		if d > 35.0:
+			if replan or not _cop_routes.has(c):
+				_cop_routes[c] = nav.find_path(cp, pp)
+			var route: PackedVector3Array = _cop_routes[c]
+			# Nächsten Wegpunkt mindestens 12 m voraus wählen
+			for p in route:
+				if p.distance_to(cp) > 12.0:
+					target = p
+					break
+		var to: Vector3 = c.to_local(target)
+		var angle := atan2(to.x, to.z)
+		c.ai_steer = clampf(angle * 2.2, -1.0, 1.0)
+		var sharp := absf(angle) > 0.7
+		var want_kmh := 70.0 if sharp else 160.0
+		if d < 20.0:
+			want_kmh = maxf(absf(player.speed_kmh) + 10.0, 25.0)
+		if to.z < 0.0 and d < 25.0:
+			# Ziel hinter dem Streifenwagen: rückwärts drehen lassen
+			c.ai_gas = 0.0
+			c.ai_brake = 1.0
+		elif c.speed_kmh < want_kmh:
+			c.ai_gas = 1.0
+			c.ai_brake = 0.0
+		else:
+			c.ai_gas = 0.0
+			c.ai_brake = 0.6
+		c.ai_handbrake = false
+		# Steckt fest: neu auf die Straße setzen
+		if absf(c.speed_kmh) < 3.0 and d > 30.0:
+			var st: float = c.get_meta("stuck", 0.0) + delta
+			c.set_meta("stuck", st)
+			if st > 4.0:
+				c.set_meta("stuck", 0.0)
+				var pose: Dictionary = main.nearest_road_pose(cp)
+				c.place_at(pose.pos, pose.dir)
+		else:
+			c.set_meta("stuck", 0.0)

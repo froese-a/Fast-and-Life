@@ -1,0 +1,49 @@
+extends SceneTree
+## Bilder für Phase 3: Garage, Knacken, Fahndung
+
+var main: Node3D
+var frame := 0
+var out_dir := "user://shots"
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out_dir = args[0]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+
+
+func _process(_delta: float) -> bool:
+	frame += 1
+	var car: Car = main.car
+	match frame:
+		5:
+			main.hud._help.visible = false
+			main.save.money = 80000
+			main._open_garage()
+		60:
+			_save("garage")
+			main._close_garage()
+			var crime: Crime = main.crime
+			var target: Car = crime.parked[2]
+			main.car.place_at(target.global_position + target.global_basis.x * 3.5 - target.global_basis.z * 4.0, target.global_basis.z)
+			main.cam.snap()
+		100:
+			_save("steal_banner")
+			main._steal_target = main.crime.parked[2]
+			main._open_crack()
+		140:
+			_save("crack")
+			main.crack_ui.finished.emit(true, true)
+		260:
+			_save("wanted")
+			return true
+	return false
+
+
+func _save(name: String) -> void:
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(name + ".png"))
+	print("saved ", name)

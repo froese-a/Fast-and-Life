@@ -35,6 +35,8 @@ const LANDMARKS := [
 	[0, 2, "Turbo Garage (Tuning)", "garage"],
 	[3, 0, "Polizeipräsidium", "police"],
 	[1, 3, "Golden Dune Casino", "casino"],
+	[3, 3, "Rusty Joe's Schrottplatz (Hehler)", "fence"],
+	[0, 0, "Dein Autohaus", "home"],
 ]
 const NAME_A := ["Golden", "Silver", "Neon", "Desert", "Lucky", "Royal", "Sunset", "Crystal", "Cactus",
 	"Coyote", "Diamond", "Velvet", "Starlight", "Copper", "Flamingo", "Comet", "Mesa", "Oasis", "Canyon", "Jackpot"]

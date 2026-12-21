@@ -11,6 +11,7 @@ var city: City
 var player: Node3D
 var nav: Navigation
 var race: Race
+var crime: Crime
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -82,6 +83,8 @@ func _line(c: Vector2, a: Vector2, b: Vector2, col: Color, w: float) -> void:
 func _draw() -> void:
 	if player == null:
 		return
+	if not player.global_position.is_finite():
+		return
 	var rad := _radius()
 	var c := size * 0.5
 	draw_circle(c, rad, Color(0.04, 0.05, 0.08, 0.72))
@@ -132,6 +135,13 @@ func _draw() -> void:
 			if r.car != player and is_instance_valid(r.car):
 				var gp: Vector3 = r.car.global_position
 				_edge_dot(c, Vector2(gp.x, gp.z), Color(1, 0.15, 0.15), 5.0)
+	# Streifenwagen blinken rot/blau
+	if crime and crime.wanted > 0:
+		var blue := fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0
+		for cop in crime.cops:
+			if is_instance_valid(cop):
+				var cpos: Vector3 = cop.global_position
+				_edge_dot(c, Vector2(cpos.x, cpos.z), Color(0.2, 0.4, 1) if blue else Color(1, 0.2, 0.2), 5.0)
 	# Spieler: Pfeil in der Mitte, zeigt immer nach oben
 	var tri := PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 7), c + Vector2(-7, 7)])
 	draw_colored_polygon(tri, Color(1, 0.9, 0.2))
@@ -145,6 +155,8 @@ func _draw() -> void:
 
 ## Punkt zeichnen; liegt er außerhalb, wird er an den Rand gesetzt (zeigt die Richtung)
 func _edge_dot(c: Vector2, w: Vector2, col: Color, r: float) -> void:
+	if not w.is_finite():
+		return
 	var m := _to_map(w)
 	var rad := _radius() - r - 2.0
 	if m.length() > rad:

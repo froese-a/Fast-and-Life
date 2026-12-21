@@ -58,6 +58,15 @@ const MODELS := {
 		"size": Vector3(2.05, 0.42, 4.8), "cabin": Vector3(1.45, 0.4, 1.7), "cabin_z": -0.1,
 		"color": Color(0.95, 0.7, 0.15), "spoiler": true,
 	},
+	"police": {
+		"brand": "LVPD", "name": "Interceptor", "kind": "Streifenwagen", "class": "A",
+		"price": 60000, "ps": 450, "rarity": 2, "drive": "Heck", "seats": 4,
+		"info": "Streifenwagen der Polizei von Las Vegas.",
+		"engine": 11000.0, "top_kmh": 235.0, "mass": 1500.0,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
+		"size": Vector3(1.9, 0.55, 4.8), "cabin": Vector3(1.65, 0.5, 2.4), "cabin_z": -0.3,
+		"color": Color(0.95, 0.95, 0.97), "spoiler": false,
+	},
 }
 
 ## Seltenheit: Name und Farbe
@@ -70,6 +79,20 @@ const ORDER := ["pico", "ranger", "voltline_spark", "vortex_gt", "vortex_apex", 
 
 static func get_model(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS["pico"])
+
+
+## Zufälliges Modell für geparkte Autos (seltene Autos sind seltener)
+static func random_parked(rng: RandomNumberGenerator) -> String:
+	var weights := [50.0, 25.0, 14.0, 6.0, 1.5]
+	var total := 0.0
+	for id in ORDER:
+		total += weights[get_model(id).rarity]
+	var r := rng.randf() * total
+	for id in ORDER:
+		r -= weights[get_model(id).rarity]
+		if r <= 0.0:
+			return id
+	return ORDER[0]
 
 
 static func rarity_name(id: String) -> String:

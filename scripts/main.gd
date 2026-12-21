@@ -15,8 +15,12 @@ var cam: ChaseCamera
 var hud: Hud
 var race: Race
 var dealer_ui: DealerUI
+var garage_ui: GarageUI
 var nav: Navigation
 var stvo: StVO
+var crime: Crime
+var crack_ui: CrackUI
+var _steal_target: Car
 var world_map: WorldMap
 var markers: Array = []
 
@@ -94,11 +98,17 @@ func _ready() -> void:
 	add_child(stvo)
 
 	nav = Navigation.new()
+	crime = Crime.new()
+	crime.main = self
+	crime.city = city
+	crime.nav = nav
+	crime.message.connect(func(t, c): hud.show_toast(t, 4.0, c))
 	nav.city = city
 	nav.track = track
 	nav.player = car
 	nav.arrived.connect(func(): hud.show_toast("Ziel erreicht!", 2.0))
 	add_child(nav)
+	add_child(crime)
 
 	# Orte für Karten und Navi
 	markers = [
@@ -106,11 +116,12 @@ func _ready() -> void:
 		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors"},
 	]
 	for b in city.buildings:
-		if b.kind in ["exchange", "garage", "police", "casino"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
+		if b.kind in ["exchange", "garage", "police", "casino", "fence", "home"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
 	hud.add_minimap(track, city, car, markers, nav, race)
 	hud.minimap.open_map.connect(_open_map)
+	hud.minimap.crime = crime
 	hud.set_money(save.money)
 	_update_lap_text()
 
@@ -123,8 +134,16 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.name = "PlayerCar"
 	car.model_id = model_id
 	car.roads = self
+	car.tune = save.tuning.get(model_id, {})
+	car.damage = save.damage.get(model_id, 0.0)
+	car.damaged.connect(_on_car_damaged)
 	add_child(car)
 	car.place_at(pos, dir)
+	_set_player_refs()
+
+
+## Alle Teile auf das aktuelle Spielerauto zeigen lassen
+func _set_player_refs() -> void:
 	cam.target = car
 	cam.snap()
 	hud.car = car
@@ -138,6 +157,49 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 		nav.player = car
 	if stvo:
 		stvo.car = car
+
+
+## Ins geklaute Auto wechseln. Das eigene Auto bleibt geparkt stehen.
+func switch_to_stolen(target: Car) -> void:
+	var own := car
+	own.is_player = false
+	own.ai_gas = 0.0
+	own.ai_brake = 1.0
+	own.freeze = true
+	target.freeze = false
+	target.is_player = true
+	target.roads = self
+	target.contact_monitor = true
+	target.max_contacts_reported = 4
+	if not target.body_entered.is_connected(target._on_hit):
+		target.body_entered.connect(target._on_hit)
+	target.global_position += Vector3.UP * 0.4
+	car = target
+	_set_player_refs()
+
+
+## Eigenes Auto zurückholen (nach Hehler oder Festnahme), geklautes Auto verschwindet
+func restore_own_car(near: Vector3) -> void:
+	var own: Car = crime.own_car
+	if own == null or not is_instance_valid(own):
+		return
+	var stolen := car
+	car = own
+	own.freeze = false
+	own.is_player = true
+	var pose := nearest_road_pose(near)
+	own.place_at(pose.pos, pose.dir)
+	_set_player_refs()
+	if stolen != own and is_instance_valid(stolen):
+		stolen.queue_free()
+	crime.own_car = null
+
+
+func pay_fine(text: String, amount: int) -> void:
+	save.money -= amount
+	save.save_game()
+	hud.set_money(save.money)
+	hud.show_toast("%s -%s" % [text, SaveGame.fmt_money(amount)], 4.0, Color(1, 0.35, 0.3))
 
 
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
@@ -261,7 +323,9 @@ func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
 
 func _process(_delta: float) -> void:
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
-	if dealer_ui or world_map:
+	stvo.not_road_legal = GarageUI.total_levels(save.tuning.get(car.model_id, {})) > GarageUI.TUV_LIMIT
+	hud.set_wanted(crime.wanted, crime.busted_progress())
+	if dealer_ui or world_map or garage_ui or crack_ui:
 		return
 	if Input.is_action_just_pressed("stvo_toggle"):
 		save.stvo_on = not save.stvo_on
@@ -283,10 +347,23 @@ func _process(_delta: float) -> void:
 			_zone = "race"
 		else:
 			_near_building = city.building_near(p, 10.0)
-			if _near_building.get("kind", "") == "dealer":
-				_zone = "dealer"
-	if _zone == "race":
-		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true)
+			var kind: String = _near_building.get("kind", "")
+			var busy := crime.stolen_car != null or crime.wanted > 0
+			if kind in ["dealer", "garage"] and not busy:
+				_zone = kind
+			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
+				_zone = "fence"
+			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
+			_steal_target = null
+			if not busy and absf(car.speed_kmh) < 4.0:
+				_steal_target = crime.parked_near(p)
+				if _steal_target:
+					_zone = "steal"
+	if _zone == "steal":
+		var sid := _steal_target.model_id
+		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken")
+	elif _zone == "race":
+		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten")
 	elif not _near_building.is_empty():
 		var b := _near_building
 		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "")
@@ -295,8 +372,47 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("interact") and _zone != "":
 		if _zone == "race":
 			_start_race()
+		elif _zone == "garage":
+			_open_garage()
+		elif _zone == "steal":
+			_open_crack()
+		elif _zone == "fence":
+			var pay := crime.sell_to_fence()
+			save.money += pay
+			save.cars_stolen += 1
+			save.save_game()
+			hud.set_money(save.money)
+			hud.show_toast("Rusty Joe zahlt %s. Dein eigenes Auto steht bereit." % SaveGame.fmt_money(pay), 4.0, Color(0.5, 1, 0.55))
 		else:
 			_open_dealer()
+
+
+func _on_car_damaged(amount: float) -> void:
+	save.damage[car.model_id] = car.damage
+	if amount > 6.0:
+		hud.show_toast("Rums! Schaden %d %%" % int(car.damage), 1.5, Color(1, 0.6, 0.3))
+	save.save_game()
+
+
+func _open_garage() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	garage_ui = GarageUI.new()
+	garage_ui.save = save
+	garage_ui.closed.connect(_close_garage)
+	garage_ui.changed.connect(func(): hud.set_money(save.money))
+	add_child(garage_ui)
+	hud.visible = false
+
+
+func _close_garage() -> void:
+	if garage_ui:
+		garage_ui.queue_free()
+		garage_ui = null
+	hud.visible = true
+	# Auto mit neuem Tuning an derselben Stelle neu aufbauen
+	var pose := city.nearest_road_pose(car.global_position)
+	_spawn_car(save.current, pose.pos, pose.dir)
 
 
 func _on_fined(text: String, amount: int, points: int) -> void:
@@ -316,14 +432,42 @@ func _on_license_revoked() -> void:
 	car.place_at(s0.pos, s0.dir)
 
 
+func _open_crack() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	crack_ui = CrackUI.new()
+	crack_ui.car_name = CarData.full_name(_steal_target.model_id)
+	var target := _steal_target
+	crack_ui.finished.connect(func(ok, alarm):
+		crack_ui.queue_free()
+		crack_ui = null
+		hud.visible = true
+		car.controls_enabled = true
+		if ok:
+			crime.steal(target, alarm)
+		elif alarm:
+			crime.set_wanted(1)
+			hud.show_toast("Alarm! Die Polizei kommt.", 3.0, Color(1, 0.35, 0.3)))
+	add_child(crack_ui)
+	hud.visible = false
+
+
 func _building_subtitle(b: Dictionary) -> String:
+	if crime.wanted > 0 and b.kind in ["dealer", "garage"]:
+		return "Geschlossen, solange die Polizei dich sucht"
+	if crime.stolen_car != null and b.kind in ["dealer", "garage"]:
+		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
+		"fence":
+			return "Hehler: geklautes Auto verkaufen" if crime.stolen_car else "Hehler: bring geklaute Autos hierher"
+		"home":
+			return "Deine Sammlung"
 		"dealer":
 			return "Neuwagen kaufen und ansehen"
 		"exchange":
 			return "Aktien und Sparkonto  ·  öffnet bald"
 		"garage":
-			return "Tuning und Reparatur  ·  öffnet bald"
+			return "Tuning, Lack und Reparatur"
 		"police":
 			return "Polizei von Las Vegas"
 		"casino":
@@ -357,6 +501,9 @@ func _close_map() -> void:
 
 
 func _start_race() -> void:
+	if crime.stolen_car != null or crime.wanted > 0:
+		hud.show_toast("Mit geklautem Auto oder Fahndung kein Rennen!", 2.5)
+		return
 	if save.money < Race.ENTRY_FEE:
 		hud.show_toast("Zu wenig Geld für das Startgeld", 2.5)
 		return

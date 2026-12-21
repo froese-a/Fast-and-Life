@@ -20,6 +20,9 @@ var _can_enter := false
 var _limit_sign: Control
 var _limit_label: Label
 var _stvo_label: Label
+var _wanted: Control
+var _wanted_level := 0
+var _bust := 0.0
 var minimap: Minimap
 var _root: Control
 var _help: PanelContainer
@@ -114,6 +117,31 @@ func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
 		_stvo_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3) if points > 0 else Color(0.6, 1, 0.6))
 
 
+## Fahndungsstufe als Sterne (0 = ausblenden), bust: Fortschritt "Erwischt"
+func set_wanted(level: int, bust: float) -> void:
+	_wanted_level = level
+	_bust = bust
+	_wanted.visible = level > 0
+	_wanted.queue_redraw()
+
+
+func _draw_wanted() -> void:
+	var font := ThemeDB.fallback_font
+	_wanted.draw_string_outline(font, Vector2(0, 26), "FAHNDUNG", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0))
+	_wanted.draw_string(font, Vector2(0, 26), "FAHNDUNG", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.35, 0.3))
+	for k in 4:
+		var c := Vector2(140 + k * 28, 18)
+		var pts := PackedVector2Array()
+		for q in 10:
+			var r := 12.0 if q % 2 == 0 else 5.0
+			var a := -PI / 2 + q * PI / 5
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		_wanted.draw_colored_polygon(pts, Color(1, 0.85, 0.2) if k < _wanted_level else Color(0.3, 0.3, 0.3, 0.6))
+	if _bust > 0.0:
+		_wanted.draw_rect(Rect2(0, 38, 230, 10), Color(0.2, 0.2, 0.2, 0.8))
+		_wanted.draw_rect(Rect2(0, 38, 230 * _bust, 10), Color(1, 0.2, 0.2))
+
+
 func set_money(v: int) -> void:
 	_money.text = SaveGame.fmt_money(v)
 
@@ -126,9 +154,10 @@ func set_race_text(text: String) -> void:
 ## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
 ## Banner mit dem Namen eines Gebäudes oder Ortes in der Nähe. name leer = ausblenden.
 ## can_enter: Play-Button zum Betreten anzeigen.
-func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false) -> void:
+func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten") -> void:
 	_banner.visible = name != ""
 	_can_enter = can_enter
+	_prompt.text = "[Enter] " + action
 	if name == "":
 		return
 	_banner_name.text = name
@@ -252,6 +281,14 @@ func _build_labels() -> void:
 	_limit_label.size = Vector2(70, 70)
 	_limit_sign.add_child(_limit_label)
 	_limit_sign.visible = false
+
+	_wanted = Control.new()
+	_wanted.position = Vector2(20, 240)
+	_wanted.size = Vector2(240, 50)
+	_wanted.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wanted.draw.connect(_draw_wanted)
+	_wanted.visible = false
+	root.add_child(_wanted)
 
 	# Banner mit Gebäudenamen
 	var bc := CenterContainer.new()

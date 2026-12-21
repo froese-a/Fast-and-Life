@@ -159,6 +159,39 @@ func _physics_process(delta: float) -> bool:
 				if not red_ok:
 					fails.append("Rote Ampel wurde nicht erkannt")
 				main.save.stvo_on = false
+				# Diebstahl testen: Auto knacken mit Alarm, stehen bleiben, Polizei muss kommen
+				var crime: Crime = main.crime
+				var target: Car = crime.parked[0]
+				car.place_at(target.global_position + Vector3(0, 0, 0) + target.global_basis.x * 3.0, target.global_basis.z)
+				_own_model = car.model_id
+				_money_before_bust = main.save.money
+				crime.steal(target, true)
+				log_data["crime_wanted_after_steal"] = crime.wanted
+				log_data["crime_cops"] = crime.cops.size()
+				_next("crime_wait")
+		"crime_wait":
+			var crime: Crime = main.crime
+			if crime.wanted == 0:
+				log_data["crime_busted_after_s"] = t
+				log_data["crime_fine_paid"] = _money_before_bust - main.save.money
+				log_data["crime_back_in_own_car"] = main.car.model_id == _own_model and main.car.is_player
+				if crime.busts < 1:
+					fails.append("Fahndung endete ohne Festnahme")
+				if _money_before_bust - main.save.money < 500:
+					fails.append("Strafe bei Festnahme fehlt")
+				# Zweiter Diebstahl, diesmal ohne Fahndung direkt zum Hehler
+				var target2: Car = crime.parked[0]
+				crime.steal(target2, false)
+				crime.set_wanted(0)
+				var before: int = main.save.money
+				var pay := crime.sell_to_fence()
+				log_data["crime_fence_pay"] = pay
+				log_data["crime_fence_value"] = Crime.car_value(target2.model_id)
+				if pay <= 0:
+					fails.append("Hehler hat nichts gezahlt")
+				return _finish()
+			if t > 90.0:
+				fails.append("Polizei hat nicht zugegriffen (Fahndung %d, Polizisten %d)" % [crime.wanted, crime.cops.size()])
 				return _finish()
 		"race":
 			_bot_drive()
@@ -176,6 +209,8 @@ func _physics_process(delta: float) -> bool:
 
 
 var _fines := []
+var _own_model := ""
+var _money_before_bust := 0
 
 
 func _stvo_setup() -> void:

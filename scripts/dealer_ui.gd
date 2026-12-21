@@ -17,9 +17,7 @@ var _rarity: Label
 var _info: Label
 var _stats: GridContainer
 var _action: Button
-var _turntable: Node3D
-var _preview_car: Car
-var _viewport: SubViewport
+var _show: Showroom
 
 
 func _ready() -> void:
@@ -92,16 +90,10 @@ func _ready() -> void:
 	_rarity.add_theme_font_size_override("font_size", 24)
 	title_row.add_child(_rarity)
 
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	svc.custom_minimum_size = Vector2(0, 220)
-	right.add_child(svc)
-	_viewport = SubViewport.new()
-	_viewport.own_world_3d = true
-	_viewport.transparent_bg = false
-	svc.add_child(_viewport)
-	_build_showroom()
+	_show = Showroom.new()
+	_show.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_show.custom_minimum_size = Vector2(0, 220)
+	right.add_child(_show)
 
 	_info = Label.new()
 	_info.add_theme_font_size_override("font_size", 18)
@@ -122,85 +114,6 @@ func _ready() -> void:
 	_action.pressed.connect(_on_action)
 	bottom.add_child(_action)
 	refresh()
-
-
-func _build_showroom() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.07, 0.08, 0.12)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.65, 0.75)
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_viewport.add_child(we)
-	var key := DirectionalLight3D.new()
-	key.rotation = Vector3(deg_to_rad(-40), deg_to_rad(30), 0)
-	key.light_energy = 1.3
-	_viewport.add_child(key)
-	var rim := OmniLight3D.new()
-	rim.position = Vector3(-4, 3, -4)
-	rim.light_color = Color(1, 0.3, 0.8)
-	rim.light_energy = 3.0
-	rim.omni_range = 12.0
-	_viewport.add_child(rim)
-	var rim2 := OmniLight3D.new()
-	rim2.position = Vector3(4, 2.5, -3)
-	rim2.light_color = Color(0.3, 0.8, 1)
-	rim2.light_energy = 3.0
-	rim2.omni_range = 12.0
-	_viewport.add_child(rim2)
-	# Drehscheibe
-	var disc := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 3.6
-	cm.bottom_radius = 3.6
-	cm.height = 0.2
-	cm.radial_segments = 48
-	disc.mesh = cm
-	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.15, 0.15, 0.18)
-	dm.metallic = 0.6
-	dm.roughness = 0.3
-	disc.material_override = dm
-	disc.position = Vector3(0, -0.1, 0)
-	_viewport.add_child(disc)
-	var glow := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 3.55
-	tm.outer_radius = 3.7
-	tm.rings = 48
-	glow.mesh = tm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.3, 0.9, 1.0)
-	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.material_override = gm
-	_viewport.add_child(glow)
-	_turntable = Node3D.new()
-	_viewport.add_child(_turntable)
-	var cam := Camera3D.new()
-	cam.position = Vector3(0, 2.4, 7.4)
-	cam.fov = 45
-	_viewport.add_child(cam)
-	cam.look_at(Vector3(0, 0.6, 0))
-	cam.current = true
-
-
-func _process(delta: float) -> void:
-	if _turntable:
-		_turntable.rotation.y += delta * 0.5
-
-
-func _show_car(id: String) -> void:
-	if _preview_car:
-		_preview_car.queue_free()
-	_preview_car = Car.new()
-	_preview_car.model_id = id
-	_preview_car.is_player = false
-	_preview_car.freeze = true
-	_turntable.add_child(_preview_car)
-	_preview_car.position = Vector3(0, 0.02, 0)
 
 
 func refresh() -> void:
@@ -281,7 +194,7 @@ func _update_details() -> void:
 	else:
 		_action.text = "Kaufen"
 		_action.disabled = false
-	_show_car(id)
+	_show.show_car(id, save.tuning.get(id, {}), save.damage.get(id, 0.0))
 
 
 func _on_action() -> void:

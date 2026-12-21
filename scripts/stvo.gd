@@ -23,6 +23,8 @@ var car: Car
 var save: SaveGame
 
 var ban_time := 0.0                   # verbleibendes Fahrverbot in der Stadt
+var not_road_legal := false           # zu viel Tuning (TÜV)
+var _control_cooldown := 60.0
 var _cameras: Array = []              # Blitzer: {pos, limit, cooldown}
 var _last_pos := Vector3.ZERO
 var _in_box := Vector2i(-1, -1)       # Kreuzung, in der das Auto gerade ist
@@ -92,6 +94,11 @@ func _physics_process(delta: float) -> void:
 		save.points -= 1
 		_since_violation = 0.0
 	_check_cameras(p, delta)
+	# Polizeikontrolle bei Autos ohne Straßenzulassung (zu viel Tuning)
+	_control_cooldown -= delta
+	if not_road_legal and city.is_on_road(p) and _control_cooldown <= 0.0:
+		_control_cooldown = 120.0
+		_violation("Polizeikontrolle: Auto nicht straßenzugelassen", 90, 1)
 	_check_intersections(p)
 	# Bonus für sauberes Fahren in der Stadt
 	if city.is_on_road(p):

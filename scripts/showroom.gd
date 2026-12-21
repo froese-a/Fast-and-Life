@@ -1,0 +1,89 @@
+class_name Showroom
+extends SubViewportContainer
+## 3D-Vorschau eines Autos auf einer Drehscheibe (für Autohaus und Garage).
+
+var _viewport: SubViewport
+var _turntable: Node3D
+var _car: Car
+var ring_color := Color(0.3, 0.9, 1.0)
+
+
+func _ready() -> void:
+	stretch = true
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	add_child(_viewport)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.07, 0.08, 0.12)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.65, 0.75)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_viewport.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-40), deg_to_rad(30), 0)
+	key.light_energy = 1.3
+	_viewport.add_child(key)
+	for l in [[Vector3(-4, 3, -4), Color(1, 0.3, 0.8)], [Vector3(4, 2.5, -3), Color(0.3, 0.8, 1)]]:
+		var o := OmniLight3D.new()
+		o.position = l[0]
+		o.light_color = l[1]
+		o.light_energy = 3.0
+		o.omni_range = 12.0
+		_viewport.add_child(o)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 3.6
+	cm.bottom_radius = 3.6
+	cm.height = 0.2
+	cm.radial_segments = 48
+	disc.mesh = cm
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.15, 0.15, 0.18)
+	dm.metallic = 0.6
+	dm.roughness = 0.3
+	disc.material_override = dm
+	disc.position = Vector3(0, -0.1, 0)
+	_viewport.add_child(disc)
+	var glow := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 3.55
+	tm.outer_radius = 3.7
+	tm.rings = 48
+	glow.mesh = tm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = ring_color
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.material_override = gm
+	_viewport.add_child(glow)
+	_turntable = Node3D.new()
+	_turntable.rotation.y = 2.4
+	_viewport.add_child(_turntable)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 2.4, 7.4)
+	cam.fov = 45
+	_viewport.add_child(cam)
+	cam.look_at(Vector3(0, 0.6, 0))
+	cam.current = true
+
+
+func _process(delta: float) -> void:
+	if _turntable:
+		_turntable.rotation.y += delta * 0.5
+
+
+## Zeigt ein Auto. tune: Tuning (z. B. Lackfarbe), damage: Schaden 0..100
+func show_car(id: String, tune := {}, damage := 0.0) -> void:
+	if _car:
+		_car.queue_free()
+	_car = Car.new()
+	_car.model_id = id
+	_car.is_player = false
+	_car.tune = tune
+	_car.damage = damage
+	_car.freeze = true
+	_turntable.add_child(_car)
+	_car.position = Vector3(0, 0.02, 0)

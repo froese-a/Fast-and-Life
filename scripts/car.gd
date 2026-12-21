@@ -28,6 +28,18 @@ var roads: Object
 var model_id := "vortex_gt"
 var is_player := true
 var paint_override := Color(0, 0, 0, 0)   ## Andere Lackfarbe (z. B. für Bots)
+## Tuning aus der Garage: {engine, brakes, tires, suspension, weight (Stufen), color}
+var tune: Dictionary = {}
+## Schaden 0..100: weniger Leistung, Lenkung zieht leicht
+var damage := 0.0
+signal damaged(amount: float)
+var _prev_vel := Vector3.ZERO
+var _paint: StandardMaterial3D
+var _police_red: MeshInstance3D
+var _police_blue: MeshInstance3D
+var _mat_police_red: StandardMaterial3D
+var _mat_police_blue: StandardMaterial3D
+var siren_on := false
 var top_speed_scale := 1.0    ## Bots: etwas langsamer oder schneller
 
 # Eingaben eines Bots (0..1, Lenkung -1..1, positiv = links)
@@ -82,8 +94,24 @@ func _ready() -> void:
 	grip_rear = m.grip_rear
 	grip_rear_handbrake = m.grip_rear * 0.52
 	mass = m.mass
+	# Tuning anwenden
+	var e: int = tune.get("engine", 0)
+	engine_force_max *= 1.0 + 0.12 * e
+	top_speed_kmh *= 1.0 + 0.04 * e
+	brake_force *= 1.0 + 0.15 * tune.get("brakes", 0)
+	var tg: float = 1.0 + 0.07 * tune.get("tires", 0)
+	grip_front *= tg
+	grip_rear *= tg
+	grip_rear_handbrake *= tg
+	mass *= 1.0 - 0.05 * tune.get("weight", 0)
+	if tune.has("color"):
+		paint_override = tune.color
+	if is_player:
+		contact_monitor = true
+		max_contacts_reported = 4
+		body_entered.connect(_on_hit)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.18, 0.05)
+	center_of_mass = Vector3(0, 0.18 - 0.03 * tune.get("suspension", 0), 0.05)
 	angular_damp = 0.6
 	continuous_cd = true
 	_build_body()
@@ -109,6 +137,8 @@ func _build_body() -> void:
 	# Karosserie aus Bausteinen, Maße aus CarData
 	var m := CarData.get_model(model_id)
 	paint.albedo_color = m.color if paint_override.a == 0.0 else paint_override
+	_paint = paint
+	_update_damage_look()
 	var sz: Vector3 = m.size
 	var cab: Vector3 = m.cabin
 	var hl := sz.z * 0.5
@@ -168,6 +198,24 @@ func _build_body() -> void:
 		add_child(spot)
 		_head_lights.append(spot)
 
+	# Blaulicht auf dem Dach für Streifenwagen
+	if model_id == "police":
+		var door := StandardMaterial3D.new()
+		door.albedo_color = Color(0.05, 0.05, 0.08)
+		_add_box(Vector3(sz.x + 0.02, 0.3, 1.6), Vector3(0, 0.62, 0.1), door)
+		_police_red = _add_box(Vector3(0.5, 0.15, 0.3), Vector3(0.3, 0.37 + sz.y + cab.y + 0.12, m.cabin_z), _mat_blink_off)
+		_police_blue = _add_box(Vector3(0.5, 0.15, 0.3), Vector3(-0.3, 0.37 + sz.y + cab.y + 0.12, m.cabin_z), _mat_blink_off)
+		_mat_police_red = StandardMaterial3D.new()
+		_mat_police_red.albedo_color = Color(1, 0.1, 0.1)
+		_mat_police_red.emission_enabled = true
+		_mat_police_red.emission = Color(1, 0.05, 0.05)
+		_mat_police_red.emission_energy_multiplier = 5.0
+		_mat_police_blue = StandardMaterial3D.new()
+		_mat_police_blue.albedo_color = Color(0.1, 0.3, 1)
+		_mat_police_blue.emission_enabled = true
+		_mat_police_blue.emission = Color(0.1, 0.3, 1)
+		_mat_police_blue.emission_energy_multiplier = 5.0
+
 	# Kollisionsform der Karosserie
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -203,7 +251,7 @@ func _build_wheels() -> void:
 			w.wheel_radius = 0.35
 			w.wheel_rest_length = 0.16
 			w.suspension_travel = 0.18
-			w.suspension_stiffness = 48.0
+			w.suspension_stiffness = 48.0 * (1.0 + 0.12 * tune.get("suspension", 0))
 			w.suspension_max_force = 30000.0
 			w.damping_compression = 3.2
 			w.damping_relaxation = 4.2
@@ -276,7 +324,7 @@ func _physics_process(delta: float) -> void:
 	if not reverse_mode:
 		var top := top_speed_kmh / 3.6
 		var falloff := clampf(1.0 - pow(maxf(v_fwd, 0.0) / top, 3.0), 0.0, 1.0)
-		drive = gas * engine_force_max * falloff
+		drive = gas * engine_force_max * falloff * (1.0 - 0.3 * damage / 100.0)
 		braking = brake_in * brake_force
 	else:
 		var rtop := reverse_top_kmh / 3.6
@@ -301,7 +349,8 @@ func _physics_process(delta: float) -> void:
 	# --- Lenkung: bei hohem Tempo weniger Einschlag ---
 	var t := clampf(absf(v_fwd) / (top_speed_kmh / 3.6), 0.0, 1.0)
 	var steer_max := lerpf(steer_max_slow, steer_max_fast, sqrt(t))
-	var target := steer_in * steer_max
+	var pull := maxf(damage - 50.0, 0.0) / 50.0 * 0.04 * signf(absf(v_fwd))
+	var target := steer_in * steer_max + pull
 	var rate := steer_speed * (1.8 if absf(target) < absf(_steer) else 1.0)
 	_steer = move_toward(_steer, target, rate * delta)
 	steering = _steer
@@ -326,6 +375,27 @@ func _physics_process(delta: float) -> void:
 
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
+	_prev_vel = linear_velocity
+
+
+## Zusammenstoß: Schaden je nach Aufprallstärke
+func _on_hit(_body: Node) -> void:
+	var impact := (_prev_vel - linear_velocity).length()
+	if impact > 4.0:
+		var add := minf((impact - 4.0) * 2.2, 35.0)
+		damage = minf(damage + add, 100.0)
+		_update_damage_look()
+		damaged.emit(add)
+
+
+func _update_damage_look() -> void:
+	if _paint == null:
+		return
+	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
+	var k := damage / 100.0
+	_paint.albedo_color = base.lerp(Color(0.25, 0.22, 0.2), k * 0.6)
+	_paint.roughness = lerpf(0.22, 0.8, k)
+	_paint.metallic = lerpf(0.55, 0.1, k)
 
 
 func _update_reverse_logic(gas: float, brake_in: float, abs_speed: float) -> void:
@@ -391,6 +461,10 @@ func _process(delta: float) -> void:
 		m.material_override = _mat_blink_on if on and (blinker == -1 or blinker == 2) else _mat_blink_off
 	for m in _blinker_r:
 		m.material_override = _mat_blink_on if on and (blinker == 1 or blinker == 2) else _mat_blink_off
+	if _police_red:
+		var fast := fmod(_blink_time, 0.3) < 0.15
+		_police_red.material_override = _mat_police_red if siren_on and fast else _mat_blink_off
+		_police_blue.material_override = _mat_police_blue if siren_on and not fast else _mat_blink_off
 
 
 func _player_toggles() -> void:

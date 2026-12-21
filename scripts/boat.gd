@@ -106,16 +106,16 @@ func _build() -> void:
 	# Streifen am Rumpf
 	var stripe := Color(0.1, 0.25, 0.6) if kind == "police" else white
 	_hull.add_child(_box(Vector3(1.95, 0.12, 0.1), Vector3(0, 0.38, 0.6), stripe))
-	# Kabine mit Frontscheibe
-	_hull.add_child(_box(Vector3(1.3, 0.55, 0.9), Vector3(0, 0.9, -1.55), white if kind != "civil" else color.lightened(0.3)))
-	_hull.add_child(_box(Vector3(1.22, 0.4, 0.08), Vector3(0, 1.0, -1.08), Color(0.1, 0.18, 0.28)))
-	_hull.add_child(_box(Vector3(1.4, 0.07, 1.1), Vector3(0, 1.2, -1.55), white))
+	# Konsole und Frontscheibe, dahinter sitzt der Fahrer
+	_hull.add_child(_box(Vector3(1.3, 0.4, 0.6), Vector3(0, 0.82, 0.6), white if kind != "civil" else color.lightened(0.3)))
+	_hull.add_child(_box(Vector3(1.2, 0.5, 0.06), Vector3(0, 1.2, 0.3), Color(0.55, 0.75, 0.9, 0.6)))
+	_hull.add_child(_box(Vector3(0.7, 0.3, 0.5), Vector3(0, 0.78, -1.3), Color(0.25, 0.25, 0.3)))
 	# Außenborder
 	_hull.add_child(_box(Vector3(0.3, 0.7, 0.4), Vector3(0, 0.35, -2.65), Color(0.12, 0.12, 0.14)))
 	if kind == "police":
-		_hull.add_child(_box(Vector3(1.0, 0.1, 0.18), Vector3(0, 1.3, -1.55), Color(0.15, 0.15, 0.18)))
-		_light_r = _box(Vector3(0.4, 0.14, 0.2), Vector3(-0.28, 1.4, -1.55), Color(1, 0.1, 0.1), true)
-		_light_b = _box(Vector3(0.4, 0.14, 0.2), Vector3(0.28, 1.4, -1.55), Color(0.1, 0.3, 1), true)
+		_hull.add_child(_box(Vector3(1.0, 0.1, 0.18), Vector3(0, 1.5, 0.3), Color(0.15, 0.15, 0.18)))
+		_light_r = _box(Vector3(0.4, 0.14, 0.2), Vector3(-0.28, 1.6, 0.3), Color(1, 0.1, 0.1), true)
+		_light_b = _box(Vector3(0.4, 0.14, 0.2), Vector3(0.28, 1.6, 0.3), Color(0.1, 0.3, 1), true)
 		_hull.add_child(_light_r)
 		_hull.add_child(_light_b)
 
@@ -125,7 +125,7 @@ func set_player(on: bool) -> void:
 	is_player = on
 	if on and _person == null:
 		_person = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
-		_person.position = Vector3(0.0, 0.42, -0.55)
+		_person.position = Vector3(0.0, 0.42, -0.35)
 		_hull.add_child(_person)
 		PersonModel.animate(_person, 0.0, 0.0)
 	if _person:

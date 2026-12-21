@@ -11,6 +11,12 @@ const CITY_COLORMAP := "res://assets/models/city/Textures/colormap.png"
 static var _noise: ImageTexture
 static var _noise_nrm: ImageTexture
 static var _building_mats := {}
+static var env: Environment
+static var sun: DirectionalLight3D
+static var sky_mat: ProceduralSkyMaterial
+static var night := false
+
+const TIME_NAMES := ["Morgens", "Mittags", "Nachts"]
 
 
 ## Rausch-Textur (kachelbar) und passende Normalen, einmal pro Spiel erzeugt
@@ -51,6 +57,7 @@ static func _building_material(tex: Texture2D) -> ShaderMaterial:
 		m.shader = BUILDING_SHADER
 		m.set_shader_parameter("tex", tex)
 		m.set_shader_parameter("noise_tex", noise_textures()[0])
+		m.set_shader_parameter("night", 1.0 if night else 0.0)
 		_building_mats[tex] = m
 	return _building_mats[tex]
 
@@ -104,6 +111,8 @@ static func build_environment(parent: Node) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
+	Gfx.env = env
+	Gfx.sky_mat = sky_mat
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-34), deg_to_rad(-140), 0)
@@ -120,6 +129,58 @@ static func build_environment(parent: Node) -> void:
 	sun.directional_shadow_fade_start = 0.85
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	parent.add_child(sun)
+	Gfx.sun = sun
+	apply_time(GameSettings.time_of_day)
+
+
+## Tageszeit: 0 = morgens (tief stehende Sonne, warmes Licht), 1 = mittags (hoch, hell),
+## 2 = nachts (Mondlicht, dunkler Himmel, leuchtende Fenster und Neon)
+static func apply_time(mode: int) -> void:
+	if env == null or sun == null or sky_mat == null:
+		return
+	night = mode == 2
+	match mode:
+		0:
+			sun.rotation = Vector3(deg_to_rad(-13), deg_to_rad(65), 0)
+			sun.light_color = Color(1.0, 0.74, 0.52)
+			sun.light_energy = 1.5
+			sky_mat.sky_top_color = Color(0.3, 0.45, 0.72)
+			sky_mat.sky_horizon_color = Color(1.0, 0.72, 0.52)
+			sky_mat.ground_horizon_color = Color(0.85, 0.66, 0.52)
+			sky_mat.ground_bottom_color = Color(0.36, 0.29, 0.24)
+			sky_mat.sky_energy_multiplier = 1.0
+			env.ambient_light_energy = 0.65
+			env.fog_light_color = Color(0.95, 0.76, 0.62)
+			env.tonemap_exposure = 1.05
+			env.glow_intensity = 0.35
+		2:
+			sun.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-120), 0)
+			sun.light_color = Color(0.6, 0.7, 1.0)
+			sun.light_energy = 0.5
+			sky_mat.sky_top_color = Color(0.015, 0.03, 0.08)
+			sky_mat.sky_horizon_color = Color(0.13, 0.13, 0.22)
+			sky_mat.ground_horizon_color = Color(0.08, 0.08, 0.12)
+			sky_mat.ground_bottom_color = Color(0.03, 0.03, 0.05)
+			sky_mat.sky_energy_multiplier = 1.0
+			env.ambient_light_energy = 0.9
+			env.fog_light_color = Color(0.1, 0.11, 0.18)
+			env.tonemap_exposure = 1.5
+			env.glow_intensity = 0.6
+		_:
+			sun.rotation = Vector3(deg_to_rad(-62), deg_to_rad(-140), 0)
+			sun.light_color = Color(1.0, 0.95, 0.88)
+			sun.light_energy = 2.0
+			sky_mat.sky_top_color = Color(0.14, 0.34, 0.7)
+			sky_mat.sky_horizon_color = Color(0.7, 0.78, 0.86)
+			sky_mat.ground_horizon_color = Color(0.78, 0.7, 0.6)
+			sky_mat.ground_bottom_color = Color(0.36, 0.3, 0.25)
+			sky_mat.sky_energy_multiplier = 1.0
+			env.ambient_light_energy = 0.8
+			env.fog_light_color = Color(0.78, 0.8, 0.84)
+			env.tonemap_exposure = 1.0
+			env.glow_intensity = 0.35
+	for m in _building_mats.values():
+		(m as ShaderMaterial).set_shader_parameter("night", 1.0 if night else 0.0)
 
 
 ## Geht einmal durch die fertige Welt und tauscht Materialien gegen realistischere

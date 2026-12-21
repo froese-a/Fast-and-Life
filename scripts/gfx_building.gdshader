@@ -3,6 +3,7 @@ shader_type spatial;
 // bekommen je Gebäude einen eigenen Stein-/Putzton, dazu Schmutz und Regenspuren.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float night = 0.0;     // 1 = Nacht: ein Teil der Fenster leuchtet
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -40,6 +41,14 @@ void fragment() {
 		METALLIC = 0.85;
 		ROUGHNESS = 0.06 + fine * 0.05;
 		SPECULAR = 0.8;
+		if (night > 0.5) {
+			// Fensterraster: jedes Fenster ist zufällig hell oder dunkel
+			vec2 cell = floor(vec2(wall.x * 0.5, wall.y * 0.34));
+			float r = fract(sin(dot(cell + seed * 17.0, vec2(41.3, 289.1))) * 43758.5453);
+			float lit = step(0.6, r);
+			vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), step(0.85, r));
+			EMISSION = warm * lit * (0.25 + 0.2 * r) * (1.0 - up);
+		}
 	} else {
 		if (h.y < 0.18 && h.z > 0.55) {
 			// Helle neutrale Flächen: Sandstein, Beton, Putz, Terrakotta

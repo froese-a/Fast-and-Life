@@ -15,6 +15,7 @@ static var show_blinker := true        ## Blinker-Tasten auf dem Bildschirm (im 
 static var cam_angle := 0.0            ## Kamerawinkel: 0 = flach hinter dem Auto, 1 = steil von oben
 static var cam_dist := 1.0             ## Kameraabstand (Faktor 0.7 .. 1.6)
 static var shirt := 0                  ## Farbe der Figur
+static var time_of_day := 1            ## Tageszeit: 0 = morgens, 1 = mittags, 2 = nachts
 
 
 static func load_settings() -> void:
@@ -30,6 +31,7 @@ static func load_settings() -> void:
 	show_blinker = cfg.get_value("ui", "show_blinker", true)
 	cam_angle = clampf(cfg.get_value("camera", "angle", 0.0), 0.0, 1.0)
 	cam_dist = clampf(cfg.get_value("camera", "dist", 1.0), 0.7, 1.6)
+	time_of_day = clampi(cfg.get_value("world", "time_of_day", 1), 0, 2)
 
 
 static func save_settings() -> void:
@@ -43,6 +45,7 @@ static func save_settings() -> void:
 	cfg.set_value("ui", "show_blinker", show_blinker)
 	cfg.set_value("camera", "angle", cam_angle)
 	cfg.set_value("camera", "dist", cam_dist)
+	cfg.set_value("world", "time_of_day", time_of_day)
 	cfg.save(PATH)
 
 

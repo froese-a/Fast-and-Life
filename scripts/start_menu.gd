@@ -64,6 +64,27 @@ func _ready() -> void:
 	_car_label.add_theme_font_size_override("font_size", 20)
 	_car_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1))
 	_main_box.add_child(_car_label)
+	# Tageszeit wählen: morgens, mittags oder nachts
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 8)
+	_main_box.add_child(trow)
+	var group := ButtonGroup.new()
+	for i in Gfx.TIME_NAMES.size():
+		var tb := _button(Gfx.TIME_NAMES[i], func():
+			GameSettings.time_of_day = i
+			Gfx.apply_time(i), 22)
+		tb.toggle_mode = true
+		tb.button_group = group
+		var on := StyleBoxFlat.new()
+		on.bg_color = Color(0.22, 0.3, 0.45)
+		on.border_color = Color(1, 0.8, 0.3)
+		on.set_border_width_all(3)
+		on.set_corner_radius_all(8)
+		tb.add_theme_stylebox_override("pressed", on)
+		tb.add_theme_color_override("font_pressed_color", Color(1, 0.85, 0.35))
+		tb.button_pressed = GameSettings.time_of_day == i
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trow.add_child(tb)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_main_box.add_child(row)

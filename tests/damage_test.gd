@@ -15,10 +15,9 @@ func _process(_d: float) -> bool:
 			main.save.repair_packs = 0
 			main.car.damage = 80.0
 		20:
-			if not main.car._hurt_smoke_heavy.emitting:
-				fails.append("kein dichter Rauch bei 80 %")
-			if main.car._hurt_smoke_heavy.amount < 1:
-				fails.append("Rauch kaputt")
+			main.car._update_damage_look()
+			if absf(float(main.car._paint.get_shader_parameter("damage")) - 0.8) > 0.01:
+				fails.append("Beulen-Stärke stimmt nicht")
 			# Paket einsammeln
 			var pk: Node3D = main.packs._packs[0]
 			main.car.global_position = pk.global_position

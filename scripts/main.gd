@@ -417,7 +417,7 @@ func _process(_delta: float) -> void:
 func _on_car_damaged(amount: float) -> void:
 	save.damage[car.model_id] = car.damage
 	if car.damage > 50.0 and car.damage - amount <= 50.0:
-		hud.show_toast("Schwerer Schaden: Das Auto raucht. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
+		hud.show_toast("Schwerer Schaden: Das Auto ist verbeult. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
 	elif amount > 6.0:
 		hud.show_toast("Rums! Schaden %d %%" % int(car.damage), 1.5, Color(1, 0.6, 0.3))
 	save.save_game()

@@ -144,7 +144,7 @@ func _ready() -> void:
 func _build_body() -> void:
 	var m := CarData.get_model(model_id)
 	# 3D-Modell laden (Kenney Car Kit, CC0) und auf die Länge aus CarData bringen
-	var scene: Node3D = load(CarModel.car_path(is_player or high_detail)).instantiate()
+	var scene: Node3D = load(CarModel.car_path(m.mesh, is_player or high_detail)).instantiate()
 	var real := CarModel.is_real(scene)
 	var box := CarModel.aabb(scene)
 	var sc: float = m.size.z / box.size.z

@@ -1,4 +1,15 @@
-# Automodell
+# Automodelle
+
+## Alltagsautos (`real/`)
+
+Erfundene Autos aus **OpenX Assets** von Dogan Ulus (https://github.com/vevalabs/openx-assets),
+Modelle von **Daniel Zhabotinsky** (https://sketchfab.com/DanielZhabotinsky).
+
+- Lizenz: MPL-2.0 (Aufbereitung, Text in `real/LICENSE-MPL-2.0.txt`, Quellform: Repository oben) und CC BY 4.0 (Modelle)
+- Geändert für Fast and Life: Ausrichtung, Meshes je Material zusammengefasst, Räder als eigene Teile,
+  Leuchten als eigene Materialien, Schrift auf den Nummernschildern entfernt. Skript: `tools/build_openx_cars.gd`.
+
+## Supersportwagen
 
 `concept.glb` und `concept_lite.glb` sind aus **Car Concept** aus den Khronos glTF Sample Assets aufbereitet
 (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept).

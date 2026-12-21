@@ -9,7 +9,11 @@ const START_MONEY := 3000
 ## Für automatische Tests: nichts laden und nichts speichern
 static var disabled := false
 
-var money := START_MONEY
+## Kontostand: nie unter 0. Strafen, Abschleppen usw. ziehen höchstens ab, was da ist;
+## ein alter Spielstand im Minus wird beim Laden auf 0 gesetzt.
+var money: int = START_MONEY:
+	set(v):
+		money = maxi(v, 0)
 var owned: Array = ["pico"]
 var current := "pico"
 var best_lap := -1.0

@@ -1104,7 +1104,7 @@ func _on_car_exploded() -> void:
 		return
 	var id := dead.model_id
 	var cost := maxi(500, int(CarData.get_model(id).price * 0.1))
-	save.money = maxi(save.money - cost, -50000)
+	save.money -= cost
 	save.damage[id] = 40.0
 	save.fuel[id] = 10.0
 	save.save_game()

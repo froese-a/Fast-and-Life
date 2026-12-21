@@ -213,6 +213,62 @@ func _process(_d: float) -> bool:
 			for gp in gates:
 				if Terrain.depth(gp.x, gp.z) < 1.0:
 					fails.append("Boje nicht im Wasser")
+		232:
+			# Fußgänger anfahren
+			main.crime.set_wanted(0)
+			m.daily().tasks = [
+				{"id": "ped_hit", "target": 1, "progress": 0.0, "done": false, "reward": {"money": 300}},
+				{"id": "jump_far", "target": 15, "progress": 0.0, "done": false, "reward": {"money": 300}},
+				{"id": "jump_m", "target": 40, "progress": 0.0, "done": false, "reward": {"money": 300}},
+			]
+			var ped: Dictionary = {}
+			for pp in main.pedestrians.people:
+				if pp.has("pos") and (pp.node as Node3D).visible:
+					ped = pp
+					break
+			if ped.is_empty():
+				fails.append("kein Fußgänger da")
+			else:
+				var pos: Vector3 = ped.pos
+				main.car.place_at(pos + Vector3(0, 0, -1.0), Vector3(0, 0, 1))
+				main.car.global_position = Vector3(pos.x, main.car.global_position.y, pos.z)
+				main.car.linear_velocity = Vector3(0, 0, 12)
+				if not main.pedestrians._hit_by(main.car, pos):
+					fails.append("Treffer nicht erkannt")
+				main.pedestrians._knock(ped, main.car)
+		236:
+			if main.crime.wanted < 1:
+				fails.append("keine Fahndung nach dem Anfahren")
+			if not m.tasks()[0].done:
+				fails.append("Aufgabe Fußgänger anfahren zählt nicht")
+			# Sprungweite und Stunt-Mission
+			m.active = {}
+			main.crime.set_wanted(0)
+			Rewards.data(main.save).done.append_array(["s_desert", "s_escape"])
+			m._refresh_givers()
+			var gs := _giver("s_stunt")
+			if gs.is_empty():
+				fails.append("Stunt-Mission fehlt")
+			else:
+				m.accept(gs)
+				m._on_jump(12.0)
+				m._on_jump(28.0)
+				if not m.active.is_empty():
+					fails.append("Stunt-Mission nicht geschafft")
+			if not m.tasks()[1].done or not m.tasks()[2].done:
+				fails.append("Sprung-Aufgaben zählen nicht")
+			if int(Rewards.data(main.save).get("best_jump", 0)) != 28:
+				fails.append("weitester Sprung nicht gemerkt")
+			# Chaos-Mission
+			var gc := _giver("s_chaos")
+			if gc.is_empty():
+				fails.append("Chaos-Mission fehlt")
+			else:
+				m.accept(gc)
+				for k in 4:
+					m._on_knocked(Vector3.ZERO, 50.0)
+				if not m.active.is_empty() or not Rewards.has_paint(main.save, "candy"):
+					fails.append("Chaos-Mission nicht geschafft")
 		240:
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()

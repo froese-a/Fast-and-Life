@@ -127,6 +127,8 @@ func _ready() -> void:
 	pedestrians.main = self
 	pedestrians.player = car
 	add_child(pedestrians)
+	# Fußgänger angefahren: die Polizei sucht dich
+	pedestrians.knocked.connect(func(_p, _s): crime.set_wanted(maxi(crime.wanted, 1)))
 
 	race = Race.new()
 	race.track = track

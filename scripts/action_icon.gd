@@ -271,6 +271,14 @@ func _draw() -> void:
 			_circle(50, 40, 20)
 			_poly([Vector2(32, 48), Vector2(68, 48), Vector2(50, 82)])
 			_circle(50, 40, 8, hole)
+		"ped":
+			# Fußgänger
+			_circle(50, 22, 9)
+			_line([Vector2(50, 34), Vector2(50, 58)], 9)
+			_line([Vector2(50, 38), Vector2(36, 52)], 6)
+			_line([Vector2(50, 38), Vector2(64, 52)], 6)
+			_line([Vector2(50, 58), Vector2(40, 82)], 7)
+			_line([Vector2(50, 58), Vector2(60, 82)], 7)
 		"gift":
 			_rect(20, 44, 80, 82)
 			_rect(16, 34, 84, 46)

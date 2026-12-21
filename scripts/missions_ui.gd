@@ -77,7 +77,11 @@ func refresh() -> void:
 		"Alle 3 geschafft: Tagesbonus" + ("  (erhalten)" if d.get("bonus", false) else ""),
 		Rewards.describe(bonus_r) + ("   ·   Serie: %d %s" % [s, "Tag" if s == 1 else "Tage"] if s > 0 else ""))
 	left.add_child(brow)
-	var hint := _small("Neue Aufgaben gibt es jeden Tag um Mitternacht.", Color(0.6, 0.62, 0.7))
+	var best := float(Rewards.data(missions.save).get("best_jump", 0.0))
+	var hint_text := "Neue Aufgaben gibt es jeden Tag um Mitternacht."
+	if best > 0.0:
+		hint_text += "   Weitester Sprung: %d m" % int(round(best))
+	var hint := _small(hint_text, Color(0.6, 0.62, 0.7))
 	left.add_child(hint)
 	# ---- Belohnungen
 	_title(left, "Deine Belohnungen", "gift")

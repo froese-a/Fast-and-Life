@@ -16,6 +16,7 @@ extends Node3D
 signal changed                      ## Fortschritt oder Mission hat sich geändert
 signal rewarded(r: Dictionary)      ## Belohnung bekommen (Münz-Effekt im HUD)
 signal failed                        ## Mission gescheitert
+signal jumped(meters: float)         ## Sprung mit dem Auto gelandet (Weite fürs HUD)
 
 const STORY_COLOR := Color(1.0, 0.78, 0.2)
 const JOB_COLOR := Color(0.3, 0.85, 1.0)
@@ -53,6 +54,10 @@ const DAILY := [
 	["mine", "offroad", "Fahre zum Bergwerk", 1, 1, 1, 600, "mine"],
 	["drift_s", "stunt", "Drifte insgesamt %s Sekunden", 15, 45, 5, 22, "drift"],
 	["jump", "stunt", "Spring %s mal mit dem Auto durch die Luft", 2, 5, 1, 160, "jump"],
+	["jump_m", "stunt", "Spring mit dem Auto insgesamt %s m weit", 50, 150, 25, 9, "jump"],
+	["jump_far", "stunt", "Schaffe einen Sprung über %s m", 15, 35, 5, 35, "jump"],
+	["ped_hit", "chaos", "Fahr %s Fußgänger an", 2, 6, 1, 150, "ped"],
+	["ped_hit_fast", "chaos", "Fahr einen Fußgänger mit über %s km/h an", 40, 80, 10, 12, "ped"],
 	["top_speed", "stunt", "Erreiche %s km/h", 120, 180, 20, 4, "speed"],
 	["reverse_m", "stunt", "Fahre %s m rückwärts", 150, 400, 50, 2.5, "car"],
 	["garage_spend", "car", "Gib %s $ in der Turbo Garage aus", 1000, 4000, 500, 0.25, "garage"],
@@ -82,6 +87,12 @@ const STORY := [
 	{"id": "s_escape", "title": "Die große Flucht", "giver": "Unbekannter Anrufer", "type": "escape", "icon": "wanted",
 		"desc": "Du startest mit 3 Sternen. Häng die Polizei ab, ohne erwischt zu werden.",
 		"at": ["node", 11, 2], "stars": 3, "reward": {"money": 2500, "paint": "gold"}},
+	{"id": "s_stunt", "title": "Stunt-Show", "giver": "Desert Stunt Team", "type": "jump", "icon": "jump",
+		"desc": "Fahr zum Stunt-Park und schaffe einen Sprung über 20 m.",
+		"at": ["node", 8, 1], "meters": 20.0, "reward": {"money": 2200, "glow": "yellow"}},
+	{"id": "s_chaos", "title": "Chaos auf dem Strip", "giver": "Unbekannter Anrufer", "type": "chaos", "icon": "ped",
+		"desc": "Fahr in 90 Sekunden 4 Fußgänger an. Die Polizei kommt sofort.",
+		"at": ["node", 10, 5], "count": 4, "limit": 90.0, "reward": {"money": 2800, "paint": "candy"}},
 	{"id": "s_boat", "title": "Bootsrennen am See", "giver": "Bootsverleih", "type": "boat", "icon": "boat",
 		"desc": "Steig in das Leihboot und fahr durch alle Bojen, bevor die Zeit abläuft.",
 		"at": ["lake", 1], "lake": 1, "reward": {"money": 2500, "coupon": {"kind": "dealer", "pct": 15}}},
@@ -141,6 +152,7 @@ var _exchange_open := false
 var _prev_savings := 0.0
 var _driven := {}             ## Auto -> Meter heute (für "verschiedene Autos")
 var _off_ride := 0.0          ## Bootsrennen: Zeit außerhalb des Boots
+var _takeoff := Vector3.ZERO  ## Absprungstelle des Autos
 
 
 func _ready() -> void:
@@ -156,6 +168,7 @@ func _ready() -> void:
 	main.race.finished.connect(_on_race_finished)
 	main.stvo.fined.connect(_on_fined)
 	main.market.traded.connect(_on_traded)
+	main.pedestrians.knocked.connect(_on_knocked)
 	_refresh_givers()
 
 
@@ -598,10 +611,14 @@ func _track(delta: float) -> void:
 			if w.is_in_contact():
 				air = false
 		if air and car.linear_velocity.length() > 5.0:
+			if _air == 0.0:
+				_takeoff = p
 			_air += delta
 		else:
 			if _air > 0.6:
 				_add("jump", 1)
+				var meters := Vector2(p.x - _takeoff.x, p.z - _takeoff.z).length()
+				_on_jump(meters)
 			_air = 0.0
 		# Tanken: Tank wird an der Tankstelle voller
 		if car.fuel > _last_fuel + 1.0 and main.fuel.near(p):
@@ -700,6 +717,33 @@ func _on_race_finished(place: int, _prize: int) -> void:
 			_fail()
 
 
+## Gelandet: Weite zählen, weitesten Sprung merken, Stunt-Mission prüfen
+func _on_jump(meters: float) -> void:
+	_add("jump_m", meters)
+	_set_max("jump_far", meters)
+	var q := Rewards.data(save)
+	if meters > float(q.get("best_jump", 0.0)):
+		q["best_jump"] = meters
+		_dirty = true
+	if meters >= 5.0:
+		jumped.emit(meters)
+	if active.get("type", "") == "jump" and meters >= float(active.meters):
+		_complete()
+
+
+func _on_knocked(_pos: Vector3, speed_kmh: float) -> void:
+	_add("ped_hit", 1)
+	_set_max("ped_hit_fast", speed_kmh)
+	match String(active.get("type", "")):
+		"chaos":
+			active["hits"] = int(active.get("hits", 0)) + 1
+			changed.emit()
+			if active.hits >= int(active.count):
+				_complete()
+		"stvo", "taxi":
+			_fail()
+
+
 func _on_fined(_text: String, amount: int, _points: int) -> void:
 	if amount <= 0:
 		return
@@ -768,6 +812,10 @@ func accept(g: Dictionary) -> void:
 			_set_target(_place(["building", "casino"], true))
 		"race":
 			_set_target(main.race_zone)
+		"jump":
+			_set_target(_place(["building", "stunt"], true))
+		"chaos":
+			active["hits"] = 0
 	changed.emit()
 
 
@@ -827,6 +875,11 @@ func _update_active(delta: float) -> void:
 					_complete()
 				elif active.t > active.limit:
 					_fail()
+		"chaos":
+			if active.t > active.limit:
+				_fail()
+		"jump":
+			active.t = 0.0
 		"theft":
 			active.t = 0.0
 			if main.crime.stolen_car == null and fmod(Time.get_ticks_msec() / 1000.0, 3.0) < delta:

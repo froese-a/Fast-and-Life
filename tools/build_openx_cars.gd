@@ -7,6 +7,7 @@ extends SceneTree
 ## - Front zeigt nach +Z, links ist +X (wie bei den anderen Automodellen)
 ## - Karosserie je Material zu einem Mesh zusammengefasst ("chassis")
 ## - Räder als eigene Knoten "wheel-front-left" usw. mit Drehpunkt in der Radmitte
+## - Bremssättel als eigenes Mesh "caliper" im Radknoten (dreht sich nicht mit)
 ## - Lack heißt "Paint", Bremslichter "Brakelight", Blinker "Signallight", Scheinwerfer "Headlight"
 
 const NAMES := ["generic_compact_2007", "generic_hatchback_2007", "generic_hatchback_2011", "generic_sedan_1990",
@@ -79,13 +80,19 @@ func _build(src_root: Node3D) -> Node3D:
 		wn.name = "wheel-%s-%s" % ["front" if front else "back", side]
 		wn.position = c
 		root.add_child(wn)
-		var moved := []
+		var spin := []
+		var still := []
 		for e in parts:
-			moved.append([e[0], Transform3D(Basis(), -c) * fix * e[1]])
+			(still if e[2] else spin).append([e[0], Transform3D(Basis(), -c) * fix * e[1]])
 		var wmi := MeshInstance3D.new()
 		wmi.name = "tire"
-		wmi.mesh = _merge(moved, Transform3D())
+		wmi.mesh = _merge(spin, Transform3D())
 		wn.add_child(wmi)
+		if not still.is_empty():
+			var cmi := MeshInstance3D.new()
+			cmi.name = "caliper"
+			cmi.mesh = _merge(still, Transform3D())
+			wn.add_child(cmi)
 	for c in root.get_children():
 		_own(c, root)
 	return root
@@ -97,7 +104,8 @@ func _own(n: Node, owner_node: Node) -> void:
 		_own(c, owner_node)
 
 
-func _collect(n: Node, xf: Transform3D, wheel: String, wheels: Dictionary, body: Array) -> void:
+## still: Teil hängt nur am Lenk-Knoten (Bremssattel), dreht sich also nicht mit dem Rad
+func _collect(n: Node, xf: Transform3D, wheel: String, wheels: Dictionary, body: Array, still := false) -> void:
 	for c in n.get_children():
 		var t := xf
 		if c is Node3D:
@@ -106,15 +114,18 @@ func _collect(n: Node, xf: Transform3D, wheel: String, wheels: Dictionary, body:
 		if nm.begins_with("Grp_Eyepoint"):
 			continue
 		var w := wheel
+		var st := still
+		if wheel != "" and nm.begins_with("Grp_Wheel_Steering_"):
+			st = not nm.contains("Rotating")
 		if wheel == "" and nm.begins_with("Grp_Wheel_") and not nm.contains("Steering"):
 			w = nm
 			wheels[w] = {"center": t.origin, "parts": []}
 		if c is MeshInstance3D and c.mesh:
 			if w != "":
-				wheels[w].parts.append([c, t])
+				wheels[w].parts.append([c, t, st])
 			else:
 				body.append([c, t])
-		_collect(c, t, w, wheels, body)
+		_collect(c, t, w, wheels, body, st)
 
 
 func _merge(list: Array, fix: Transform3D) -> ArrayMesh:

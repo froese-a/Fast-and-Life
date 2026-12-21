@@ -8,6 +8,9 @@ extends SceneTree
 ## - Khronos-Logos und -Schriftzüge entfernt (die Marken sind nicht Teil der Lizenz)
 ## - Teile, die man nie sieht, entfernt (Motorraum, Scheibenwischer, Pedale ...)
 ## - Räder als eigene Knoten "wheel-front-left" usw. mit Drehpunkt in der Radmitte
+## - Vorderräder sind im Original 30° eingeschlagen: sie werden geradegestellt
+##   (sonst eiern sie, wenn sie sich drehen)
+## - Bremssättel als eigenes Mesh "caliper" im Radknoten (dreht sich nicht mit)
 ## - Front zeigt nach +Z wie bei den anderen Automodellen
 
 const OUT := "res://assets/models/cars/concept.glb"
@@ -18,6 +21,8 @@ const DROP := ["BodyWindshieldWipers", "BodyWindshieldWipersBase", "License Plat
 	"Engine", "Axles", "BodyHoodInterior01", "BodyHoodInterior02", "BodyHoodUnder", "InteriorRearHatch",
 	"InteriorRearPanels", "InteriorPedalAccel", "InteriorPedalAccelArm", "InteriorPedalBrake",
 	"InteriorPedalBrakeArm", "InteriorFloormats", "InteriorCage"]
+var _wheel_xf := {}   # Radname -> Welttransform des Radknotens im Original
+
 ## In der leichten Version zusätzlich weg (Innenraum und Bremsen)
 const DROP_LITE_PREFIX := ["Interior", "BrakePad", "BrakeDisc", "Handle", "Gasket"]
 
@@ -100,6 +105,7 @@ func _build(src_root: Node3D, lite: bool) -> Node3D:
 	# Alle Meshes mit Welttransform einsammeln: Räder getrennt, der Rest ist Karosserie
 	var wheels := {}      # Name -> Array von [MeshInstance3D, Transform3D]
 	var body := []
+	_wheel_xf.clear()
 	_collect(src_root, Transform3D(), "", wheels, body, lite)
 	# Front nach +Z drehen
 	var fl := _center(wheels.get("WheelFrontL", []))
@@ -115,21 +121,32 @@ func _build(src_root: Node3D, lite: bool) -> Node3D:
 	root.add_child(bmi)
 	var radius := 0.35
 	var names := {"WheelFrontL": "wheel-front-left", "WheelFrontR": "wheel-front-right", "WheelRearL": "wheel-back-left", "WheelRearR": "wheel-back-right"}
+	var ref := {"WheelFrontL": "WheelRearL", "WheelFrontR": "WheelRearR"}
 	for k in wheels:
-		var c := fix * _center(wheels[k])
-		var box := _box(wheels[k])
-		radius = box.size.y * 0.5
+		# Radknoten des Originals: Drehachse ist seine X-Achse.
+		# Vorderräder bekommen die Lage des Hinterrads derselben Seite (geradeaus).
+		var wx: Transform3D = _wheel_xf[k]
+		var straight: Basis = (_wheel_xf[ref[k]] as Transform3D).basis if ref.has(k) else wx.basis
+		var c: Vector3 = fix * wx.origin
+		var to_local := Transform3D(fix.basis * straight, Vector3.ZERO) * wx.affine_inverse()
 		var wn := Node3D.new()
 		wn.name = names.get(k, k)
 		wn.position = c
 		root.add_child(wn)
-		var parts := []
+		var spin := []
+		var still := []
 		for e in wheels[k]:
-			parts.append([e[0], Transform3D(Basis(), -c) * fix * e[1]])
+			(still if String(e[0].name).contains("BrakePad") else spin).append([e[0], to_local * e[1]])
 		var wmi := MeshInstance3D.new()
 		wmi.name = "tire"
-		wmi.mesh = _merge(parts, Transform3D())
+		wmi.mesh = _merge(spin, Transform3D())
+		radius = wmi.mesh.get_aabb().size.y * 0.5
 		wn.add_child(wmi)
+		if not still.is_empty():
+			var cmi := MeshInstance3D.new()
+			cmi.name = "caliper"
+			cmi.mesh = _merge(still, Transform3D())
+			wn.add_child(cmi)
 	root.set_meta("wheel_radius", radius)
 	for c in root.get_children():
 		_own(c, root)
@@ -153,6 +170,7 @@ func _collect(n: Node, xf: Transform3D, wheel: String, wheels: Dictionary, body:
 		if String(c.name).begins_with("Wheel") and wheel == "":
 			w = String(c.name)
 			wheels[w] = []
+			_wheel_xf[w] = t
 		if c is MeshInstance3D and c.mesh:
 			if w != "":
 				wheels[w].append([c, t])

@@ -70,6 +70,7 @@ func _ready() -> void:
 	deco.track = track
 	deco.city = city
 	add_child(deco)
+	Gfx.upgrade(self)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -284,49 +285,7 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 # ---------------------------------------------------------------- Welt
 
 func _build_environment() -> void:
-	# Abendstimmung über der Wüste: tiefe Sonne, warmes Licht, Neon leuchtet
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.16, 0.22, 0.48)
-	sky_mat.sky_horizon_color = Color(0.98, 0.58, 0.38)
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_horizon_color = Color(0.85, 0.55, 0.38)
-	sky_mat.ground_bottom_color = Color(0.35, 0.24, 0.2)
-	sky_mat.sun_angle_max = 25.0
-	sky_mat.sun_curve = 0.08
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.58, 0.7)
-	env.ambient_light_energy = 1.1
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.1
-	env.tonemap_white = 6.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.92, 0.62, 0.45)
-	env.fog_density = 0.0016
-	env.fog_sky_affect = 0.25
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-32), deg_to_rad(-140), 0)
-	sun.light_color = Color(1.0, 0.74, 0.5)
-	sun.light_energy = 1.25
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
-	sun.directional_shadow_max_distance = 140.0
-	add_child(sun)
+	Gfx.build_environment(self)
 
 
 func _build_ground() -> void:
@@ -335,22 +294,7 @@ func _build_ground() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(size, size)
 	mi.mesh = pm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.74, 0.55, 0.38)
-	mat.roughness = 1.0
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.05
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	tex.noise = noise
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.82, 0.8, 0.78))
-	ramp.set_color(1, Color(1.0, 1.0, 1.0))
-	tex.color_ramp = ramp
-	mat.albedo_texture = tex
-	mat.uv1_scale = Vector3(size / 12.0, size / 12.0, 1)
+	var mat := Gfx.surface_material(false, Color(0.74, 0.58, 0.42), true)
 	mi.material_override = mat
 	add_child(mi)
 

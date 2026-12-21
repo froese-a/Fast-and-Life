@@ -113,6 +113,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
 | `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
+| `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |

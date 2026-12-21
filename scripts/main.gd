@@ -31,6 +31,9 @@ var packs: RepairPacks
 var start_menu: StartMenu
 var menu_cam: Camera3D
 var menu_person: Node3D
+## Startmenü offen, Spiel wird angehalten, sobald das Auto auf den Rädern steht
+var _menu_pause_pending := false
+var _menu_settle_t := 0.0
 var _menu_t := 0.0
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
@@ -682,6 +685,8 @@ func _on_select(id: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _menu_pause_pending:
+		_settle_for_menu(delta)
 	if not race.is_active():
 		_update_laps(delta)
 
@@ -901,14 +906,35 @@ func _open_start_menu() -> void:
 	start_menu.play_with_help.connect(_start_normal.bind(true))
 	start_menu.play_practice.connect(_start_practice)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
+	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	add_child(start_menu)
 	menu_cam = Camera3D.new()
 	add_child(menu_cam)
 	menu_cam.current = true
 	start_menu.orbit_cam = menu_cam
 	start_menu.orbit_center = _menu_center
-	get_tree().paused = true      # Spiel anhalten: Polizei, Verkehr und Uhr stehen still
+	# Spiel anhalten (Polizei, Verkehr und Uhr stehen still), aber erst wenn das Auto
+	# gelandet ist: es wird beim Platzieren etwas über dem Boden abgesetzt.
+	_menu_settle_t = 0.0
+	_menu_pause_pending = not _car_landed()
+	if not _menu_pause_pending:
+		get_tree().paused = true
 	_rebuild_menu_person()
+
+
+func _car_landed() -> bool:
+	return on_foot or car.front_wheels.is_empty() or (car.front_wheels[0].is_in_contact() and car.rear_wheels[0].is_in_contact())
+
+
+func _settle_for_menu(delta: float) -> void:
+	if start_menu == null:
+		_menu_pause_pending = false
+		return
+	_menu_settle_t += delta
+	if (_car_landed() and _menu_settle_t > 0.3) or _menu_settle_t > 2.0:
+		_menu_pause_pending = false
+		get_tree().paused = true
+		_rebuild_menu_person()
 
 
 func _rebuild_menu_person() -> void:
@@ -955,6 +981,7 @@ func _start_practice() -> void:
 
 func _close_start_menu(show_help: bool) -> void:
 	get_tree().paused = false
+	_menu_pause_pending = false
 	GameSettings.save_settings()
 	if start_menu:
 		start_menu.queue_free()

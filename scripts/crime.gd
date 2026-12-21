@@ -106,10 +106,22 @@ func steal(target: Car, alarm_triggered: bool) -> void:
 	var alarm: bool = alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35
 	if alarm:
 		set_wanted(1)
-		message.emit("Alarm! Die Polizei sucht dich. Häng sie ab und fahr zum Hehler.", Color(1, 0.35, 0.3))
 	else:
-		message.emit("Geknackt! Bring den %s zum Hehler (Schrottplatz)." % CarData.full_name(target.model_id), Color(0.5, 1, 0.55))
+		route_to_fence()
 	_spawn_parked()
+
+
+## Navi zum Hehler starten (geklautes Auto, keine Fahndung)
+func route_to_fence() -> void:
+	if nav == null:
+		return
+	for b in city.buildings:
+		if b.kind == "fence":
+			var rc: Vector2 = b.rect.get_center()
+			var rad: float = maxf(b.rect.size.x, b.rect.size.y) * 0.5 + 12.0
+			nav.set_target(Vector3(rc.x, 0, rc.y), b.name, rad)
+			message.emit("Route zu %s" % b.name, Color(0.5, 1, 0.55))
+			return
 
 
 ## Beim Hehler abgeben: Geld je nach Wert und Schaden
@@ -186,7 +198,6 @@ func _physics_process(delta: float) -> void:
 	var level_by_time := 1 + int(_wanted_time / 40.0)
 	if level_by_time > wanted and wanted < 4:
 		set_wanted(mini(level_by_time, 4))
-		message.emit("Fahndungsstufe %d!" % wanted, Color(1, 0.35, 0.3))
 	# Abhängen: kein Streifenwagen in der Nähe
 	var nearest := INF
 	for c in cops:
@@ -203,7 +214,8 @@ func _physics_process(delta: float) -> void:
 		_out_of_sight += delta
 		if _out_of_sight > 6.0 + wanted * 3.0:
 			set_wanted(0)
-			message.emit("Abgehängt! Die Polizei hat dich verloren.", Color(0.5, 1, 0.55))
+			if stolen_car != null:
+				route_to_fence()
 			return
 	else:
 		_out_of_sight = 0.0

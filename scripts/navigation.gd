@@ -6,7 +6,11 @@ extends Node3D
 
 signal arrived
 
-const RIBBON_WIDTH := 1.6
+const RIBBON_WIDTH := 2.4
+const RIBBON_LEN := 260.0       ## so weit voraus wird die Linie auf der Straße gezeichnet
+const RIBBON_STEP := 2.0
+const CORNER_R := 7.0           ## Abbiegungen werden zu Bögen
+const LANE_OFFSET := 3.0        ## Linie liegt auf der rechten Fahrspur
 const ARRIVE_DIST := 14.0
 var arrive_radius := ARRIVE_DIST
 
@@ -23,7 +27,7 @@ var _nodes: Array[Vector3] = []
 var _adj: Array = []            # pro Knoten: Array von [Nachbar, Länge, Kante]
 var _gedges: Array = []         # {a, b, pts (PackedVector3Array), cum, len}
 var _ribbon: MeshInstance3D
-var _ribbon_mat: StandardMaterial3D
+var _ribbon_mat: ShaderMaterial
 var _timer := 0.0
 
 
@@ -31,11 +35,11 @@ func _ready() -> void:
 	_build_graph()
 	_ribbon = MeshInstance3D.new()
 	_ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ribbon_mat = StandardMaterial3D.new()
-	_ribbon_mat.albedo_color = Color(0.2, 1.0, 0.35, 0.75)
-	_ribbon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ribbon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ribbon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ribbon_mat = ShaderMaterial.new()
+	_ribbon_mat.shader = preload("res://scripts/nav_ribbon.gdshader")
+	_ribbon_mat.set_shader_parameter("view_len", RIBBON_LEN)
+	_ribbon_mat.render_priority = 1
+	_ribbon.material_override = _ribbon_mat
 	add_child(_ribbon)
 
 
@@ -257,32 +261,140 @@ func _recalc() -> void:
 
 
 func _build_ribbon() -> void:
-	if route.size() < 2:
+	_ribbon.visible = GameSettings.show_nav_line
+	if route.size() < 2 or not GameSettings.show_nav_line:
 		_ribbon.mesh = null
 		return
+	# Gesamtlänge (für "Meter bis zum Ziel", damit die Pfeile beim Neuberechnen nicht springen)
+	var total := 0.0
+	for k in range(1, route.size()):
+		total += route[k - 1].distance_to(route[k])
+	var pts := _ribbon_points()
+	if pts.size() < 2:
+		_ribbon.mesh = null
+		return
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var normals := _point_rights(pts)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pts: Array[Vector3] = []
-	# Punkte gleichmäßig verteilen, damit die Linie dem Boden folgt
-	for k in range(1, route.size()):
-		var a := route[k - 1]
-		var b := route[k]
-		var steps := maxi(1, int(a.distance_to(b) / 4.0))
-		for m in steps:
-			pts.append(a.lerp(b, float(m) / steps))
-	pts.append(route[route.size() - 1])
-	for k in range(1, pts.size()):
-		var a := pts[k - 1]
-		var b := pts[k]
-		var dir := (b - a)
-		if dir.length() < 0.01:
+	var s_along := 0.0
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	var prev_s := 0.0
+	for k in pts.size():
+		var p := pts[k]
+		if k > 0:
+			s_along += pts[k - 1].distance_to(p)
+		var right: Vector3 = normals[k]
+		var c := p
+		c.y = _ground_y(space, c) + 0.08
+		var l := c - right * RIBBON_WIDTH * 0.5
+		var r := c + right * RIBBON_WIDTH * 0.5
+		if k > 0:
+			var w0 := total - prev_s
+			var w1 := total - s_along
+			for v in [[prev_l, 0.0, w0, prev_s], [prev_r, 1.0, w0, prev_s], [r, 1.0, w1, s_along],
+					[prev_l, 0.0, w0, prev_s], [r, 1.0, w1, s_along], [l, 0.0, w1, s_along]]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(v[1], v[2]))
+				st.set_uv2(Vector2(v[3], 0.0))
+				st.add_vertex(v[0])
+		prev_l = l
+		prev_r = r
+		prev_s = s_along
+	_ribbon.mesh = st.commit()
+
+
+func _point_rights(pts: Array[Vector3]) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for k in pts.size():
+		var tan := pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]
+		tan.y = 0.0
+		out.append(tan.normalized().cross(Vector3.UP) if tan.length() > 0.001 else (out[-1] if out.size() > 0 else Vector3.RIGHT))
+	return out
+
+
+## Linie: vom Auto in einem Bogen auf die rechte Spur der Route, Ecken als Bögen,
+## gleichmäßige Punkte, höchstens RIBBON_LEN lang
+func _ribbon_points() -> Array[Vector3]:
+	var start := route[0]
+	# Straßenmitte neben dem Auto, dann weiter wie die Route
+	var mid := route.slice(1)
+	var sn := _snap(start)
+	var snap: Vector3 = _point(sn.e, sn.s)
+	snap.y = 0.0
+	if snap.distance_to(mid[0]) > 1.0:
+		mid.insert(0, snap)
+	var center := _round_and_sample(mid, RIBBON_LEN + 20.0)
+	if center.size() < 2:
+		return center
+	var rights := _point_rights(center)
+	var lane: Array[Vector3] = []
+	for k in center.size():
+		lane.append(center[k] + rights[k] * LANE_OFFSET)
+	# Die ersten Meter überspringen und vom Auto aus weich einfädeln
+	var join := 0
+	while join < lane.size() - 1 and lane[join].distance_to(start) < 10.0:
+		join += 1
+	var out: Array[Vector3] = []
+	var a := start
+	var b := lane[join]
+	var ctrl := a.lerp(b, 0.5)
+	if join + 1 < lane.size():
+		ctrl = b - (lane[join + 1] - b).normalized() * a.distance_to(b) * 0.5
+	var steps := maxi(2, int(a.distance_to(b) / RIBBON_STEP))
+	for m in steps:
+		var t := float(m) / steps
+		out.append(a.lerp(ctrl, t).lerp(ctrl.lerp(b, t), t))
+	out.append_array(lane.slice(join))
+	return out
+
+
+func _round_and_sample(path: PackedVector3Array, max_len: float) -> Array[Vector3]:
+	var route := path
+	if route.size() < 2:
+		return []
+	var corner: Array[Vector3] = [route[0]]
+	for k in range(1, route.size() - 1):
+		var p := route[k]
+		var d0 := route[k - 1].distance_to(p)
+		var d1 := p.distance_to(route[k + 1])
+		if d0 < 0.01 or d1 < 0.01:
 			continue
-		var right := dir.normalized().cross(Vector3.UP) * RIBBON_WIDTH * 0.5
-		var y := Vector3.UP * 0.09
-		var quad := [a - right + y, a + right + y, b + right + y, a - right + y, b + right + y, b - right + y]
-		for v in quad:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	var mesh := st.commit()
-	_ribbon.mesh = mesh
-	_ribbon.material_override = _ribbon_mat
+		var dir0 := (p - route[k - 1]) / d0
+		var dir1 := (route[k + 1] - p) / d1
+		if dir0.dot(dir1) > 0.995:
+			corner.append(p)
+			continue
+		var r := minf(CORNER_R, minf(d0, d1) * 0.45)
+		var a := p - dir0 * r
+		var b := p + dir1 * r
+		for m in 7:
+			var t := m / 6.0
+			corner.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+	corner.append(route[route.size() - 1])
+	var out: Array[Vector3] = [corner[0]]
+	var length := 0.0
+	for k in range(1, corner.size()):
+		var a := corner[k - 1]
+		var b := corner[k]
+		var d := a.distance_to(b)
+		var steps := maxi(1, int(ceil(d / RIBBON_STEP)))
+		for m in range(1, steps + 1):
+			out.append(a.lerp(b, float(m) / steps))
+		length += d
+		if length > max_len:
+			break
+	return out
+
+
+## Höhe der Straße: Strahl nach unten (nur feste Körper), sonst Gelände
+func _ground_y(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
+	var base := maxf(Terrain.height(p.x, p.z), 0.0)
+	if space == null:
+		return base
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, base + 6.0, p.z), Vector3(p.x, base - 4.0, p.z))
+	var hit := space.intersect_ray(q)
+	if hit.is_empty() or not (hit.collider is StaticBody3D):
+		return base
+	return hit.position.y

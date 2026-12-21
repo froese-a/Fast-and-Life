@@ -24,9 +24,11 @@ var _car_label: Label
 var _sens_label: Label
 var _range_label: Label
 var _blink_button: Button
+var _navline_button: Button
 var _stvo_button: Button
 var _mode_buttons := {}
 var _on_shirt_changed: Callable
+var _on_nav_line_changed: Callable
 
 
 func _ready() -> void:
@@ -213,11 +215,23 @@ func _build_settings() -> void:
 	_blink_button.toggle_mode = false
 	_settings_box.add_child(_blink_button)
 
+	_settings_box.add_child(_heading("Navi-Linie auf der Straße"))
+	_navline_button = _button("", func():
+		GameSettings.show_nav_line = not GameSettings.show_nav_line
+		_update_labels()
+		if _on_nav_line_changed.is_valid():
+			_on_nav_line_changed.call(), 18)
+	_settings_box.add_child(_navline_button)
+
 	_settings_box.add_child(_button("Steuerung ansehen (Hilfe) und spielen", func(): play_with_help.emit(), 18))
 	_back_btn = _button("Zurück", _hide_settings, 22)
 	_back_btn.visible = false
 	_settings_scroll.get_parent().add_child(_back_btn)
 	_update_labels()
+
+
+func set_nav_line_callback(cb: Callable) -> void:
+	_on_nav_line_changed = cb
 
 
 func set_shirt_callback(cb: Callable) -> void:
@@ -235,6 +249,7 @@ func _update_labels() -> void:
 	_cam_angle_label.text = "Kamerawinkel:  %s  (%d %%)" % [tilt, int(round(GameSettings.cam_angle * 100.0))]
 	_cam_dist_label.text = "Kameraabstand:  %d %%" % int(round(GameSettings.cam_dist * 100.0))
 	_blink_button.text = "Angezeigt (im StVO-Modus immer)" if GameSettings.show_blinker else "Aus (im StVO-Modus automatisch da)"
+	_navline_button.text = "An" if GameSettings.show_nav_line else "Aus (Route nur auf Minikarte und Karte)"
 	for m in _mode_buttons:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
 	_sens_label.text = "Empfindlichkeit:  %d %%" % int(round(GameSettings.steer_sens * 100.0))

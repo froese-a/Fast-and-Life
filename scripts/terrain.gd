@@ -173,6 +173,13 @@ static func depth(x: float, z: float) -> float:
 	return maxf(WATER_Y - height(x, z), 0.0)
 
 
+## Wassertiefe für etwas an Position p: auf einer Brücke (hoch über dem Wasser) ist man trocken
+static func depth_at(p: Vector3) -> float:
+	if p.y > WATER_Y + 1.0:
+		return 0.0
+	return depth(p.x, p.z)
+
+
 static func in_pit(x: float, z: float) -> bool:
 	return Vector2(x, z).distance_to(PIT_C) < PIT_R * 1.4
 

@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 				brk = clampf(-js.y, 0.0, 1.0)
 				gas = minf(gas + absf(js.x) * 0.35, 1.0)
 	var moving := gas > 0.05 or brk > 0.05
-	swimming = Terrain.depth(global_position.x, global_position.z) > 1.0
+	swimming = Terrain.depth_at(global_position) > 1.0
 	var running := run and moving and not _tired and stamina > 0.0 and not swimming
 	if swimming:
 		var sw_run := run and moving and not _tired and stamina > 0.0

@@ -57,4 +57,4 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z).length()
 	speed_kmh = flat * 3.6
 	_phase += flat * delta * 2.6
-	PersonModel.animate(_visual, _phase, clampf(flat / 4.0, 0.0, 1.0))
+	PersonModel.animate(_visual, _phase, clampf(flat / RUN, 0.0, 1.0))

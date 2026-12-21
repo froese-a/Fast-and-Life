@@ -64,6 +64,86 @@ const MODELS := {
 		"size": Vector3(2.05, 0.42, 4.8), "cabin": Vector3(1.45, 0.4, 1.7), "cabin_z": -0.1,
 		"color": Color(0.95, 0.7, 0.15), "spoiler": true,
 	},
+	"nova_flink": {
+		"mesh": "real/hatchback_2011", "key": "",
+		"brand": "Nova", "name": "Flink", "kind": "Kleinwagen", "class": "D",
+		"price": 12000, "ps": 105, "rarity": 0, "drive": "Heck", "seats": 4,
+		"info": "Flink in der Stadt, passt in jede Parklücke.",
+		"engine": 5600.0, "top_kmh": 170.0, "mass": 1050.0,
+		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
+		"size": Vector3(1.8, 0.55, 4.0), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.45, 0.80, 0.66), "spoiler": false,
+	},
+	"crest_classic": {
+		"mesh": "real/sedan_1998", "key": "",
+		"brand": "Crest", "name": "Classic", "kind": "Limousine", "class": "D",
+		"price": 16000, "ps": 150, "rarity": 0, "drive": "Heck", "seats": 5,
+		"info": "Bequeme Limousine für jeden Tag.",
+		"engine": 6400.0, "top_kmh": 185.0, "mass": 1350.0,
+		"grip_front": 2.5, "grip_rear": 2.7, "brake": 24.0,
+		"size": Vector3(1.8, 0.55, 4.7), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.70, 0.72, 0.75), "spoiler": false,
+	},
+	"atlas_cargo": {
+		"mesh": "real/van_1992", "key": "",
+		"brand": "Atlas", "name": "Cargo", "kind": "Transporter", "class": "D",
+		"price": 19000, "ps": 140, "rarity": 0, "drive": "Heck", "seats": 3,
+		"info": "Viel Platz, wenig Kurventempo.",
+		"engine": 6600.0, "top_kmh": 165.0, "mass": 1800.0,
+		"grip_front": 2.4, "grip_rear": 2.6, "brake": 25.0,
+		"size": Vector3(1.8, 0.55, 4.8), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.13, 0.48, 0.52), "spoiler": false,
+	},
+	"kestrel_sprint": {
+		"mesh": "real/hatchback_2007", "key": "",
+		"brand": "Kestrel", "name": "Sprint", "kind": "Kompakt-Sportler", "class": "C",
+		"price": 26000, "ps": 230, "rarity": 1, "drive": "Heck", "seats": 4,
+		"info": "Kleiner Sportler mit viel Biss.",
+		"engine": 8200.0, "top_kmh": 215.0, "mass": 1150.0,
+		"grip_front": 2.7, "grip_rear": 2.9, "brake": 26.0,
+		"size": Vector3(1.8, 0.55, 4.2), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.95, 0.42, 0.08), "spoiler": false,
+	},
+	"aurora_lumen": {
+		"mesh": "real/sedan_1995", "key": "",
+		"brand": "Aurora", "name": "Lumen", "kind": "Limousine", "class": "C",
+		"price": 30000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 5,
+		"info": "Ruhig, edel und schneller als sie aussieht.",
+		"engine": 7600.0, "top_kmh": 205.0, "mass": 1400.0,
+		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
+		"size": Vector3(1.8, 0.55, 4.6), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.08, 0.30, 0.20), "spoiler": false,
+	},
+	"mesa_trail": {
+		"mesh": "real/suv_1965", "key": "",
+		"brand": "Mesa", "name": "Trail", "kind": "Geländewagen", "class": "C",
+		"price": 34000, "ps": 210, "rarity": 1, "drive": "Allrad", "seats": 5,
+		"info": "Allrad: klebt auch auf Sand und Schotter.",
+		"engine": 8000.0, "top_kmh": 190.0, "mass": 1650.0,
+		"grip_front": 2.8, "grip_rear": 2.9, "brake": 26.0,
+		"size": Vector3(1.8, 0.55, 4.6), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.78, 0.66, 0.46), "spoiler": false,
+	},
+	"marlin_s": {
+		"mesh": "real/sedan_1999", "key": "",
+		"brand": "Marlin", "name": "S", "kind": "Sportlimousine", "class": "B",
+		"price": 44000, "ps": 320, "rarity": 2, "drive": "Heck", "seats": 5,
+		"info": "Vier Türen, aber das Herz eines Sportwagens.",
+		"engine": 9800.0, "top_kmh": 235.0, "mass": 1450.0,
+		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
+		"size": Vector3(1.8, 0.55, 4.5), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.02, 0.55, 0.85), "spoiler": false,
+	},
+	"regent_royale": {
+		"mesh": "real/sedan_1994", "key": "",
+		"brand": "Regent", "name": "Royale", "kind": "Luxuslimousine", "class": "B",
+		"price": 62000, "ps": 360, "rarity": 2, "drive": "Heck", "seats": 5,
+		"info": "Luxus pur: weich gefedert und kräftig.",
+		"engine": 10200.0, "top_kmh": 240.0, "mass": 1700.0,
+		"grip_front": 2.8, "grip_rear": 3.0, "brake": 29.0,
+		"size": Vector3(1.8, 0.55, 4.4), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.42, 0.04, 0.12), "spoiler": false,
+	},
 	"police": {
 		"mesh": "real/sedan_1990", "key": "",
 		"brand": "LVPD", "name": "Interceptor", "kind": "Streifenwagen", "class": "A",
@@ -171,7 +251,8 @@ const RARITY_NAMES := ["Gewöhnlich", "Ungewöhnlich", "Selten", "Episch", "Lege
 const RARITY_COLORS := [Color(0.75, 0.75, 0.78), Color(0.35, 0.85, 0.35), Color(0.3, 0.6, 1.0), Color(0.7, 0.35, 1.0), Color(1.0, 0.72, 0.15)]
 
 ## Reihenfolge im Autohändler
-const ORDER := ["pico", "ranger", "voltline_spark", "vortex_gt", "vortex_apex", "halcyon_phantom"]
+const ORDER := ["pico", "nova_flink", "crest_classic", "atlas_cargo", "ranger", "kestrel_sprint", "aurora_lumen",
+	"mesa_trail", "voltline_spark", "marlin_s", "vortex_gt", "regent_royale", "vortex_apex", "halcyon_phantom"]
 
 
 static func get_model(id: String) -> Dictionary:

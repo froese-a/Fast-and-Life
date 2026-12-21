@@ -218,6 +218,8 @@ func _set_player_refs() -> void:
 	cam.target = avatar
 	cam.snap()
 	hud.car = car
+	if car and Gfx.night and not car.lights_on:
+		car.set_lights(true)
 	if traffic:
 		traffic.player = avatar
 	if packs:
@@ -818,8 +820,8 @@ func _open_start_menu() -> void:
 	hud.visible = false
 	start_menu = StartMenu.new()
 	start_menu.save = save
-	start_menu.play.connect(_close_start_menu.bind(false))
-	start_menu.play_with_help.connect(_close_start_menu.bind(true))
+	start_menu.play.connect(_start_normal.bind(false))
+	start_menu.play_with_help.connect(_start_normal.bind(true))
 	start_menu.play_practice.connect(_start_practice)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	add_child(start_menu)
@@ -850,10 +852,27 @@ func _menu_center() -> Vector3:
 	return avatar.global_position + (avatar.global_basis.x * 1.0 if not on_foot else Vector3.ZERO) + Vector3(0, 0.9, 0)
 
 
+## Normal "Spielen": ohne StVO-Modus (dafür gibt es "StVO Practice")
+func _start_normal(show_help: bool) -> void:
+	if save.stvo_on:
+		save.stvo_on = false
+		save.save_game()
+	_close_start_menu(show_help)
+	_apply_time()
+
+
+## Gewählte Tageszeit: Licht und Himmel, nachts Scheinwerfer an
+func _apply_time() -> void:
+	Gfx.apply_time(GameSettings.time_of_day)
+	if car:
+		car.set_lights(Gfx.night)
+
+
 func _start_practice() -> void:
 	save.stvo_on = true
 	save.save_game()
 	_close_start_menu(false)
+	_apply_time()
 	hud.show_toast("StVO Practice: Tempolimits, Ampeln und Blinker beachten!", 4.0, Color(1, 0.85, 0.3))
 
 

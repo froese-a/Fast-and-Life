@@ -588,6 +588,12 @@ func _player_toggles() -> void:
 		reset_to_track()
 
 
+func set_lights(on: bool) -> void:
+	lights_on = on
+	for s in _head_lights:
+		s.visible = on
+
+
 ## Stellt das Auto zurück auf die nächste Straße.
 func reset_to_track() -> void:
 	if roads == null:

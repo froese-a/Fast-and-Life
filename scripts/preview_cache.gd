@@ -6,10 +6,11 @@ extends Node
 var _cache := {}
 
 
-func get_preview(path: String, dist := 3.0) -> Texture2D:
+## paint: Lackfarbe (Alpha 0 = Farbe aus dem Modell)
+func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0)) -> Texture2D:
 	if path == "":
 		return null
-	var key := "%s@%s" % [path, dist]
+	var key := "%s@%s@%s" % [path, dist, paint.to_html()]
 	if _cache.has(key):
 		return _cache[key]
 	var vp := SubViewport.new()
@@ -20,6 +21,8 @@ func get_preview(path: String, dist := 3.0) -> Texture2D:
 	add_child(vp)
 	var model: Node3D = load(path).instantiate()
 	vp.add_child(model)
+	if paint.a > 0.0 and CarModel.is_real(model):
+		CarModel.real_paint(model, paint)
 	var box := CarModel.aabb(model)
 	var c := box.get_center()
 	var r := box.size.length() * 0.5

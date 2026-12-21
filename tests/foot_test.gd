@@ -7,6 +7,9 @@ var start := Vector3.ZERO
 var traffic_before := 0
 
 
+var car_start := Vector3.ZERO
+
+
 func _initialize() -> void:
 	SaveGame.disabled = true
 	main = load("res://scenes/main.tscn").instantiate()
@@ -22,10 +25,15 @@ func _process(_d: float) -> bool:
 			if not main.on_foot or main.walker == null:
 				fails.append("Aussteigen ging nicht")
 			start = main.walker.global_position
+			car_start = main.car.global_position
 			Input.action_press("gas", 1.0)
 		150:
 			Input.action_release("gas")
 			var d: float = main.walker.global_position.distance_to(start)
+			var roll: float = main.car.global_position.distance_to(car_start)
+			print("Auto gerollt: %.2f m" % roll)
+			if roll > 1.0:
+				fails.append("Auto rollt nach dem Aussteigen weg (%.1f m)" % roll)
 			print("gelaufen: %.1f m" % d)
 			if d < 4.0:
 				fails.append("Spielfigur bewegt sich nicht (%.1f m)" % d)

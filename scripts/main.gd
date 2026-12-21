@@ -1054,7 +1054,7 @@ func _exit_car() -> void:
 		car.global_position + side * (car._hw + 0.9) + Vector3.UP * 0.3)
 	car.is_player = false
 	car.ai_gas = 0.0
-	car.ai_brake = 1.0
+	car.ai_brake = 0.0   # Bremse im Stand würde den Rückwärtsgang auslösen
 	car.ai_handbrake = true
 	on_foot = true
 	cam.distance = 4.2

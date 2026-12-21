@@ -23,6 +23,7 @@ static func setup() -> void:
 	_add("door", [KEY_G], [JOY_BUTTON_RIGHT_STICK], [])
 	_add("map", [KEY_M], [JOY_BUTTON_BACK], [])
 	_add("stvo_toggle", [KEY_V], [], [])
+	_add("missions", [KEY_J], [], [])
 	_add("help", [KEY_F1, KEY_ESCAPE], [JOY_BUTTON_START], [])
 
 

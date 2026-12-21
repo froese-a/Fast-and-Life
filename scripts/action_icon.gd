@@ -199,6 +199,91 @@ func _draw() -> void:
 			_line([Vector2(43, 60), Vector2(38, 74), Vector2(40, 86)], 6.5)
 			_line([Vector2(20, 72), Vector2(20, 40)], 5)
 			_poly([Vector2(20, 28), Vector2(12, 42), Vector2(28, 42)])
+		"mission":
+			# Stern: Auftrag annehmen
+			_poly(_star(50, 52, 32, 13))
+		"courier":
+			# Paket mit Schnur
+			_poly([Vector2(20, 38), Vector2(50, 26), Vector2(80, 38), Vector2(50, 50)])
+			_poly([Vector2(20, 42), Vector2(48, 54), Vector2(48, 82), Vector2(20, 70)])
+			_poly([Vector2(52, 54), Vector2(80, 42), Vector2(80, 70), Vector2(52, 82)])
+			_line([Vector2(35, 32), Vector2(65, 44), Vector2(65, 76)], 3.5, hole)
+		"taxi":
+			# Auto mit Taxischild
+			_rect(40, 22, 60, 32)
+			_poly([Vector2(14, 70), Vector2(14, 56), Vector2(26, 52), Vector2(36, 36), Vector2(64, 36),
+				Vector2(74, 52), Vector2(86, 56), Vector2(86, 70)])
+			_poly([Vector2(39, 40), Vector2(48, 40), Vector2(48, 50), Vector2(31, 50)], hole)
+			_poly([Vector2(52, 40), Vector2(61, 40), Vector2(68, 50), Vector2(52, 50)], hole)
+			for wx in [30.0, 70.0]:
+				_circle(wx, 71, 9, hole)
+				_circle(wx, 71, 6.5)
+		"stvo":
+			# Tempo-Schild
+			_circle(50, 50, 32)
+			_ring(50, 50, 27, 8, Color(0.85, 0.1, 0.1))
+			var f := ThemeDB.fallback_font
+			draw_string(f, _p(30, 61), "50", HORIZONTAL_ALIGNMENT_CENTER, _s(40), int(_s(28)), Color(0.08, 0.08, 0.1))
+		"wanted":
+			# Polizeistern
+			_poly(_star(50, 50, 34, 16))
+			_circle(50, 50, 10, hole)
+		"boat":
+			_poly([Vector2(14, 56), Vector2(86, 56), Vector2(74, 72), Vector2(24, 72)])
+			_line([Vector2(48, 20), Vector2(48, 54)], 4)
+			_poly([Vector2(52, 22), Vector2(74, 50), Vector2(52, 50)])
+			_line([Vector2(14, 82), Vector2(30, 78), Vector2(46, 82), Vector2(62, 78), Vector2(78, 82)], 3.5)
+		"swim":
+			_circle(66, 34, 8)
+			_line([Vector2(22, 52), Vector2(40, 44), Vector2(58, 48), Vector2(74, 44)], 7)
+			for k in 2:
+				var y := 64.0 + k * 12.0
+				_line([Vector2(14, y), Vector2(26, y - 4), Vector2(38, y), Vector2(50, y - 4), Vector2(62, y), Vector2(74, y - 4), Vector2(86, y)], 3.5)
+		"offroad", "mine":
+			# Berge
+			_poly([Vector2(12, 78), Vector2(40, 30), Vector2(62, 78)])
+			_poly([Vector2(42, 78), Vector2(66, 40), Vector2(88, 78)])
+			_poly([Vector2(40, 30), Vector2(33, 42), Vector2(47, 42)], hole)
+		"drift":
+			# Auto schräg mit Rauchwolken
+			draw_set_transform(_p(56, 50), -0.5, Vector2.ONE)
+			draw_rect(Rect2(-_p(12, 22), _p(24, 44)), WHITE)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_circle(26, 70, 9)
+			_circle(18, 58, 6)
+			_circle(34, 80, 6)
+		"jump":
+			_poly([Vector2(12, 80), Vector2(44, 80), Vector2(44, 64)])
+			draw_set_transform(_p(66, 40), -0.35, Vector2.ONE)
+			draw_rect(Rect2(-_p(18, 7), _p(36, 14)), WHITE)
+			draw_circle(_p(-10, 9) - _p(0, 0), _s(6), WHITE)
+			draw_circle(_p(10, 9), _s(6), WHITE)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_line([Vector2(30, 52), Vector2(40, 46)], 3)
+			_line([Vector2(26, 42), Vector2(36, 36)], 3)
+		"speed":
+			# Tacho
+			draw_arc(_p(50, 58), _s(30), PI, TAU, 32, WHITE, _s(7), true)
+			_line([Vector2(50, 58), Vector2(72, 38)], 6)
+			_circle(50, 58, 7)
+		"map":
+			# Ortsmarke
+			_circle(50, 40, 20)
+			_poly([Vector2(32, 48), Vector2(68, 48), Vector2(50, 82)])
+			_circle(50, 40, 8, hole)
+		"gift":
+			_rect(20, 44, 80, 82)
+			_rect(16, 34, 84, 46)
+			_rect(46, 34, 54, 82, hole)
+			_circle(40, 26, 8)
+			_circle(60, 26, 8)
+		"daily":
+			# Kalenderblatt mit Haken
+			_rect(20, 24, 80, 82)
+			_rect(20, 24, 80, 36, accent.lightened(0.2))
+			_rect(30, 16, 36, 30)
+			_rect(64, 16, 70, 30)
+			_line([Vector2(34, 58), Vector2(46, 70), Vector2(68, 46)], 7, hole)
 		_:
 			# Unbekannt: Pfeil nach rechts
 			_poly([Vector2(38, 28), Vector2(72, 50), Vector2(38, 72)])

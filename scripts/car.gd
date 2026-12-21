@@ -151,6 +151,7 @@ func _ready() -> void:
 	_build_body()
 	_build_wheels()
 	_build_smoke()
+	_build_glow()
 	# Steht das Auto still (Autohaus, Garage), zeigt sich die Höherlegung nicht von selbst:
 	# Räder um die Höherlegung nach unten setzen (der Ausstellungsplatz hebt das Auto an)
 	if freeze:
@@ -171,6 +172,69 @@ func show_lift() -> float:
 
 
 # ---------------------------------------------------------------- Aufbau
+
+var _glow_id := ""
+var _glow_light: OmniLight3D
+var _glow_mat: StandardMaterial3D
+
+
+## Unterbodenbeleuchtung (Belohnung aus Missionen): farbiges Licht unter dem Auto
+func _build_glow() -> void:
+	_glow_id = String(tune.get("glow", ""))
+	if _glow_id == "" or Rewards.glow(_glow_id).is_empty():
+		_glow_id = ""
+		return
+	_glow_light = OmniLight3D.new()
+	_glow_light.position = Vector3(0, 0.12, 0)
+	_glow_light.omni_range = maxf(_hl, _hw) + 1.8
+	_glow_light.omni_attenuation = 1.6
+	_glow_light.light_energy = 5.0
+	_glow_light.shadow_enabled = false
+	add_child(_glow_light)
+	# Leuchtender Fleck auf dem Boden unter dem Auto
+	var quad := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(_hw * 2.0 + 1.8, _hl * 2.0 + 1.6)
+	quad.mesh = qm
+	quad.rotation.x = -PI / 2.0
+	quad.position = Vector3(0, 0.03, 0)
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow_mat = StandardMaterial3D.new()
+	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_glow_mat.albedo_texture = _glow_texture()
+	quad.material_override = _glow_mat
+	quad.name = "Unterboden"
+	add_child(quad)
+	_set_glow_color(Rewards.glow_color(_glow_id))
+
+
+func _set_glow_color(c: Color) -> void:
+	_glow_light.light_color = c
+	_glow_mat.albedo_color = Color(c.r, c.g, c.b, 0.9)
+
+
+static var _glow_tex: ImageTexture
+
+
+## Weicher, länglicher Lichtfleck (innen hell, zum Rand hin durchsichtig)
+static func _glow_texture() -> ImageTexture:
+	if _glow_tex:
+		return _glow_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2((x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0)
+			# abgerundetes Rechteck: Rand weich auslaufen lassen
+			var e := maxf(absf(d.x), absf(d.y))
+			var r := lerpf(d.length() / 1.41, e, 0.6)
+			var a := clampf(1.0 - smoothstep(0.45, 1.0, r), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a * a))
+	_glow_tex = ImageTexture.create_from_image(img)
+	return _glow_tex
+
 
 func _build_body() -> void:
 	var m := CarData.get_model(model_id)
@@ -773,6 +837,8 @@ func _update_calipers() -> void:
 func _process(delta: float) -> void:
 	if is_player:
 		_player_toggles()
+	if _glow_id == "rainbow" and _glow_light:
+		_set_glow_color(Rewards.glow_color("rainbow", Time.get_ticks_msec() / 1000.0))
 	_update_smoke()
 	_update_calipers()
 	_blink_time += delta

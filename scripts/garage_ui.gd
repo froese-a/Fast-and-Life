@@ -104,6 +104,9 @@ static func total_levels(tune: Dictionary) -> int:
 
 func refresh() -> void:
 	_money.text = SaveGame.fmt_money(save.money) + "   "
+	var pct := Rewards.coupon_pct(save, "garage")
+	if pct > 0:
+		_money.text = "Gutschein -%d %%   " % pct + _money.text
 	for c in _parts.get_children():
 		c.queue_free()
 	var tune := save.tune(car_id)
@@ -126,7 +129,7 @@ func refresh() -> void:
 			b.text = "Maximal"
 			b.disabled = true
 		else:
-			var price := level_price(prices[lvl])
+			var price := Rewards.garage_price(save, level_price(prices[lvl]))
 			b.text = "Stufe %d\n%s" % [lvl + 1, SaveGame.fmt_money(price)]
 			b.disabled = save.money < price
 			b.pressed.connect(func(): _buy(key, price))
@@ -155,6 +158,7 @@ func refresh() -> void:
 		cb.pressed.connect(func(): _paint(col))
 		paint_row.add_child(cb)
 	_parts.add_child(paint_row)
+	_reward_rows()
 	# Reifen und Federung: kaufen und dann auswählen, was eingebaut ist
 	_choice_section("Reifen", Tuning.TIRES, Tuning.tires_on(tune), Tuning.tires_owned(tune), "tires")
 	_choice_section("Federung", Tuning.SUSPENSIONS, Tuning.susp_on(tune), Tuning.susp_owned(tune), "susp")
@@ -190,12 +194,73 @@ func _choice_section(title: String, list: Array, on: String, owned: Array, key: 
 			b2.text = "Einbauen" if key == "susp" else "Aufziehen"
 			b2.pressed.connect(func(): _mount(key, tid))
 		else:
-			var tp := level_price(t[3])
+			var tp := Rewards.garage_price(save, level_price(t[3]))
 			b2.text = "Kaufen\n%s" % SaveGame.fmt_money(tp)
 			b2.disabled = save.money < tp
 			b2.pressed.connect(func(): _buy_choice(key, tid, tp))
 		row2.add_child(b2)
 		_parts.add_child(row2)
+
+
+## Sonderlacke und Unterbodenbeleuchtung (Belohnungen aus Missionen und Tagesaufgaben)
+func _reward_rows() -> void:
+	var q := Rewards.data(save)
+	if not q.paints.is_empty():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var l := Label.new()
+		l.text = "Sonderlack"
+		l.add_theme_font_size_override("font_size", 17)
+		l.custom_minimum_size = Vector2(130, 0)
+		row.add_child(l)
+		for p in Rewards.PAINTS:
+			if q.paints.has(p[0]):
+				var col: Color = p[2]
+				row.add_child(_swatch(col, func(): _paint(col, true), p[1]))
+		_parts.add_child(row)
+	if not q.glows.is_empty():
+		var row2 := HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 6)
+		var l2 := Label.new()
+		l2.text = "Unterboden"
+		l2.add_theme_font_size_override("font_size", 17)
+		l2.custom_minimum_size = Vector2(130, 0)
+		row2.add_child(l2)
+		var on := String(save.tune(car_id).get("glow", ""))
+		row2.add_child(_swatch(Color(0.12, 0.12, 0.14), func(): _set_glow(""), "Aus", on == ""))
+		for g in Rewards.GLOWS:
+			if q.glows.has(g[0]):
+				var gid: String = g[0]
+				var gc: Color = g[2] if gid != "rainbow" else Color(1, 0.4, 0.8)
+				row2.add_child(_swatch(gc, func(): _set_glow(gid), g[1], on == gid))
+		_parts.add_child(row2)
+
+
+func _swatch(col: Color, cb: Callable, tip: String, selected := false) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(42, 42)
+	b.tooltip_text = tip
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(21)
+	sb.set_border_width_all(4 if selected else 2)
+	sb.border_color = Color(0.5, 1, 0.55) if selected else Color(1, 1, 1, 0.6)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sb)
+	b.pressed.connect(cb)
+	return b
+
+
+func _set_glow(gid: String) -> void:
+	var tune := save.tune(car_id)
+	if gid == "":
+		tune.erase("glow")
+	else:
+		tune["glow"] = gid
+	save.save_game()
+	changed.emit()
+	refresh()
 
 
 func _update_stats() -> void:
@@ -231,6 +296,7 @@ func _buy(key: String, price: int) -> void:
 	if save.money < price:
 		return
 	save.money -= price
+	Rewards.use_coupon(save, "garage")
 	var tune := save.tune(car_id)
 	tune[key] = int(tune.get(key, 0)) + 1
 	save.save_game()
@@ -238,10 +304,11 @@ func _buy(key: String, price: int) -> void:
 	refresh()
 
 
-func _paint(col: Color) -> void:
-	if save.money < PAINT_PRICE:
+func _paint(col: Color, free := false) -> void:
+	if save.money < PAINT_PRICE and not free:
 		return
-	save.money -= PAINT_PRICE
+	if not free:
+		save.money -= PAINT_PRICE
 	save.tune(car_id)["color"] = col
 	save.save_game()
 	changed.emit()
@@ -263,6 +330,7 @@ func _buy_choice(key: String, tid: String, price: int) -> void:
 	if save.money < price:
 		return
 	save.money -= price
+	Rewards.use_coupon(save, "garage")
 	var tune := save.tune(car_id)
 	var owned: Array = tune.get(key + "_owned", ["standard"]).duplicate()
 	owned.append(tid)

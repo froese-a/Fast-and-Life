@@ -10,7 +10,7 @@ extends Node3D
 
 signal message(text: String, col: Color)
 
-const PARKED_COUNT := 14
+const PARKED_COUNT := 22
 const LOSE_DIST := 95.0
 const BUST_DIST := 7.5
 
@@ -44,6 +44,18 @@ func _ready() -> void:
 # ---------------------------------------------------------------- Geparkte Autos
 
 func _spawn_parked() -> void:
+	# Etwa die Hälfte der Autos steht auf den Parkplätzen der Stadt
+	if not city.parking_slots.is_empty() and _rng.randf() < 0.55:
+		for attempt in 12:
+			var slot: Dictionary = city.parking_slots[_rng.randi() % city.parking_slots.size()]
+			var free_slot := true
+			for p in parked:
+				if p.global_position.distance_to(slot.pos) < 2.5:
+					free_slot = false
+			if not free_slot:
+				continue
+			_place_parked(slot.pos, slot.dir)
+			return
 	# Am Straßenrand mitten zwischen zwei Kreuzungen
 	for attempt in 20:
 		var horizontal := _rng.randf() < 0.5
@@ -62,16 +74,20 @@ func _spawn_parked() -> void:
 				free = false
 		if not free:
 			continue
-		var c := Car.new()
-		c.model_id = CarData.random_parked(_rng)
-		c.is_player = false
-		c.freeze = true
-		c.paint_override = Color.from_hsv(_rng.randf(), _rng.randf_range(0.3, 0.8), _rng.randf_range(0.3, 0.9))
-		add_child(c)
-		c.place_at(pos, dir)
-		c.global_position.y = 0.0
-		parked.append(c)
+		_place_parked(pos, dir)
 		return
+
+
+func _place_parked(pos: Vector3, dir: Vector3) -> void:
+	var c := Car.new()
+	c.model_id = CarData.random_parked(_rng)
+	c.is_player = false
+	c.freeze = true
+	c.paint_override = Color.from_hsv(_rng.randf(), _rng.randf_range(0.3, 0.8), _rng.randf_range(0.3, 0.9))
+	add_child(c)
+	c.place_at(pos, dir)
+	c.global_position.y = 0.0
+	parked.append(c)
 
 
 ## Geparktes Auto in der Nähe (nur wenn man fast steht)

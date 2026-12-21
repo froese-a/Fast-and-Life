@@ -568,6 +568,10 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Kasino  ·  öffnet bald"
 		"hotel":
 			return "Hotel"
+		"parking":
+			return "Öffentlicher Parkplatz  ·  hier stehen viele Autos"
+		"park":
+			return "Park mit Brunnen"
 	return "Bürogebäude"
 
 
@@ -840,6 +844,7 @@ func _open_start_menu() -> void:
 	start_menu.save = save
 	start_menu.play.connect(_close_start_menu.bind(false))
 	start_menu.play_with_help.connect(_close_start_menu.bind(true))
+	start_menu.play_practice.connect(_start_practice)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	add_child(start_menu)
 	menu_cam = Camera3D.new()
@@ -864,6 +869,13 @@ func _update_menu_cam(delta: float) -> void:
 	var a := _menu_t * 0.25 + 0.6
 	menu_cam.global_position = center + Vector3(cos(a) * 7.0, 2.2, sin(a) * 7.0)
 	menu_cam.look_at(center, Vector3.UP)
+
+
+func _start_practice() -> void:
+	save.stvo_on = true
+	save.save_game()
+	_close_start_menu(false)
+	hud.show_toast("StVO Practice: Tempolimits, Ampeln und Blinker beachten!", 4.0, Color(1, 0.85, 0.3))
 
 
 func _close_start_menu(show_help: bool) -> void:

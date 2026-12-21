@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal play
 signal play_with_help
+signal play_practice
 
 static var force := false     ## Tests: Menü trotzdem zeigen
 
@@ -54,7 +55,15 @@ func _ready() -> void:
 	_car_label.add_theme_font_size_override("font_size", 20)
 	_car_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1))
 	_main_box.add_child(_car_label)
-	_main_box.add_child(_button("Spielen", func(): play.emit(), 30))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_main_box.add_child(row)
+	var pb := _button("Spielen", func(): play.emit(), 30)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(pb)
+	var sb2 := _button("StVO Practice", func(): play_practice.emit(), 22)
+	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sb2)
 	_main_box.add_child(_button("Einstellungen", _show_settings, 24))
 	_main_box.add_child(_button("Steuerung ansehen und spielen", func(): play_with_help.emit(), 18))
 
@@ -95,15 +104,15 @@ func _build_settings() -> void:
 	_settings_box.add_child(h)
 
 	_settings_box.add_child(_heading("Lenkung"))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	_settings_box.add_child(row)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 8)
+	_settings_box.add_child(srow)
 	for entry in [["buttons", "Pfeile / Tasten"], ["wheel", "Lenkrad drehen"]]:
 		var mode: String = entry[0]
 		var b := _button(entry[1], func(): _set_mode(mode), 18)
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b)
+		srow.add_child(b)
 		_mode_buttons[mode] = b
 
 	_sens_label = _heading("")

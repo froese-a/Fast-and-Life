@@ -29,6 +29,10 @@ var dealer_pos := Vector3.ZERO
 ## Alle Gebäude: {name, kind, rect (Rect2 in x/z), color}
 ## kind: "dealer", "exchange", "garage", "police", "casino", "hotel", "office"
 var buildings: Array = []
+## Parkplätze (Flächen) und markierte Stellplätze {pos, dir}
+var parking_lots: Array[Rect2] = []
+var parking_slots: Array = []
+var park_palm_spots: Array[Vector3] = []
 ## Besondere Gebäude in bestimmten Blöcken: [Block i, Block j, Name, Art]
 const LANDMARKS := [
 	[1, 1, "Vegas Exchange (Börse & Bank)", "exchange"],
@@ -222,19 +226,32 @@ func _build_blocks() -> void:
 			if i == 2 and j == NZ - 2:
 				_build_dealer(Vector3(x0 + size * 0.5, 0, z0 + size * 0.5), size)
 				continue
-			# 2x2 Gebäude pro Block mit zufälliger Höhe
-			var half := size * 0.5
-			for gx in 2:
-				for gz in 2:
-					if _rng.randf() < 0.12 and not (gx == 0 and gz == 1 and not _landmark(i, j).is_empty()):
+			# Blockarten: Parkplatz, Park, Mega-Hochhaus oder gemischte Bebauung
+			var btype := _block_type(i, j)
+			if btype == "parking":
+				_build_parking(c0)
+				continue
+			if btype == "park":
+				_build_park(c0, size)
+				continue
+			var foot: Array = _footprints(x0, z0, size, btype == "mega")
+			for gx in 1:
+				for gz in foot.size():
+					if gz > 0 and _rng.randf() < 0.1:
 						continue   # kleiner Platz
-					var w := half - _rng.randf_range(2.0, 6.0)
-					var d := half - _rng.randf_range(2.0, 6.0)
+					var fr: Rect2 = foot[gz]
+					var w := fr.size.x
+					var d := fr.size.y
 					var center_dist := Vector2(c0.x + SPACING * 0.5, c0.z + SPACING * 0.5).distance_to(Vector2(0, -600))
 					var tall := clampf(1.0 - center_dist / 300.0, 0.15, 1.0)
-					var bh := _rng.randf_range(12.0, 30.0) + tall * _rng.randf_range(10.0, 90.0)
-					var cx := x0 + gx * half + half * 0.5
-					var cz := z0 + gz * half + half * 0.5
+					var area_f := clampf(w * d / (size * size * 0.3), 0.7, 1.5)
+					var bh := (_rng.randf_range(12.0, 30.0) + tall * _rng.randf_range(10.0, 90.0)) * area_f
+					if btype == "mega":
+						bh = _rng.randf_range(150.0, 185.0)
+					elif gz > 0 and not _landmark(i, j).is_empty():
+						bh = minf(bh, 45.0)
+					var cx := fr.position.x + w * 0.5
+					var cz := fr.position.y + d * 0.5
 					var mi := _building_model(w, bh, d)
 					mi.position = Vector3(cx, bh * 0.5, cz)
 					add_child(mi)
@@ -248,9 +265,12 @@ func _build_blocks() -> void:
 					var bname := ""
 					var kind := ""
 					var lm := _landmark(i, j)
-					if not lm.is_empty() and gx == 0 and gz == 1:
+					if not lm.is_empty() and gz == 0:
 						bname = lm[2]
 						kind = lm[3]
+					elif btype == "mega":
+						bname = "Skyline Tower"
+						kind = "hotel"
 					else:
 						var nb: Array = NAME_B[_rng.randi() % NAME_B.size()]
 						bname = "%s %s" % [NAME_A[_rng.randi() % NAME_A.size()], nb[0]]
@@ -289,6 +309,191 @@ func _build_blocks() -> void:
 					break
 	# Laternen-Palmen an den Gehwegen der Hauptstraße (Zubringer-Achse)
 	_build_palms()
+
+
+## Art des Blocks (i, j). Die Blöcke mit Orten (LANDMARKS) und das Autohaus sind gemischt bebaut.
+func _block_type(i: int, j: int) -> String:
+	if (i == 2 and j == 1) or (i == 0 and j == 3) or (i == 3 and j == 2):
+		return "parking"
+	if i == 2 and j == 2:
+		return "park"
+	if i == 1 and j == 2:
+		return "mega"
+	return "mixed"
+
+
+## Grundflächen der Gebäude eines Blocks: unterschiedlich groß, nie das gleiche Muster.
+## Das erste ist immer das größte (dort steht ggf. der besondere Ort).
+func _footprints(x0: float, z0: float, size: float, mega: bool) -> Array:
+	var out: Array = []
+	var gap := _rng.randf_range(3.0, 5.0)
+	var m := 1.5
+	if mega:
+		var s := size * 0.62
+		var off := (size - s) * 0.5
+		out.append(Rect2(x0 + off, z0 + off, s, s))
+		return out
+	var fx := _rng.randf_range(0.4, 0.62)
+	var fz := _rng.randf_range(0.38, 0.62)
+	var variant := _rng.randi() % 5
+	var raw: Array = []     # Rect2 relativ zu 0..size
+	match variant:
+		0:   # ein großes Gebäude und zwei schmale
+			raw = [Rect2(0, 0, size * 0.64 - gap * 0.5, size),
+				Rect2(size * 0.64 + gap * 0.5, 0, size * 0.36 - gap * 0.5, size * fz - gap * 0.5),
+				Rect2(size * 0.64 + gap * 0.5, size * fz + gap * 0.5, size * 0.36 - gap * 0.5, size * (1.0 - fz) - gap * 0.5)]
+		1:   # links ein langes, rechts zwei
+			raw = [Rect2(0, 0, size * fx - gap * 0.5, size),
+				Rect2(size * fx + gap * 0.5, 0, size * (1.0 - fx) - gap * 0.5, size * fz - gap * 0.5),
+				Rect2(size * fx + gap * 0.5, size * fz + gap * 0.5, size * (1.0 - fx) - gap * 0.5, size * (1.0 - fz) - gap * 0.5)]
+		2:   # oben ein langes, unten zwei
+			raw = [Rect2(0, 0, size, size * fz - gap * 0.5),
+				Rect2(0, size * fz + gap * 0.5, size * fx - gap * 0.5, size * (1.0 - fz) - gap * 0.5),
+				Rect2(size * fx + gap * 0.5, size * fz + gap * 0.5, size * (1.0 - fx) - gap * 0.5, size * (1.0 - fz) - gap * 0.5)]
+		3:   # U-Form mit offenem Hof
+			var t := size * 0.34
+			raw = [Rect2(0, 0, size, t),
+				Rect2(0, t + gap, t, size - t - gap),
+				Rect2(size - t, t + gap, t, size - t - gap)]
+		_:   # vier ungleiche
+			raw = [Rect2(0, 0, size * fx - gap * 0.5, size * fz - gap * 0.5),
+				Rect2(size * fx + gap * 0.5, 0, size * (1.0 - fx) - gap * 0.5, size * fz - gap * 0.5),
+				Rect2(0, size * fz + gap * 0.5, size * fx - gap * 0.5, size * (1.0 - fz) - gap * 0.5),
+				Rect2(size * fx + gap * 0.5, size * fz + gap * 0.5, size * (1.0 - fx) - gap * 0.5, size * (1.0 - fz) - gap * 0.5)]
+	# Zufällig spiegeln, damit nicht jeder Block gleich liegt
+	var flip_x := _rng.randf() < 0.5
+	var flip_z := _rng.randf() < 0.5
+	raw.sort_custom(func(p, q): return p.size.x * p.size.y > q.size.x * q.size.y)
+	for r in raw:
+		var rx: float = size - r.position.x - r.size.x if flip_x else r.position.x
+		var rz: float = size - r.position.y - r.size.y if flip_z else r.position.y
+		out.append(Rect2(x0 + rx + m, z0 + rz + m, r.size.x - 2.0 * m, r.size.y - 2.0 * m))
+	return out
+
+
+## Parkplatz mit markierten Stellplätzen, Schranke-Schild und Plätzen für geparkte Autos
+func _build_parking(c0: Vector3) -> void:
+	var h := ROAD_W * 0.5
+	var x0 := c0.x + h
+	var z0 := c0.z + h
+	var size := SPACING - ROAD_W          # bis an die Straßen
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rect(st, x0, z0, x0 + size, z0 + size, 0.05, Color(0.24, 0.24, 0.27))
+	var line := Color(0.92, 0.92, 0.88)
+	var stall_w := 3.0
+	var stall_l := 5.6
+	var n := int((size - 10.0) / stall_w)
+	var sx := x0 + (size - n * stall_w) * 0.5
+	var rows := [z0 + 6.0, z0 + size - 6.0 - stall_l]
+	for r in 2:
+		var rz: float = rows[r]
+		_rect(st, sx, rz - 0.1 if r == 1 else rz + stall_l - 0.1, sx + n * stall_w, rz + 0.1 if r == 1 else rz + stall_l + 0.1, 0.06, line)
+		for k in n + 1:
+			_rect(st, sx + k * stall_w - 0.08, rz, sx + k * stall_w + 0.08, rz + stall_l, 0.06, line)
+		for k in n:
+			var pos := Vector3(sx + (k + 0.5) * stall_w, 0.0, rz + stall_l * 0.5)
+			# Autos stehen mit der Nase zur Mitte
+			var dir := Vector3(0, 0, 1) if r == 0 else Vector3(0, 0, -1)
+			parking_slots.append({"pos": pos, "dir": dir})
+	# Fahrbahnpfeile in der Mitte
+	var mid := z0 + size * 0.5
+	for k in 3:
+		var ax := x0 + size * (0.25 + 0.25 * k)
+		_rect(st, ax - 2.0, mid - 0.2, ax + 2.0, mid + 0.2, 0.06, Color(0.9, 0.9, 0.9, 1))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var rect := Rect2(x0, z0, size, size)
+	parking_lots.append(rect)
+	var pname := "Parkplatz %s" % ["Nord", "Mitte", "Süd", "West", "Ost"][parking_lots.size() % 5]
+	buildings.append({"name": pname, "kind": "parking", "color": Color(0.35, 0.65, 1.0), "model": "", "rect": rect})
+	# Leuchtschild "P" am Rand
+	var sign := Label3D.new()
+	sign.text = "P  PARKEN"
+	sign.font_size = 120
+	sign.outline_size = 20
+	sign.pixel_size = 0.03
+	sign.modulate = Color(0.35, 0.7, 1.0)
+	sign.outline_modulate = Color(0, 0.05, 0.15)
+	sign.shaded = false
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.position = Vector3(x0 + size * 0.5, 9.0, z0 + 1.0)
+	add_child(sign)
+	var pole := _neon_box(Vector3(0.4, 8.0, 0.4), Color(0.35, 0.7, 1.0))
+	pole.position = Vector3(x0 + size * 0.5, 4.0, z0 + 1.0)
+	add_child(pole)
+
+
+## Kleiner Wüstenpark mit Brunnen, Wegen und Palmen
+func _build_park(c0: Vector3, size: float) -> void:
+	var h := ROAD_W * 0.5 + SIDEWALK
+	var x0 := c0.x + h
+	var z0 := c0.z + h
+	var cx := x0 + size * 0.5
+	var cz := z0 + size * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rect(st, x0, z0, x0 + size, z0 + size, 0.05, Color(0.5, 0.62, 0.38))
+	_rect(st, cx - 2.0, z0, cx + 2.0, z0 + size, 0.06, Color(0.78, 0.7, 0.55))
+	_rect(st, x0, cz - 2.0, x0 + size, cz + 2.0, 0.06, Color(0.78, 0.7, 0.55))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	# Brunnen
+	var basin := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 7.0
+	cm.bottom_radius = 7.5
+	cm.height = 0.9
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.7, 0.68, 0.65)
+	cm.material = bm
+	basin.mesh = cm
+	basin.position = Vector3(cx, 0.45, cz)
+	add_child(basin)
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = 6.2
+	wm.bottom_radius = 6.2
+	wm.height = 0.1
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.2, 0.6, 0.9)
+	wmat.emission_enabled = true
+	wmat.emission = Color(0.1, 0.5, 0.9)
+	wm.material = wmat
+	water.mesh = wm
+	water.position = Vector3(cx, 0.9, cz)
+	add_child(water)
+	var col := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 7.2
+	sh.height = 1.0
+	cs.shape = sh
+	col.position = Vector3(cx, 0.5, cz)
+	col.add_child(cs)
+	add_child(col)
+	_add_ground_neon(Vector3(cx, 0, cz), 16.0, 16.0, Color(0.3, 0.8, 1.0))
+	# Palmen in den vier Ecken des Parks
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			for k in 2:
+				park_palm_spots.append(Vector3(cx + sx * (14.0 + k * 9.0), 0, cz + sz * (14.0 + (1 - k) * 9.0)))
+	var rect := Rect2(x0, z0, size, size)
+	buildings.append({"name": "Mirage Park", "kind": "park", "color": Color(0.4, 0.9, 0.5), "model": "", "rect": rect})
 
 
 ## Hochhaus-Modelle (Kenney City Kit Commercial, CC0): Name -> Größe im Modell
@@ -418,6 +623,7 @@ func _build_palms() -> void:
 			spots.append(Vector3(x, 0, mid + off))
 		x += 16.0
 	# Palmen aus dem Kenney Nature Kit (CC0), zwei Sorten abwechselnd
+	spots.append_array(park_palm_spots)
 	var kinds := ["tree_palmTall", "tree_palmDetailedTall"]
 	for kk in kinds.size():
 		var mm := MultiMesh.new()

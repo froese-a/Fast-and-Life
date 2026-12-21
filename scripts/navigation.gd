@@ -394,7 +394,17 @@ func _ground_y(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
 	if space == null:
 		return base
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, base + 6.0, p.z), Vector3(p.x, base - 4.0, p.z))
-	var hit := space.intersect_ray(q)
-	if hit.is_empty() or not (hit.collider is StaticBody3D):
-		return base
-	return hit.position.y
+	# Nur fester Boden zählt (Straße, Brücke, Rampe). Autos (auch Verkehrsautos, die
+	# AnimatableBody3D und damit StaticBody3D sind) werden übersprungen, sonst
+	# macht die Linie einen Bogen über das Auto vor dir.
+	var skip: Array[RID] = []
+	for _k in 4:
+		q.exclude = skip
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return base
+		var col: Object = hit.collider
+		if col is StaticBody3D and not (col is AnimatableBody3D):
+			return hit.position.y
+		skip.append(hit.rid)
+	return base

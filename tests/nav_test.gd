@@ -43,6 +43,11 @@ func _process(_d: float) -> bool:
 			print("Meldungen: ", toasts, "  Ziel: ", main.nav.target_name)
 			if main.nav._ribbon.mesh == null:
 				fails.append("keine Navi-Linie")
+			# Die Linie liegt auf der Straße, nicht auf einem Verkehrsauto
+			var tc: Node3D = main.traffic.cars[0]
+			var gy: float = main.nav._ground_y(main.get_world_3d().direct_space_state, tc.global_position)
+			if gy > tc.global_position.y + 0.5:
+				fails.append("Navi-Linie springt über Auto: %.1f m" % gy)
 		60:
 			GameSettings.show_nav_line = false
 			main.nav._recalc()

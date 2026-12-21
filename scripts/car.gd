@@ -64,6 +64,8 @@ var touch_steer := 0.0     ## Lenkrad auf dem Bildschirm: +1 links, -1 rechts
 var ai_handbrake := false
 var front_wheels: Array[VehicleWheel3D] = []
 var rear_wheels: Array[VehicleWheel3D] = []
+## Bremssättel: hängen am Rad, drehen sich aber nicht mit. [Sattel, Rad, Radknoten]
+var _calipers: Array = []
 
 var reverse_mode := false
 var off_road := false
@@ -297,6 +299,10 @@ func _build_wheels() -> void:
 		_model.remove_child(wn)
 		w.add_child(wn)
 		wn.transform = Transform3D(b.scaled(Vector3.ONE * sc), Vector3(mp.x - px, 0, 0))
+		for cal in wn.get_children():
+			if String(cal.name).begins_with("caliper"):
+				(cal as Node3D).top_level = true
+				_calipers.append([cal, w, wn])
 		if front:
 			front_wheels.append(w)
 		else:
@@ -540,10 +546,20 @@ func _check_upside_down(delta: float) -> void:
 		_upside_down_time = 0.0
 
 
+## Bremssättel folgen Lenkung und Federung, aber nicht der Raddrehung
+func _update_calipers() -> void:
+	for e in _calipers:
+		var w: VehicleWheel3D = e[1]
+		var wn: Node3D = e[2]
+		var d := global_basis * Basis(Vector3.UP, w.steering)
+		(e[0] as Node3D).global_transform = Transform3D(d * wn.basis, w.global_position + d * wn.position)
+
+
 func _process(delta: float) -> void:
 	if is_player:
 		_player_toggles()
 	_update_smoke()
+	_update_calipers()
 	_blink_time += delta
 	var on := fmod(_blink_time, 0.8) < 0.4
 	for m in _blinker_l:

@@ -42,6 +42,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Bremse, im Stand Rückwärts | S / Pfeil runter | Pedal „BREMSE“ | linker Trigger |
 | Lenken | A / D oder Pfeile | Buttons links unten | linker Stick |
 | Handbremse (Drift) | Leertaste | (P)-Symbol | A |
+| Tür: aus-/einsteigen, Auto klauen | G | Tür-Symbol neben der Handbremse (nur am/im Auto) | rechter Stick drücken |
+| Zu Fuß rennen | Leertaste | (P)-Symbol | A |
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |
 | Kamera (hinten / Motorhaube) | C | „Kamera“ | Steuerkreuz oben |
@@ -90,6 +92,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
+| `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
 | `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Börse |

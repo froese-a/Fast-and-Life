@@ -87,7 +87,11 @@ func _draw() -> void:
 		return
 	var rad := _radius()
 	var c := size * 0.5
-	draw_circle(c, rad, Color(0.04, 0.05, 0.08, 0.72))
+	var bg := Color(0.04, 0.05, 0.08, 0.72)
+	if crime and crime.wanted > 0:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)
+		bg = Color(0.32 + 0.1 * pulse, 0.03, 0.04, 0.78)
+	draw_circle(c, rad, bg)
 	var road := Color(0.8, 0.8, 0.82, 0.9)
 	var rw := 3.0
 	if city:

@@ -20,6 +20,9 @@ var nav: Navigation
 var stvo: StVO
 var crime: Crime
 var market: Market
+var walker: Walker
+var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
+var on_foot := false
 var fuel: FuelStations
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
@@ -148,6 +151,8 @@ func _ready() -> void:
 
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
 func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
+	if on_foot:
+		_leave_foot_mode()
 	if car:
 		if car.fuel_enabled:
 			save.fuel[car.model_id] = car.fuel
@@ -170,23 +175,26 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 
 ## Alle Teile auf das aktuelle Spielerauto zeigen lassen
 func _set_player_refs() -> void:
-	cam.target = car
+	avatar = walker if (on_foot and walker) else car
+	cam.target = avatar
 	cam.snap()
 	hud.car = car
 	if traffic:
-		traffic.player = car
+		traffic.player = avatar
 	if race:
 		race.player = car
 	if hud.minimap:
-		hud.minimap.player = car
+		hud.minimap.player = avatar
 	if nav:
-		nav.player = car
+		nav.player = avatar
 	if stvo:
 		stvo.car = car
 
 
 ## Ins geklaute Auto wechseln. Das eigene Auto bleibt geparkt stehen.
 func switch_to_stolen(target: Car) -> void:
+	if on_foot:
+		_leave_foot_mode()
 	var own := car
 	own.is_player = false
 	own.ai_gas = 0.0
@@ -367,25 +375,26 @@ func _process(_delta: float) -> void:
 	_update_fuel(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
 	hud.laps_visible = race.is_active() or track.distance_to_center(car.global_position) < 30.0
-	if dealer_ui or world_map or garage_ui or crack_ui or home_ui or exchange_ui:
+	if ui_blocked():
 		return
 	if Input.is_action_just_pressed("stvo_toggle"):
 		save.stvo_on = not save.stvo_on
 		save.save_game()
 		hud.show_toast("StVO-Modus an: Regeln beachten!" if save.stvo_on else "StVO-Modus aus: freie Fahrt", 2.5)
 	# Fahrverbot: nicht in die Stadt
-	if stvo.ban_time > 0.0 and city.bounds().has_point(Vector2(car.global_position.x, car.global_position.z)):
+	if stvo.ban_time > 0.0 and not on_foot and city.bounds().has_point(Vector2(car.global_position.x, car.global_position.z)):
 		hud.show_toast("Fahrverbot! Du darfst gerade nicht in die Stadt.", 3.0)
 		var s0 := track.sample(track.length - 25.0)
 		car.place_at(s0.pos, s0.dir)
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
+	_update_door()
 	_zone = ""
 	_near_building = {}
 	if not race.is_active():
-		var p := car.global_position
-		if p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
+		var p := avatar.global_position
+		if not on_foot and p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
 			_zone = "race"
 		else:
 			_near_building = city.building_near(p, 10.0)
@@ -397,11 +406,11 @@ func _process(_delta: float) -> void:
 				_zone = "fence"
 			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
 			_steal_target = null
-			if not busy and absf(car.speed_kmh) < 4.0:
+			if not busy and (on_foot or absf(car.speed_kmh) < 4.0):
 				_steal_target = crime.parked_near(p)
 				if _steal_target:
 					_zone = "steal"
-			if fuel.near(p) and car.fuel_enabled:
+			if fuel.near(p) and car.fuel_enabled and not on_foot:
 				_zone = "fuel"
 	if _zone == "fuel":
 		var ppl := FuelStations.price_per_liter(market)
@@ -503,8 +512,7 @@ func _open_crack() -> void:
 		if ok:
 			crime.steal(target, alarm)
 		elif alarm:
-			crime.set_wanted(1)
-			hud.show_toast("Alarm! Die Polizei kommt.", 3.0, Color(1, 0.35, 0.3)))
+			crime.set_wanted(1))
 	add_child(crack_ui)
 	hud.visible = false
 
@@ -543,6 +551,7 @@ func _open_map() -> void:
 	world_map.city = city
 	world_map.player = car
 	world_map.nav = nav
+	world_map.crime = crime
 	world_map.markers = markers
 	world_map.closed.connect(_close_map)
 	add_child(world_map)
@@ -894,3 +903,148 @@ func _explosion_fx(pos: Vector3) -> void:
 	get_tree().create_timer(5.0).timeout.connect(func():
 		fire.queue_free()
 		smoke.queue_free())
+
+
+# ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
+
+func ui_blocked() -> bool:
+	return dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null
+
+
+## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
+func _door_candidate() -> Dictionary:
+	var p := avatar.global_position
+	var busy := crime.wanted > 0
+	# Fahrendes Auto mit Fahrer (Stadtverkehr)
+	if traffic and not busy:
+		for tc in traffic.cars:
+			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
+				return {"type": "traffic", "node": tc}
+	if on_foot:
+		if car.global_position.distance_to(p) < 5.0:
+			return {"type": "own", "node": car}
+		if not busy:
+			var pc := crime.parked_near(p)
+			if pc and pc.global_position.distance_to(p) < 5.0:
+				return {"type": "parked", "node": pc}
+	return {}
+
+
+func _update_door() -> void:
+	if race.is_active() or ui_blocked():
+		hud.set_door(false)
+		return
+	var cand := _door_candidate()
+	if not cand.is_empty():
+		var label := "Einsteigen"
+		if cand.type == "traffic":
+			label = "Auto klauen (Fahrer rauswerfen)"
+		elif cand.type == "parked":
+			label = "Auto knacken"
+		hud.set_door(true, label)
+	elif on_foot:
+		hud.set_door(false)
+	else:
+		hud.set_door(true, "Aussteigen")
+	if Input.is_action_just_pressed("door"):
+		_door_pressed(cand)
+
+
+func _door_pressed(cand: Dictionary) -> void:
+	if not cand.is_empty():
+		match cand.type:
+			"traffic":
+				_carjack(cand.node)
+			"own":
+				_enter_own_car()
+			"parked":
+				_steal_target = cand.node
+				_open_crack()
+		return
+	if on_foot:
+		return
+	_exit_car()
+
+
+func _exit_car() -> void:
+	if crime.stolen_car != null:
+		hud.show_toast("Erst das geklaute Auto zum Hehler bringen!", 3.0, Color(1, 0.5, 0.3))
+		return
+	if absf(car.speed_kmh) > 8.0:
+		hud.show_toast("Halte erst an, dann kannst du aussteigen.", 2.5, Color(1, 0.75, 0.35))
+		return
+	walker = Walker.new()
+	walker.main = self
+	add_child(walker)
+	var side := car.global_basis.x
+	walker.global_transform = Transform3D(Basis(Vector3.UP, atan2(car.global_basis.z.x, car.global_basis.z.z)),
+		car.global_position + side * (car._hw + 0.9) + Vector3.UP * 0.3)
+	car.is_player = false
+	car.ai_gas = 0.0
+	car.ai_brake = 1.0
+	car.ai_handbrake = true
+	on_foot = true
+	cam.distance = 4.2
+	cam.height = 1.9
+	cam.cockpit = false
+	hud.set_on_foot(true)
+	_set_player_refs()
+	hud.show_toast("Du läufst. Tür-Symbol: wieder einsteigen oder ein Auto klauen.", 3.0)
+
+
+func _leave_foot_mode() -> void:
+	if walker:
+		walker.queue_free()
+		walker = null
+	on_foot = false
+	cam.distance = 6.8
+	cam.height = 2.3
+	hud.set_on_foot(false)
+
+
+func _enter_own_car() -> void:
+	_leave_foot_mode()
+	car.is_player = true
+	car.ai_brake = 0.0
+	car.ai_handbrake = false
+	_set_player_refs()
+
+
+## Auto mit Fahrer klauen: Fahrer wird rausgeworfen und rennt weg, Polizei ist sofort hinter dir
+func _carjack(tc: Node3D) -> void:
+	var speed: float = tc.get("speed") * 3.6
+	if speed > 30.0:
+		hud.show_toast("Das Auto fährt zu schnell. Warte, bis es hält (zum Beispiel an der Ampel).", 3.0, Color(1, 0.75, 0.35))
+		return
+	if crime.stolen_car != null:
+		hud.show_toast("Bring erst das geklaute Auto zum Hehler.", 3.0, Color(1, 0.5, 0.3))
+		return
+	var xf := tc.global_transform
+	var c := Car.new()
+	c.model_id = tc.get("model_id")
+	c.paint_override = tc.get("paint")
+	c.is_player = false
+	c.roads = self
+	add_child(c)
+	c.place_at(xf.origin, xf.basis.z)
+	c.freeze = true
+	_spawn_fleeing_driver(xf.origin + xf.basis.x * 1.6, xf.basis.x)
+	traffic.cars.erase(tc)
+	tc.queue_free()
+	crime.parked.append(c)
+	crime.steal(c, true)
+	crime.set_wanted(2)
+	market.game_event("car_stolen")
+
+
+func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:
+	var cols := [Color(0.8, 0.3, 0.3), Color(0.3, 0.7, 0.4), Color(0.9, 0.8, 0.3), Color(0.5, 0.4, 0.8)]
+	var n := PersonModel.build(cols[randi() % cols.size()], Color(0.2, 0.2, 0.25))
+	add_child(n)
+	n.global_position = pos
+	n.look_at(pos + away * 10.0, Vector3.UP)
+	n.rotate_y(PI)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(n, "global_position", pos + away * 40.0, 6.0)
+	tw.tween_method(func(ph: float): PersonModel.animate(n, ph, 1.0), 0.0, 60.0, 6.0)
+	tw.chain().tween_callback(n.queue_free)

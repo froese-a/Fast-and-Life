@@ -5,6 +5,9 @@ extends CanvasLayer
 var car: Car
 
 var _speed: Label
+var _unit: Label
+var _door_prompt: Label
+var _door_visible := false
 var _gear: Label
 var _lap: Label
 var _toast: Label
@@ -74,8 +77,10 @@ func _process(delta: float) -> void:
 	_speed.text = "%d" % roundi(absf(car.speed_kmh))
 	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
 	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
-	_offroad.visible = car.off_road and _race.text == ""
+	_offroad.visible = false
 	_touch_buttons["interact"].visible = _can_enter and _banner_shown
+	_touch_buttons["door"].visible = _door_visible
+	_door_prompt.visible = _door_visible and not _show_touch
 	_prompt.visible = _can_enter and _banner_shown and not _show_touch
 	if _toast_time > 0.0:
 		_toast_time -= delta
@@ -244,6 +249,7 @@ func _build_labels() -> void:
 	root.add_child(_speed)
 
 	var unit := _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	_unit = unit
 	unit.text = "km/h"
 	unit.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	unit.offset_left = -60
@@ -288,6 +294,16 @@ func _build_labels() -> void:
 	_race.add_theme_color_override("font_color", Color(1, 0.5, 0.85))
 	_race.visible = false
 	root.add_child(_race)
+
+	_door_prompt = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
+	_door_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_door_prompt.offset_left = -200
+	_door_prompt.offset_right = 200
+	_door_prompt.offset_top = -196
+	_door_prompt.offset_bottom = -166
+	_door_prompt.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	_door_prompt.visible = false
+	root.add_child(_door_prompt)
 
 	_prompt = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
 	_prompt.text = "[Enter] Betreten"
@@ -423,6 +439,8 @@ Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
+Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
+Zu Fuß: W/S laufen, A/D drehen, Leertaste = rennen
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten (Play-Symbol):  Enter,  Karte:  M oder Minikarte antippen
@@ -600,6 +618,11 @@ func _build_touch() -> void:
 	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
 	_add_touch("stvo", "stvo_toggle", Vector2i(70, 56), "StVO", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
+	var door := TouchScreenButton.new()
+	door.texture_normal = _make_door_icon(120, false)
+	door.texture_pressed = _make_door_icon(120, true)
+	_add_touch_tex("door", "door", door, Vector2i(120, 120), "", 0)
+	_touch_buttons["door"].visible = false
 	var play := TouchScreenButton.new()
 	play.texture_normal = _make_play_icon(110, false)
 	play.texture_pressed = _make_play_icon(110, true)
@@ -621,6 +644,7 @@ func _layout_touch() -> void:
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
 	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
+	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
 	_layout_minimap()
 
 
@@ -655,3 +679,48 @@ func _draw_fuel() -> void:
 	_fuel_gauge.draw_rect(r.grow(2), Color(0, 0, 0, 0.6))
 	var col := Color(1, 0.3, 0.25) if low else Color(1, 0.75, 0.3)
 	_fuel_gauge.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(_fuel_frac, 0, 1), r.size.y)), col)
+
+
+## Tür-Symbol anzeigen (im Auto oder neben einem Auto). text: z. B. "Aussteigen"
+func set_door(show: bool, text := "") -> void:
+	_door_visible = show
+	if show:
+		_door_prompt.text = "[G] " + text
+
+
+## Zu Fuß: Tacho, Gang und Tankanzeige ausblenden
+func set_on_foot(on: bool) -> void:
+	_speed.visible = not on
+	_unit.visible = not on
+	_gear.visible = not on
+	if on:
+		_fuel_gauge.visible = false
+
+
+func _make_door_icon(size: int, pressed: bool) -> ImageTexture:
+	# Autotür: Kreis, darin eine Tür mit Fenster und Griff
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var a := 0.75 if pressed else 0.5
+	var c := Vector2(size, size) * 0.5
+	var rad := size * 0.47
+	var door := Rect2(size * 0.3, size * 0.22, size * 0.4, size * 0.56)
+	var window := Rect2(size * 0.35, size * 0.28, size * 0.3, size * 0.16)
+	var handle := Rect2(size * 0.52, size * 0.56, size * 0.12, size * 0.04)
+	for y in size:
+		for x in size:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(c)
+			if d > rad:
+				continue
+			var col := Color(0.55, 0.55, 0.58, a)
+			if d > rad - 4.0:
+				col = Color(0.85, 0.85, 0.88, a + 0.2)
+			if door.has_point(p):
+				col = Color(0.92, 0.92, 0.95, 0.85)
+			if window.has_point(p):
+				col = Color(0.35, 0.5, 0.65, 0.9)
+			if handle.has_point(p):
+				col = Color(0.3, 0.3, 0.33, 0.95)
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)

@@ -138,7 +138,7 @@ func set_wanted(level: int) -> void:
 
 
 func _spawn_cop() -> void:
-	var player: Car = main.car
+	var player: Node3D = main.avatar
 	# Startpunkt: Kreuzung in 120 bis 220 m Entfernung
 	var best := Vector3.ZERO
 	var found := false
@@ -167,7 +167,7 @@ func _spawn_cop() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var player: Car = main.car
+	var player: Node3D = main.avatar
 	if player == null:
 		return
 	if wanted <= 0:
@@ -224,12 +224,15 @@ func _busted() -> void:
 		stolen_car = null
 	else:
 		var pose: Dictionary = city.nearest_road_pose(station)
-		main.car.place_at(pose.pos, pose.dir)
+		if main.on_foot:
+			main.walker.global_position = pose.pos + Vector3(2, 0.4, 0)
+		else:
+			main.car.place_at(pose.pos, pose.dir)
 	main.pay_fine("Erwischt! Das Auto ist weg. Strafe", fine)
 
 
 func _drive_cops(delta: float) -> void:
-	var player: Car = main.car
+	var player: Node3D = main.avatar
 	_route_timer -= delta
 	var replan := _route_timer <= 0.0
 	if replan:
@@ -240,7 +243,7 @@ func _drive_cops(delta: float) -> void:
 		var cp: Vector3 = c.global_position
 		var pp: Vector3 = player.global_position
 		var d: float = cp.distance_to(pp)
-		var target := pp + player.linear_velocity * 0.4
+		var target: Vector3 = pp + player.linear_velocity * 0.4
 		if d > 35.0:
 			if replan or not _cop_routes.has(c):
 				_cop_routes[c] = nav.find_path(cp, pp)

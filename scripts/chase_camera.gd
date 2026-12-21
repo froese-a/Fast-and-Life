@@ -2,7 +2,7 @@ class_name ChaseCamera
 extends Camera3D
 ## Kamera hinter dem Auto, optional Motorhauben-Sicht (Taste C).
 
-var target: Car
+var target: Node3D
 var cockpit := false
 var distance := 6.8
 var height := 2.3
@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("camera"):
 		cockpit = not cockpit
 		snap()
-	var kmh := absf(target.speed_kmh)
+	var kmh: float = absf(target.speed_kmh)   # Auto oder Spielfigur
 	# Nach dem Wischen gleitet die Kamera wieder hinter das Auto
 	# Als "am Wischen" gilt nur, wer sich gerade bewegt hat (robust, falls ein
 	# Loslassen-Ereignis verloren geht)
@@ -80,7 +80,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var car_fwd := _flat(target.global_basis.z)
-	var vel := target.linear_velocity
+	var vel: Vector3 = target.linear_velocity
 	vel.y = 0.0
 	var want := car_fwd
 	# Beim Driften schaut die Kamera etwas in Fahrtrichtung

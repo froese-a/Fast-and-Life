@@ -19,6 +19,7 @@ static func setup() -> void:
 	_add("camera", [KEY_C], [JOY_BUTTON_DPAD_UP], [])
 	_add("reset_car", [KEY_R], [JOY_BUTTON_Y], [])
 	_add("interact", [KEY_ENTER, KEY_F], [JOY_BUTTON_B], [])
+	_add("door", [KEY_G], [JOY_BUTTON_RIGHT_STICK], [])
 	_add("map", [KEY_M], [JOY_BUTTON_BACK], [])
 	_add("stvo_toggle", [KEY_V], [], [])
 	_add("help", [KEY_F1, KEY_ESCAPE], [JOY_BUTTON_START], [])

@@ -10,6 +10,7 @@ var track: Track
 var city: City
 var player: Node3D
 var nav: Navigation
+var crime: Crime
 var markers: Array = []
 
 const WORLD := Rect2(-260, -800, 520, 1020)   # x, z Bereich der Karte
@@ -226,6 +227,8 @@ func _draw_map() -> void:
 	# Wüste
 	var tl := _to_screen(WORLD.position)
 	_canvas.draw_rect(Rect2(tl, WORLD.size * sc), Color(0.45, 0.35, 0.24, 0.5))
+	if crime != null and crime.wanted > 0:
+		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.8, 0.05, 0.05, 0.28))
 	if city:
 		var b := city.bounds()
 		_canvas.draw_rect(Rect2(_to_screen(b.position), b.size * sc), Color(0.25, 0.25, 0.28))

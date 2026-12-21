@@ -83,6 +83,8 @@ class TrafficCar extends AnimatableBody3D:
 	var speed := 0.0
 	var cruise := 12.0
 	var _rng: RandomNumberGenerator
+	var model_id := "t_sedan"
+	var paint := Color(0, 0, 0, 0)
 
 	func setup(rng: RandomNumberGenerator, i: int, j: int, d: Vector3) -> void:
 		_rng = rng
@@ -113,15 +115,15 @@ class TrafficCar extends AnimatableBody3D:
 
 	## Verkehrsautos: Modell, Grundfarbe ("" = Originalfarbe), Länge in Metern
 	const KINDS := [
-		["taxi", "", 4.4, 0.2],
-		["sedan", "e86147", 4.3, 0.2],
-		["sedan-sports", "e6e6ef", 4.4, 0.12],
-		["hatchback-sports", "5ac487", 4.2, 0.1],
-		["suv", "82879d", 4.6, 0.12],
-		["suv-luxury", "ffcf60", 5.0, 0.1],
-		["van", "658ed6", 4.8, 0.08],
-		["delivery", "", 5.4, 0.04],
-		["truck", "", 5.0, 0.04],
+		["taxi", "", 4.4, 0.2, "t_taxi"],
+		["sedan", "e86147", 4.3, 0.2, "t_sedan"],
+		["sedan-sports", "e6e6ef", 4.4, 0.12, "t_sports"],
+		["hatchback-sports", "5ac487", 4.2, 0.1, "t_hatch"],
+		["suv", "82879d", 4.6, 0.12, "t_suv"],
+		["suv-luxury", "ffcf60", 5.0, 0.1, "t_suvl"],
+		["van", "658ed6", 4.8, 0.08, "t_van"],
+		["delivery", "", 5.4, 0.04, "t_delivery"],
+		["truck", "", 5.0, 0.04, "t_truck"],
 	]
 
 	func _build_visual(rng: RandomNumberGenerator) -> void:
@@ -132,6 +134,7 @@ class TrafficCar extends AnimatableBody3D:
 			if r <= 0.0:
 				kind = k
 				break
+		model_id = kind[4]
 		var scene: Node3D = load("res://assets/models/cars/%s.glb" % kind[0]).instantiate()
 		var box := CarModel.aabb(scene)
 		var sc: float = kind[2] / box.size.z
@@ -142,6 +145,7 @@ class TrafficCar extends AnimatableBody3D:
 			var col := Color.from_hsv(rng.randf(), rng.randf_range(0.2, 0.8), rng.randf_range(0.35, 0.9))
 			if kind[0] == "suv-luxury":
 				col = Color(0.95, 0.95, 0.95) if rng.randf() < 0.5 else Color(0.05, 0.05, 0.06)
+			paint = col
 			var mat := CarModel.paint_material(scene, kind[1])
 			mat.set_shader_parameter("paint", col)
 			var body := scene.find_child("body", true, false) as MeshInstance3D

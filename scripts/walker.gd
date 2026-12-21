@@ -21,6 +21,11 @@ var _climb_t := -1.0         ## >= 0: Kletter-Animation läuft
 var _climb_from := Vector3.ZERO
 var _climb_to := Vector3.ZERO
 var _push_time := 0.0
+var swimming := false
+var riding: Node3D = null    ## sitzt in einem Boot
+var _swim_fast := false
+const SWIM := 2.4
+const SWIM_FAST := 3.8
 const STAMINA_DRAIN := 0.2
 const STAMINA_REGEN := 0.14
 const CLIMB_TIME := 0.65
@@ -40,6 +45,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if riding != null and is_instance_valid(riding):
+		global_position = riding.global_position
+		velocity = Vector3.ZERO
+		speed_kmh = 0.0
+		return
 	if _climb_t >= 0.0:
 		_climb_step(delta)
 		return
@@ -64,8 +74,21 @@ func _physics_process(delta: float) -> void:
 				brk = clampf(-js.y, 0.0, 1.0)
 				gas = minf(gas + absf(js.x) * 0.35, 1.0)
 	var moving := gas > 0.05 or brk > 0.05
-	var running := run and moving and not _tired and stamina > 0.0
-	if running:
+	swimming = Terrain.depth(global_position.x, global_position.z) > 1.0
+	var running := run and moving and not _tired and stamina > 0.0 and not swimming
+	if swimming:
+		var sw_run := run and moving and not _tired and stamina > 0.0
+		if sw_run:
+			stamina = maxf(stamina - STAMINA_DRAIN * 0.7 * delta, 0.0)
+			if stamina <= 0.0:
+				_tired = true
+		running = false
+		_swim_fast = sw_run
+	else:
+		_swim_fast = false
+	if swimming:
+		pass
+	elif running:
 		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
 		if stamina <= 0.0:
 			_tired = true
@@ -77,22 +100,34 @@ func _physics_process(delta: float) -> void:
 		main.hud.set_stamina(stamina)
 	rotation.y += steer * TURN * delta
 	var fwd := global_basis.z
-	var v := (gas - brk * 0.6) * (RUN if running else WALK)
+	var spd := WALK
+	if running:
+		spd = RUN
+	elif swimming:
+		spd = SWIM_FAST if _swim_fast else SWIM
+	var v := (gas - brk * 0.6) * spd
 	var target := fwd * v
 	velocity.x = lerpf(velocity.x, target.x, 1.0 - exp(-delta * 12.0))
 	velocity.z = lerpf(velocity.z, target.z, 1.0 - exp(-delta * 12.0))
-	if not is_on_floor():
+	if swimming:
+		# Auf dem Wasser treiben: Körper waagerecht an der Oberfläche
+		velocity.y = (Terrain.WATER_Y - 0.3 - global_position.y) * 6.0
+	elif not is_on_floor():
 		velocity.y -= 22.0 * delta
 	else:
 		velocity.y = -1.0
 	move_and_slide()
+	var tilt := 1.25 if swimming else 0.0
+	_visual.rotation.x = lerpf(_visual.rotation.x, tilt, 1.0 - exp(-delta * 8.0))
+	_visual.position.z = lerpf(_visual.position.z, -0.75 if swimming else 0.0, 1.0 - exp(-delta * 8.0))
+	_visual.position.y = lerpf(_visual.position.y, 0.0, 1.0 - exp(-delta * 8.0))
 	linear_velocity = velocity
 	var flat := Vector3(velocity.x, 0, velocity.z).length()
 	speed_kmh = flat * 3.6
-	_phase += flat * delta * 2.6
-	PersonModel.animate(_visual, _phase, clampf(flat / RUN, 0.0, 1.0))
+	_phase += flat * delta * (3.4 if swimming else 2.6)
+	PersonModel.animate(_visual, _phase, clampf(flat / (SWIM_FAST if swimming else RUN), 0.0, 1.0))
 	# Klettern: Hindernis vor uns, das niedrig genug ist
-	var spot: Variant = _find_climb_spot()
+	var spot: Variant = null if swimming else _find_climb_spot()
 	can_climb = spot != null
 	if gas > 0.3 and can_climb and is_on_wall():
 		_push_time += delta

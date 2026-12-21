@@ -12,6 +12,7 @@ var player: Node3D
 var nav: Navigation
 var race: Race
 var crime: Crime
+var boats: Boats
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -92,6 +93,25 @@ func _draw() -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)
 		bg = Color(0.32 + 0.1 * pulse, 0.03, 0.04, 0.78)
 	draw_circle(c, rad, bg)
+	# Seen und Flüsse
+	var pc := Vector2(player.global_position.x, player.global_position.z)
+	var wcol := Color(0.2, 0.5, 0.75, 0.75)
+	for wc in Terrain.water_cells(pc, meters * 1.1):
+		var q0 := _to_map(wc)
+		var q1 := _to_map(wc + Vector2(Terrain.STEP, 0))
+		var q2 := _to_map(wc + Vector2(Terrain.STEP, Terrain.STEP))
+		var q3 := _to_map(wc + Vector2(0, Terrain.STEP))
+		if q0.length() > rad - 4.0 or q2.length() > rad - 4.0 or q1.length() > rad - 4.0 or q3.length() > rad - 4.0:
+			continue
+		draw_colored_polygon(PackedVector2Array([c + q0, c + q1, c + q2, c + q3]), wcol)
+	if boats:
+		for b in boats.list:
+			if is_instance_valid(b) and b.kind != "civil":
+				var bm := _to_map(Vector2(b.global_position.x, b.global_position.z))
+				if bm.length() < rad - 8.0:
+					var bc := Color(0.4, 0.9, 1.0) if b.kind == "rental" else Color(1.0, 0.35, 0.35)
+					draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), bc)
+					draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7), false, 1.5)
 	var road := Color(0.8, 0.8, 0.82, 0.9)
 	var rw := 3.0
 	if city:

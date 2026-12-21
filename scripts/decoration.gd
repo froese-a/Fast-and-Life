@@ -19,12 +19,15 @@ func _free_spot(min_dist: float, radius: float) -> Vector3:
 		var p := Vector3(_rng.randf_range(-radius, radius), 0, _rng.randf_range(-radius, radius))
 		if track.distance_to_center(p) <= min_dist:
 			continue
+		p.y = Terrain.height(p.x, p.z)
+		if p.y < Terrain.WATER_Y + 0.4:
+			continue
 		if city and city.bounds().grow(25.0).has_point(Vector2(p.x, p.z)):
 			continue
 		if city and absf(p.x - City.CONNECTOR_X) < min_dist and p.z < City.CONNECTOR_Z_END + 10.0:
 			continue
 		return p
-	return Vector3(radius, 0, radius)
+	return Vector3(0, -30, 0)
 
 
 func _build_rocks_and_cacti() -> void:

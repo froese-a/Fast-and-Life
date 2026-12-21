@@ -15,6 +15,7 @@ var _offroad: Label
 var _packs: Label
 var wheel: SteeringWheel
 var joystick: Joystick
+var boat: Boat
 var _on_foot := false
 var _climb_visible := false
 var _stamina_bar: Control
@@ -88,9 +89,14 @@ func _process(delta: float) -> void:
 		_help.visible = false
 	if car == null:
 		return
-	_speed.text = "%d" % roundi(absf(car.speed_kmh))
-	_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
-	_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
+	if boat != null:
+		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
+		_gear.text = "R" if boat.reverse_mode else "B"
+		_gear.modulate = Color(1, 0.55, 0.2) if boat.reverse_mode else Color(0.5, 0.85, 1)
+	else:
+		_speed.text = "%d" % roundi(absf(car.speed_kmh))
+		_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
+		_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
 	_offroad.visible = false
 	_touch_buttons["interact"].visible = _can_enter and _banner_shown
 	_touch_buttons["door"].visible = _door_visible
@@ -761,6 +767,22 @@ func set_fuel(frac: float) -> void:
 	_fuel_frac = frac
 	_fuel_gauge.visible = frac >= 0.0
 	_fuel_gauge.queue_redraw()
+
+
+## Im Boot: Tacho und Pedale wie beim Auto (Joystick und Lauf-Knopf weg)
+func set_boat(on: bool) -> void:
+	set_on_foot(false)
+	if on:
+		_speed.visible = true
+		_unit.visible = true
+		_gear.visible = true
+		_fuel_gauge.visible = false
+		_stamina_bar.visible = false
+		_touch_buttons["handbrake"].visible = false
+		for k in ["bl", "hz", "br", "lights"]:
+			_touch_buttons[k].visible = false
+	else:
+		_touch_buttons["handbrake"].visible = true
 
 
 func set_climb(on: bool) -> void:

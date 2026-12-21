@@ -19,6 +19,9 @@ var garage_ui: GarageUI
 var nav: Navigation
 var stvo: StVO
 var crime: Crime
+var boats: Boats
+var riding: Boat
+var _water_time := 0.0
 var market: Market
 var walker: Walker
 var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
@@ -133,6 +136,10 @@ func _ready() -> void:
 	nav.arrived.connect(func(): hud.show_toast("Ziel erreicht!", 2.0))
 	add_child(nav)
 	add_child(crime)
+	boats = Boats.new()
+	boats.main = self
+	boats.crime = crime
+	add_child(boats)
 	market = Market.new()
 	market.save = save
 	market.news.connect(_on_market_news)
@@ -167,6 +174,7 @@ func _ready() -> void:
 	hud.add_minimap(track, city, car, markers, nav, race)
 	hud.minimap.open_map.connect(_open_map)
 	hud.minimap.crime = crime
+	hud.minimap.boats = boats
 	hud.set_money(save.money)
 	_update_lap_text()
 	hud.apply_steer_mode()
@@ -201,7 +209,8 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 
 ## Alle Teile auf das aktuelle Spielerauto zeigen lassen
 func _set_player_refs() -> void:
-	avatar = walker if (on_foot and walker) else car
+	avatar = riding if riding else (walker if (on_foot and walker) else car)
+	hud.boat = riding
 	cam.target = avatar
 	cam.snap()
 	hud.car = car
@@ -290,23 +299,9 @@ func _build_environment() -> void:
 
 
 func _build_ground() -> void:
-	var size := 1800.0
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(size, size)
-	mi.mesh = pm
-	var mat := Gfx.surface_material(false, Color(0.74, 0.58, 0.42), true)
-	mi.material_override = mat
-	add_child(mi)
-
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(size, 2.0, size)
-	cs.shape = shape
-	cs.position = Vector3(0, -1.0, 0)
-	body.add_child(cs)
-	add_child(body)
+	var t := Terrain.new()
+	t.name = "Terrain"
+	add_child(t)
 
 
 func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
@@ -353,6 +348,7 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
+	_update_car_water(_delta)
 	_update_door()
 	_zone = ""
 	_near_building = {}
@@ -522,6 +518,7 @@ func _open_map() -> void:
 	world_map.player = car
 	world_map.nav = nav
 	world_map.crime = crime
+	world_map.boats = boats
 	world_map.markers = markers
 	world_map.closed.connect(_close_map)
 	add_child(world_map)
@@ -994,6 +991,10 @@ func _door_candidate() -> Dictionary:
 			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
 				return {"type": "traffic", "node": tc}
 	if on_foot:
+		if boats:
+			var rb := boats.rental_near(p, 6.5)
+			if rb:
+				return {"type": "boat", "node": rb}
 		if car.global_position.distance_to(p) < 5.0:
 			return {"type": "own", "node": car}
 		if not busy:
@@ -1003,7 +1004,32 @@ func _door_candidate() -> Dictionary:
 	return {}
 
 
+func _update_car_water(delta: float) -> void:
+	if on_foot or car == null:
+		_water_time = 0.0
+		return
+	var d := Terrain.depth(car.global_position.x, car.global_position.z)
+	if d > 0.4:
+		car.linear_damp = 2.5
+		_water_time += delta
+		if _water_time > 0.3 and _water_time - delta <= 0.3:
+			hud.show_toast("Dein Auto ist im Wasser!", 3.0, Color(1, 0.5, 0.3))
+		if _water_time > 3.5:
+			_water_time = 0.0
+			car.linear_damp = 0.0
+			car.reset_to_track()
+			pay_fine("Abschleppdienst (Auto aus dem Wasser)", 250)
+	else:
+		_water_time = 0.0
+		car.linear_damp = 0.0
+
+
 func _update_door() -> void:
+	if riding:
+		hud.set_door(true, "Aus dem Boot springen")
+		if Input.is_action_just_pressed("door"):
+			_exit_boat()
+		return
 	hud.set_climb(on_foot and walker != null and walker.can_climb)
 	if race.is_active() or ui_blocked():
 		hud.set_door(false)
@@ -1015,6 +1041,8 @@ func _update_door() -> void:
 			label = "Auto klauen (Fahrer rauswerfen)"
 		elif cand.type == "parked":
 			label = "Auto knacken"
+		elif cand.type == "boat":
+			label = "Boot nehmen"
 		hud.set_door(true, label)
 	elif on_foot:
 		hud.set_door(false)
@@ -1029,6 +1057,8 @@ func _door_pressed(cand: Dictionary) -> void:
 		match cand.type:
 			"traffic":
 				_carjack(cand.node)
+			"boat":
+				_enter_boat(cand.node)
 			"own":
 				_enter_own_car()
 			"parked":
@@ -1067,6 +1097,8 @@ func _exit_car() -> void:
 
 
 func _leave_foot_mode() -> void:
+	if riding:
+		_release_boat()
 	if walker:
 		walker.queue_free()
 		walker = null
@@ -1074,6 +1106,55 @@ func _leave_foot_mode() -> void:
 	cam.distance = 6.8
 	cam.height = 2.3
 	hud.set_on_foot(false)
+
+
+func _enter_boat(b: Boat) -> void:
+	if walker == null or riding != null:
+		return
+	riding = b
+	b.set_player(true)
+	walker.riding = b
+	walker.visible = false
+	cam.distance = 9.5
+	cam.height = 3.4
+	hud.set_boat(true)
+	_set_player_refs()
+	hud.show_toast("Du fährst Boot. Gas, Bremse (rückwärts) und Lenken wie beim Auto.", 3.5)
+
+
+func _release_boat() -> void:
+	if riding == null:
+		return
+	riding.set_player(false)
+	riding = null
+	hud.boat = null
+	if walker:
+		walker.riding = null
+		walker.visible = true
+
+
+func _exit_boat(force := false) -> void:
+	if riding == null:
+		return
+	if not force and absf(riding.speed_kmh) > 25.0:
+		hud.show_toast("Fahr langsamer, dann kannst du abspringen.", 2.5, Color(1, 0.75, 0.35))
+		return
+	var b := riding
+	var side := b.global_basis.x * 1.9
+	var pos := b.global_position + side
+	_release_boat()
+	cam.distance = 4.2
+	cam.height = 1.9
+	hud.set_boat(false)
+	hud.set_on_foot(true)
+	if walker:
+		walker.global_position = Vector3(pos.x, maxf(Terrain.height(pos.x, pos.z), Terrain.WATER_Y - 0.9), pos.z)
+		walker.rotation.y = b.rotation.y
+	_set_player_refs()
+
+
+func force_exit_boat() -> void:
+	_exit_boat(true)
 
 
 func _enter_own_car() -> void:

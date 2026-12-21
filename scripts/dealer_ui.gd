@@ -132,7 +132,7 @@ func refresh() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var owned := save.owned.has(id)
 		b.text = "%s\n%s  ·  %s" % [CarData.full_name(id), CarData.rarity_name(id),
-			("Gekauft" if owned else SaveGame.fmt_money(m.price))]
+			("Gekauft" if owned else SaveGame.fmt_money(Rewards.dealer_price(save, id)))]
 		b.add_theme_font_size_override("font_size", 19)
 		b.add_theme_color_override("font_color", CarData.rarity_color(id))
 		b.add_theme_color_override("font_hover_color", CarData.rarity_color(id).lightened(0.3))
@@ -178,7 +178,7 @@ func _update_details() -> void:
 	for c in _stats.get_children():
 		c.queue_free()
 	var rows := [
-		["Preis", SaveGame.fmt_money(m.price)],
+		["Preis", SaveGame.fmt_money(Rewards.dealer_price(save, id)) + ("  (Gutschein -%d %%)" % Rewards.coupon_pct(save, "dealer") if Rewards.coupon_pct(save, "dealer") > 0 else "")],
 		["Leistung", "%d PS" % m.ps],
 		["Gewicht", "%d kg" % m.mass],
 		["Spitze", "%d km/h" % m.top_kmh],
@@ -207,7 +207,7 @@ func _update_details() -> void:
 	elif save.owned.size() >= save.garage_slots:
 		_action.text = "Autohaus voll"
 		_action.disabled = true
-	elif save.money < m.price:
+	elif save.money < Rewards.dealer_price(save, id):
 		_action.text = "Zu teuer"
 		_action.disabled = true
 	else:

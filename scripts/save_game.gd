@@ -28,6 +28,7 @@ var cars_stolen := 0
 var repair_packs := 0           ## gefundene Reparaturpakete
 var fuel := {}                  ## Auto-ID -> Liter im Tank
 var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIRTS)
+var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
 func load_game() -> void:
@@ -54,6 +55,7 @@ func load_game() -> void:
 	fuel = cfg.get_value("cars", "fuel", {})
 	repair_packs = cfg.get_value("cars", "repair_packs", 0)
 	shirts = cfg.get_value("player", "shirts", [0])
+	quests = cfg.get_value("quests", "data", {})
 	for id in tuning:
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
@@ -82,6 +84,7 @@ func save_game() -> void:
 	cfg.set_value("cars", "fuel", fuel)
 	cfg.set_value("cars", "repair_packs", repair_packs)
 	cfg.set_value("player", "shirts", shirts)
+	cfg.set_value("quests", "data", quests)
 	cfg.save(PATH)
 
 

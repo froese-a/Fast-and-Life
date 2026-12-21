@@ -48,6 +48,13 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Kleiderladen „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen (früher in den Einstellungen).
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
 
+**Missionen und Tagesaufgaben (neu):**
+- **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Aktien mit Gewinn verkaufen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
+- **Missionen:** Auftraggeber stehen als goldene Lichtsäule mit Stern in der Stadt und auf der Karte. 10 Missionen nacheinander: Eilpaket, Taxi zum Kasino, Fahrschule im StVO-Modus, seltenes Auto für Rusty Joe, Lieferung ins Bergwerk, die große Flucht, Bootsrennen durch Bojen, VIP ohne Kratzer zur Rennstrecke, Glückssträhne im Kasino und der Große Preis von Vegas.
+- **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
+- **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
+- **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |
@@ -67,6 +74,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Auto zurück auf die Straße | R | „Reset“ | Y |
 | Betreten, Tanken, Rennen starten usw. | Enter oder F | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
+| Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
 | Hilfe | F1 oder Esc | „?“ | Start |
 
 **Rückwärtsfahren:** Bremse einfach gedrückt halten. Das Auto bremst bis zum Stillstand und fährt dann von selbst rückwärts. Mit Gas im Stand geht es wieder vorwärts.
@@ -116,6 +124,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
+| `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |
+| `scripts/missions_ui.gd` | Liste der Aufträge |
+| `scripts/missions_badge.gd` | Stern-Symbol im HUD, Münz-Effekt |
+| `scripts/rewards.gd` | Sonderlacke, Unterbodenbeleuchtung, Gutscheine |
+| `tests/missions_test.gd` | Test: Tagesaufgaben, Kurier, Taxi, Diebstahl-Auftrag, Gutschein, Unterboden |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |

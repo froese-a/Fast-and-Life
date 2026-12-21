@@ -34,12 +34,16 @@ const TANK_STEP := 15.0
 const TUV_LIMIT := 7      ## mehr Leistungs- und Tempo-Stufen: nicht straßenzugelassen
 
 
+## Tuning ist doppelt so teuer wie früher (Grundpreise unten mal PRICE_SCALE)
+const PRICE_SCALE := 2.0
+
+
 static func factor(id: String) -> float:
-	return clampf(CarData.get_model(id).price / 48000.0, 0.4, 6.0)
+	return clampf(CarData.get_model(id).price / 96000.0, 0.4, 6.0)
 
 
 static func price(id: String, base: int) -> int:
-	return int(round(base * factor(id) / 50.0) * 50)
+	return int(round(base * PRICE_SCALE * factor(id) / 50.0) * 50)
 
 
 ## Wie viel Schaden ein Aufprall anrichtet (1.0 = Serie, kleiner = robuster)

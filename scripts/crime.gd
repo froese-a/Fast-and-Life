@@ -112,7 +112,8 @@ func parked_near(p: Vector3) -> Car:
 
 
 static func car_value(id: String) -> int:
-	return CarData.get_model(id).price
+	# Wert für Diebstahl und Hehler: wie vor der Preiserhöhung (halber Neupreis)
+	return int(CarData.get_model(id).price * 0.5)
 
 
 ## Diebstahl gelungen: in das geklaute Auto wechseln

@@ -408,7 +408,7 @@ func _refresh_givers() -> void:
 		var col := STORY_COLOR if story else JOB_COLOR
 		var node := _beacon(pos, col, 7.0 if story else 5.0, true)
 		add_child(node)
-		var marker := {"pos": pos, "color": col, "name": ("Mission: " if story else "Auftrag: ") + String(d.title)}
+		var marker := {"pos": pos, "color": col, "name": ("Mission: " if story else "Auftrag: ") + String(d.title), "kind": "mission"}
 		main.markers.append(marker)
 		givers.append({"def": d, "pos": pos, "node": node, "marker": marker})
 
@@ -1013,7 +1013,7 @@ func _set_target(pos: Vector3, route := true) -> void:
 	_clear_target()
 	_target_node = _beacon(pos, TARGET_COLOR, 8.0, false)
 	add_child(_target_node)
-	_target_marker = {"pos": pos, "color": TARGET_COLOR, "name": "Auftragsziel"}
+	_target_marker = {"pos": pos, "color": TARGET_COLOR, "name": "Auftragsziel", "kind": "mission"}
 	main.markers.append(_target_marker)
 	if route:
 		# Kleinerer Radius als unserer: das Navi meldet sich nicht mit "Ziel erreicht"

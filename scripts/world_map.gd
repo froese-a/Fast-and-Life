@@ -19,6 +19,21 @@ var _canvas: Control
 var _hint: Label
 var _stop: Button
 var _track_pts: Array[Vector2] = []
+var _previews: PreviewCache
+var _sel_panel: PanelContainer
+var _sel_img: TextureRect
+var _sel_name: Label
+var _sel_sub: Label
+var _sel_pos := Vector3.ZERO
+var _sel_radius := 14.0
+var _has_sel := false
+
+const KIND_TEXT := {
+	"exchange": "Börse und Bank", "garage": "Tuning, Lack und Reparatur", "police": "Polizei",
+	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Dein Autohaus",
+	"dealer": "Autohaus: Neuwagen", "hotel": "Hotel", "office": "Bürogebäude",
+	"parking": "Parkplatz", "park": "Park",
+}
 
 
 func _ready() -> void:
@@ -77,7 +92,67 @@ func _ready() -> void:
 	close.custom_minimum_size = Vector2(130, 52)
 	close.pressed.connect(func(): closed.emit())
 	bar.add_child(close)
+	_build_selection_panel()
 	_update_hint()
+
+
+func _build_selection_panel() -> void:
+	_previews = PreviewCache.new()
+	add_child(_previews)
+	_sel_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.05, 0.09, 0.92)
+	sb.border_color = Color(0.3, 0.9, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(14)
+	_sel_panel.add_theme_stylebox_override("panel", sb)
+	_sel_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_sel_panel.offset_left = -330
+	_sel_panel.offset_right = -30
+	_sel_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_sel_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_sel_panel.visible = false
+	add_child(_sel_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_sel_panel.add_child(v)
+	_sel_img = TextureRect.new()
+	_sel_img.custom_minimum_size = Vector2(260, 150)
+	_sel_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sel_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	v.add_child(_sel_img)
+	_sel_name = Label.new()
+	_sel_name.add_theme_font_size_override("font_size", 24)
+	_sel_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_sel_name)
+	_sel_sub = Label.new()
+	_sel_sub.add_theme_font_size_override("font_size", 16)
+	_sel_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.9))
+	_sel_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_sel_sub)
+	var go := Button.new()
+	go.text = "Route starten"
+	go.add_theme_font_size_override("font_size", 22)
+	go.custom_minimum_size = Vector2(0, 52)
+	go.pressed.connect(func():
+		nav.set_target(_sel_pos, _sel_name.text, _sel_radius)
+		_sel_panel.visible = false
+		_has_sel = false
+		_update_hint())
+	v.add_child(go)
+
+
+func _show_selection(name: String, kind: String, model: String, pos: Vector3, radius: float) -> void:
+	_has_sel = true
+	_sel_pos = pos
+	_sel_radius = radius
+	_sel_name.text = name
+	_sel_sub.text = KIND_TEXT.get(kind, "")
+	_sel_img.texture = _previews.get_preview(model, 2.2) if model != "" else null
+	_sel_img.visible = model != ""
+	_sel_panel.visible = true
+	_canvas.queue_redraw()
 
 
 func _update_hint() -> void:
@@ -199,24 +274,35 @@ func _on_input(event: InputEvent) -> void:
 
 func _tap(pos: Vector2) -> void:
 	var w := _to_world(pos)
-	# Ort in der Nähe angetippt? Dann genau diesen Ort als Ziel
-	var best_name := ""
-	var best_pos := Vector3(w.x, 0, w.y)
+	var w3 := Vector3(w.x, 0, w.y)
+	# Ort oder Gebäude angetippt? Dann Banner mit Bild, die Route startet erst mit dem Knopf
 	var best_d := 30.0 / _scale()
+	var best_m := {}
 	for m in markers:
 		var mp: Vector3 = m.pos
 		var d := Vector2(mp.x, mp.z).distance_to(w)
 		if d < best_d:
 			best_d = d
-			best_name = m.name
-			best_pos = mp
-	if best_name == "" and city:
-		var b := city.building_near(Vector3(w.x, 0, w.y), 4.0)
+			best_m = m
+	if not best_m.is_empty():
+		var bld: Dictionary = city.building_near(best_m.pos, 8.0) if city else {}
+		var model: String = bld.get("model", "")
+		var kind: String = bld.get("kind", "")
+		if best_m.name == "Rennstrecke":
+			kind = ""
+		_show_selection(best_m.name, kind, model, best_m.pos, 24.0)
+		return
+	if city:
+		var b := city.building_near(w3, 4.0)
 		if not b.is_empty():
-			best_name = b.name
 			var rc: Vector2 = b.rect.get_center()
-			best_pos = Vector3(rc.x, 0, rc.y)
-	nav.set_target(best_pos, best_name)
+			var rad: float = maxf(b.rect.size.x, b.rect.size.y) * 0.5 + 12.0
+			_show_selection(b.name, b.kind, b.get("model", ""), Vector3(rc.x, 0, rc.y), rad)
+			return
+	# Freie Stelle: direkt dorthin navigieren
+	_sel_panel.visible = false
+	_has_sel = false
+	nav.set_target(w3, "")
 	_update_hint()
 
 
@@ -264,8 +350,8 @@ func _draw_map() -> void:
 		var sp := _to_screen(Vector2(mp.x, mp.z))
 		_canvas.draw_circle(sp, 10.0, m.color)
 		_canvas.draw_arc(sp, 10.0, 0, TAU, 20, Color(0, 0, 0, 0.7), 2.0)
-		_canvas.draw_string_outline(font, sp + Vector2(14, 6), m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0))
-		_canvas.draw_string(font, sp + Vector2(14, 6), m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1))
+		if _has_sel and mp.distance_to(_sel_pos) < 12.0:
+			_canvas.draw_arc(sp, 16.0, 0, TAU, 24, Color(1, 1, 1), 3.0)
 	# Spieler
 	if player:
 		var pp := _to_screen(Vector2(player.global_position.x, player.global_position.z))

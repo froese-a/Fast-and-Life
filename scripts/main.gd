@@ -364,34 +364,25 @@ func _build_ground() -> void:
 	add_child(body)
 
 
-func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = ZONE_RADIUS - 0.6
-	tm.outer_radius = ZONE_RADIUS
-	tm.rings = 32
-	tm.ring_segments = 6
-	ring.mesh = tm
+func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
+	# Nur eine kleine leuchtende Säule am Eingang, kein Ring und kein Schriftzug
+	var pillar := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.28
+	cm.bottom_radius = 0.34
+	cm.height = 2.4
+	cm.radial_segments = 8
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.emission_enabled = true
 	m.emission = col
 	m.emission_energy_multiplier = 2.0
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = m
-	ring.position = pos + Vector3.UP * 0.15
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-	var lbl := Label3D.new()
-	lbl.text = text
-	lbl.font_size = 72
-	lbl.outline_size = 14
-	lbl.pixel_size = 0.02
-	lbl.modulate = col
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.shaded = false
-	lbl.position = pos + Vector3.UP * 5.0
-	add_child(lbl)
+	cm.material = m
+	pillar.mesh = cm
+	pillar.position = pos + Vector3(0, 1.2, 0)
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pillar)
 
 
 # ---------------------------------------------------------------- Spielablauf
@@ -404,7 +395,7 @@ func _process(_delta: float) -> void:
 	hud.set_wanted(crime.wanted, crime.busted_progress())
 	_update_fuel(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
-	hud.laps_visible = race.is_active() or track.distance_to_center(car.global_position) < 30.0
+	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
 	if ui_blocked():
 		return
 	if Input.is_action_just_pressed("stvo_toggle"):

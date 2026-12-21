@@ -8,6 +8,7 @@ signal arrived
 
 const RIBBON_WIDTH := 1.6
 const ARRIVE_DIST := 14.0
+var arrive_radius := ARRIVE_DIST
 
 var city: City
 var track: Track
@@ -165,7 +166,8 @@ func find_path(p: Vector3, q: Vector3) -> PackedVector3Array:
 	return out
 
 
-func set_target(p: Vector3, name := "") -> void:
+func set_target(p: Vector3, name := "", radius := ARRIVE_DIST) -> void:
+	arrive_radius = radius
 	target = Vector3(p.x, 0, p.z)
 	target_name = name
 	has_target = true
@@ -182,7 +184,7 @@ func _process(delta: float) -> void:
 	if not has_target or player == null:
 		return
 	var pp := player.global_position
-	if Vector2(pp.x, pp.z).distance_to(Vector2(target.x, target.z)) < ARRIVE_DIST:
+	if Vector2(pp.x, pp.z).distance_to(Vector2(target.x, target.z)) < arrive_radius:
 		clear_target()
 		arrived.emit()
 		return

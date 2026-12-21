@@ -132,7 +132,7 @@ func is_on_touch_control(pos: Vector2) -> bool:
 ## StVO-Anzeige: Tempolimit-Schild (0 = keins) und Punktestand
 func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
 	var show_blink := GameSettings.show_blinker or on
-	for k in ["bl", "hz", "br"]:
+	for k in ["bl", "hz", "br", "lights"]:
 		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
 	_limit_label.text = str(limit)
@@ -642,8 +642,11 @@ func _build_touch() -> void:
 	_pause_btn.add_theme_stylebox_override("pressed", psb)
 	_pause_btn.pressed.connect(func(): pause_pressed.emit())
 	add_child(_pause_btn)
-	_add_touch("left", "steer_left", Vector2i(150, 150), "<\nLINKS", glass)
-	_add_touch("right", "steer_right", Vector2i(150, 150), ">\nRECHTS", glass)
+	for entry in [["left", "steer_left"], ["right", "steer_right"]]:
+		var sb3 := TouchScreenButton.new()
+		sb3.texture_normal = _make_icon(entry[0], 130, false)
+		sb3.texture_pressed = _make_icon(entry[0], 130, true)
+		_add_touch_tex(entry[0], entry[1], sb3, Vector2i(130, 130), "", 0)
 	# Pedale: Bremse breiter, Gas schmal und hoch – wie im echten Auto
 	var brake := TouchScreenButton.new()
 	brake.texture_normal = _make_pedal(150, 170, false)
@@ -662,12 +665,14 @@ func _build_touch() -> void:
 		ib.texture_normal = _make_icon(entry[2], 84, false)
 		ib.texture_pressed = _make_icon(entry[2], 84, true)
 		_add_touch_tex(entry[0], entry[1], ib, Vector2i(84, 84), "", 0)
-	_add_touch("lights", "lights", Vector2i(70, 56), "Licht", glass)
+	var lb := TouchScreenButton.new()
+	lb.texture_normal = _make_icon("light", 84, false)
+	lb.texture_pressed = _make_icon("light", 84, true)
+	_add_touch_tex("lights", "lights", lb, Vector2i(84, 84), "", 0)
 	var camb := TouchScreenButton.new()
 	camb.texture_normal = _make_icon("camera", 70, false)
 	camb.texture_pressed = _make_icon("camera", 70, true)
 	_add_touch_tex("cam", "camera", camb, Vector2i(70, 70), "", 0)
-	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
 	_add_touch("stvo", "stvo_toggle", Vector2i(70, 56), "StVO", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
 	var door := TouchScreenButton.new()
@@ -687,8 +692,8 @@ func _layout_touch() -> void:
 	var m := 24.0
 	wheel.position = Vector2(m, s.y - 230 - m)
 	apply_steer_mode()
-	_touch_buttons["left"].position = Vector2(m, s.y - 150 - m)
-	_touch_buttons["right"].position = Vector2(m + 170, s.y - 150 - m)
+	_touch_buttons["left"].position = Vector2(m, s.y - 130 - m)
+	_touch_buttons["right"].position = Vector2(m + 150, s.y - 130 - m)
 	_touch_buttons["gas"].position = Vector2(s.x - 105 - m, s.y - 230 - m)
 	_touch_buttons["brake"].position = Vector2(s.x - 105 - 150 - m - 30, s.y - 170 - m)
 	_touch_buttons["handbrake"].position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
@@ -697,7 +702,8 @@ func _layout_touch() -> void:
 	_touch_buttons["bl"].position = Vector2(m, by)
 	_touch_buttons["hz"].position = Vector2(m + 98, by)
 	_touch_buttons["br"].position = Vector2(m + 196, by)
-	var top := ["lights", "cam", "reset", "stvo"]
+	_touch_buttons["lights"].position = Vector2(m + 294, by)
+	var top := ["cam", "stvo"]
 	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
@@ -781,6 +787,10 @@ func _make_icon(kind: String, size: int, pressed: bool) -> ImageTexture:
 	var c := Vector2(f, f) * 0.5
 	var rad := f * 0.47
 	var glyph := Color(1, 0.72, 0.15, 0.95) if kind != "camera" else Color(0.92, 0.92, 0.96, 0.95)
+	if kind == "light":
+		glyph = Color(1, 0.95, 0.55, 0.95)
+	if kind == "left" or kind == "right":
+		glyph = Color(0.95, 0.95, 1.0, 0.9)
 	if kind == "hazard":
 		glyph = Color(1, 0.3, 0.25, 0.95)
 	for y in size:
@@ -805,6 +815,11 @@ func _make_icon(kind: String, size: int, pressed: bool) -> ImageTexture:
 					var outer := _tri_inside(p, Vector2(f * 0.5, f * 0.16), Vector2(f * 0.86, f * 0.78), Vector2(f * 0.14, f * 0.78))
 					var inner := _tri_inside(p, Vector2(f * 0.5, f * 0.34), Vector2(f * 0.7, f * 0.7), Vector2(f * 0.3, f * 0.7))
 					on = outer and not inner
+				"light":
+					var body2 := p.distance_to(Vector2(f * 0.36, f * 0.5)) < f * 0.17 and p.x < f * 0.4
+					var rays := p.x > f * 0.5 and p.x < f * 0.82 and (absf(p.y - f * 0.36) < f * 0.03 or absf(p.y - f * 0.5) < f * 0.03 or absf(p.y - f * 0.64) < f * 0.03)
+					var cap := Rect2(f * 0.36, f * 0.34, f * 0.1, f * 0.32).has_point(p)
+					on = body2 or rays or cap
 				"camera":
 					var body := Rect2(f * 0.2, f * 0.34, f * 0.6, f * 0.4).has_point(p)
 					var bump := Rect2(f * 0.38, f * 0.27, f * 0.24, f * 0.08).has_point(p)

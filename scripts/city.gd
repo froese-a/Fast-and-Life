@@ -276,7 +276,8 @@ func _build_blocks() -> void:
 						bname = "%s %s" % [NAME_A[_rng.randi() % NAME_A.size()], nb[0]]
 						kind = nb[1]
 					var ncol: Color = neon[_rng.randi() % neon.size()]
-					_add_ground_neon(Vector3(cx, 0, cz), w, d, ncol)
+					if kind in PILLAR_KINDS:
+						_add_entrance_pillar(Rect2(cx - w * 0.5, cz - d * 0.5, w, d), Rect2(x0, z0, size, size), ncol)
 					buildings.append({"name": bname, "kind": kind, "color": ncol,
 						"rect": Rect2(cx - w * 0.5, cz - d * 0.5, w, d), "model": mi.get_meta("model")})
 					# Neonband und Fensterbänder
@@ -290,23 +291,6 @@ func _build_blocks() -> void:
 						var stripe := _neon_box(Vector3(0.6, bh * 0.7, d + 0.4), col2)
 						stripe.position = Vector3(w * 0.5, -bh * 0.1, 0)
 						mi.add_child(stripe)
-			# Schriftzug über dem Kasino des Blocks (falls es eins gibt)
-			for bd in buildings:
-				if bd.kind == "casino" and not bd.has("label") and block_rect(i, j).encloses(bd.rect):
-					bd["label"] = true
-					var lbl := Label3D.new()
-					lbl.text = bd.name.to_upper()
-					lbl.font_size = 140
-					lbl.outline_size = 24
-					lbl.pixel_size = 0.03
-					lbl.modulate = bd.color
-					lbl.outline_modulate = Color(0.1, 0, 0.1)
-					lbl.shaded = false
-					lbl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-					var rc: Vector2 = bd.rect.get_center()
-					lbl.position = Vector3(rc.x, 30.0, rc.y)
-					add_child(lbl)
-					break
 	# Laternen-Palmen an den Gehwegen der Hauptstraße (Zubringer-Achse)
 	_build_palms()
 
@@ -486,7 +470,6 @@ func _build_park(c0: Vector3, size: float) -> void:
 	col.position = Vector3(cx, 0.5, cz)
 	col.add_child(cs)
 	add_child(col)
-	_add_ground_neon(Vector3(cx, 0, cz), 16.0, 16.0, Color(0.3, 0.8, 1.0))
 	# Palmen in den vier Ecken des Parks
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
@@ -541,6 +524,28 @@ func _landmark(i: int, j: int) -> Array:
 
 
 ## Leuchtender Neonstreifen rund um den Fuß eines Gebäudes, mit Lichtschein auf dem Gehweg
+const PILLAR_KINDS := ["exchange", "garage", "police", "casino", "fence", "home"]
+
+
+## Kleine leuchtende Säule vor dem Eingang (zur nächsten Straße hin)
+func _add_entrance_pillar(r: Rect2, block: Rect2, col: Color) -> void:
+	var gaps := [r.position.x - block.position.x, block.end.x - r.end.x, r.position.y - block.position.y, block.end.y - r.end.y]
+	var best := 0
+	for k in 4:
+		if gaps[k] < gaps[best]:
+			best = k
+	var c := r.get_center()
+	var pos := Vector3.ZERO
+	match best:
+		0: pos = Vector3(block.position.x - 1.2, 0, c.y)
+		1: pos = Vector3(block.end.x + 1.2, 0, c.y)
+		2: pos = Vector3(c.x, 0, block.position.y - 1.2)
+		_: pos = Vector3(c.x, 0, block.end.y + 1.2)
+	var pillar := _neon_box(Vector3(0.5, 2.4, 0.5), col)
+	pillar.position = pos + Vector3(0, 1.2, 0)
+	add_child(pillar)
+
+
 func _add_ground_neon(center: Vector3, w: float, d: float, col: Color) -> void:
 	var strip := _neon_box(Vector3(w + 0.5, 0.35, d + 0.5), col)
 	strip.position = center + Vector3.UP * 0.17
@@ -646,7 +651,6 @@ func _build_dealer(center: Vector3, size: float) -> void:
 	dealer_pos = center
 	buildings.append({"name": "Autohaus Sunset Motors", "kind": "dealer", "color": Color(0.3, 0.9, 1.0), "model": "res://assets/models/cars/sedan-sports.glb",
 		"rect": Rect2(center.x - size * 0.5, center.z - size * 0.5, size, size)})
-	_add_ground_neon(center + Vector3(0, 0, -size * 0.5 + 9.0), size * 0.8, 14.0, Color(0.3, 0.9, 1.0))
 	# Parkplatz
 	var lot := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -678,15 +682,6 @@ func _build_dealer(center: Vector3, size: float) -> void:
 	body.position = show.position
 	body.add_child(cs)
 	add_child(body)
-	var sign := Label3D.new()
-	sign.text = "AUTOHAUS SUNSET MOTORS"
-	sign.font_size = 120
-	sign.outline_size = 20
-	sign.pixel_size = 0.025
-	sign.modulate = Color(0.3, 0.9, 1.0)
-	sign.shaded = false
-	sign.position = show.position + Vector3(0, 6.5, 7.2)
-	add_child(sign)
 
 
 # ---------------------------------------------------------------- Ampeln

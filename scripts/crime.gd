@@ -251,7 +251,7 @@ func _busted() -> void:
 			main.walker.global_position = pose.pos + Vector3(2, 0.4, 0)
 		else:
 			main.car.place_at(pose.pos, pose.dir)
-	main.pay_fine("Erwischt! Das Auto ist weg. Strafe", fine)
+	main.pay_fine("", fine, false)
 
 
 func _drive_cops(delta: float) -> void:
@@ -310,3 +310,11 @@ func _drive_cops(delta: float) -> void:
 				c.place_at(pose.pos, pose.dir)
 		else:
 			c.set_meta("stuck", 0.0)
+
+
+## Was der Hehler gerade für das geklaute Auto zahlen würde (wie sell_to_fence)
+func fence_offer() -> int:
+	if stolen_car == null:
+		return 0
+	var share := lerpf(0.4, 0.1, clampf(stolen_car.damage / 100.0, 0.0, 1.0))
+	return mini(int(round(car_value(stolen_car.model_id) * share / 10.0) * 10), FENCE_MAX)

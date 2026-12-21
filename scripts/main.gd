@@ -304,11 +304,12 @@ func restore_own_car(near: Vector3) -> void:
 	_spawn_car(id, pose.pos, pose.dir)
 
 
-func pay_fine(text: String, amount: int) -> void:
+func pay_fine(text: String, amount: int, toast := true) -> void:
 	save.money -= amount
 	save.save_game()
 	hud.set_money(save.money)
-	hud.show_toast("%s -%s" % [text, SaveGame.fmt_money(amount)], 4.0, Color(1, 0.35, 0.3))
+	if toast:
+		hud.show_toast("%s -%s" % [text, SaveGame.fmt_money(amount)], 4.0, Color(1, 0.35, 0.3))
 
 
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
@@ -464,7 +465,6 @@ func _process(_delta: float) -> void:
 			market.game_event("car_stolen")
 			save.save_game()
 			hud.set_money(save.money)
-			hud.show_toast("Rusty Joe zahlt %s. Dein eigenes Auto steht bereit." % SaveGame.fmt_money(pay), 4.0, Color(0.5, 1, 0.55))
 		else:
 			_open_dealer()
 
@@ -538,7 +538,9 @@ func _building_subtitle(b: Dictionary) -> String:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
-			return "Hehler: geklautes Auto verkaufen" if crime.stolen_car else "Hehler: bring geklaute Autos hierher"
+			if crime.stolen_car:
+				return "%s  ·  Rusty Joe zahlt %s" % [CarData.full_name(crime.stolen_car.model_id), SaveGame.fmt_money(crime.fence_offer())]
+			return "Hehler: bring geklaute Autos hierher"
 		"home":
 			return "Deine Sammlung  ·  %d/%d Stellplätze" % [save.owned.size(), save.garage_slots]
 		"dealer":
@@ -1305,7 +1307,6 @@ func _carjack(tc: Node3D) -> void:
 		hud.show_toast("Das Auto fährt zu schnell. Warte, bis es hält (zum Beispiel an der Ampel).", 3.0, Color(1, 0.75, 0.35))
 		return
 	if crime.stolen_car != null:
-		hud.show_toast("Bring erst das geklaute Auto zum Hehler.", 3.0, Color(1, 0.5, 0.3))
 		return
 	var xf := tc.global_transform
 	var c := Car.new()

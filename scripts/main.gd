@@ -1218,7 +1218,7 @@ func _update_car_water(delta: float) -> void:
 	if on_foot or car == null:
 		_water_time = 0.0
 		return
-	var d := Terrain.depth(car.global_position.x, car.global_position.z)
+	var d := Terrain.depth_at(car.global_position)
 	if d > 0.4:
 		car.linear_damp = 2.5
 		_water_time += delta
@@ -1281,7 +1281,7 @@ func _door_pressed(cand: Dictionary) -> void:
 func _exit_car(_force := false) -> void:
 	# Aussteigen geht immer; wer in voller Fahrt rausspringt, verletzt sich beim Aufprall
 	var exit_kmh := absf(car.speed_kmh)
-	var in_water := Terrain.depth(car.global_position.x, car.global_position.z) > 0.4
+	var in_water := Terrain.depth_at(car.global_position) > 0.4
 	if crime.stolen_car != null:
 		_abandon_stolen()
 		_fall_injury(exit_kmh, in_water)

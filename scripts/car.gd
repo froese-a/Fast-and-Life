@@ -18,7 +18,7 @@ extends VehicleBody3D
 @export var grip_rear_handbrake := 1.5    ## Haftung hinten mit Handbremse (Drift)
 @export var air_drag := 0.42               ## Luftwiderstand
 @export var stability_assist := 2.5     ## "ESP": bremst Dreher sanft ab (0 = aus)
-@export var offroad_drag := 900.0          ## Bremsender Sand neben der Straße
+@export var offroad_drag := 1500.0         ## Bremsender Sand neben der Straße (Geländewagen spüren davon wenig)
 
 const STOP_SPEED := 0.6  # m/s, darunter gilt das Auto als stehend
 const REVERSE_DELAY := 0.35  # s im Stand mit gehaltener Bremse, dann Rückwärtsgang
@@ -87,6 +87,11 @@ var _brake_lights: Array[MeshInstance3D] = []
 var _head_lights: Array[SpotLight3D] = []
 var _mat_blink_on: StandardMaterial3D
 var _mat_blink_off: StandardMaterial3D
+var _susp: Dictionary = {}       ## Werte des eingebauten Fahrwerks (Tuning.SUSPENSION_VALUES)
+var offroad_skill := 0.0         ## 0..1: wie gut das Auto im Gelände fährt (Auto + Fahrwerk)
+var _lift := 0.0                 ## Höherlegung in Metern (Auto + Fahrwerk)
+var _kit_lamp: StandardMaterial3D   ## Lichtleiste auf dem Dach
+var _real_lamps := false        ## Blinker sind leuchtende Kopien der Modell-Leuchten (an/aus = sichtbar)
 var _mat_brake_on: StandardMaterial3D
 var _mat_brake_off: StandardMaterial3D
 var _upside_down_time := 0.0
@@ -126,6 +131,13 @@ func _ready() -> void:
 			grip_rear *= 0.78
 			grip_rear_handbrake *= 0.7
 			stability_assist *= 0.4
+	# Federung und Geländetauglichkeit
+	_susp = Tuning.susp_values(tune)
+	grip_front *= _susp.grip
+	grip_rear *= _susp.grip
+	grip_rear_handbrake *= _susp.grip
+	offroad_skill = Tuning.offroad(model_id, tune)
+	_lift = float(m.get("lift", 0.0)) + float(_susp.lift)
 	if tune.has("color"):
 		paint_override = tune.color
 	if is_player:
@@ -139,6 +151,16 @@ func _ready() -> void:
 	_build_body()
 	_build_wheels()
 	_build_smoke()
+	# Steht das Auto still (Autohaus, Garage), zeigt sich die Höherlegung nicht von selbst:
+	# Räder um die Höherlegung nach unten setzen (der Ausstellungsplatz hebt das Auto an)
+	if freeze:
+		for w in front_wheels + rear_wheels:
+			w.position.y -= _lift
+
+
+## Wie weit das Auto im Stand höher steht (für Ausstellung im Autohaus)
+func show_lift() -> float:
+	return _lift
 
 
 # ---------------------------------------------------------------- Aufbau
@@ -189,11 +211,6 @@ func _build_body() -> void:
 	_mat_brake_on.emission_energy_multiplier = 4.0
 	_mat_blink_off = StandardMaterial3D.new()
 	_mat_blink_off.albedo_color = Color(0.4, 0.25, 0.05)
-	if real:
-		# Blinker aus: unsichtbar (das Modell hat eigene Leuchten)
-		_mat_blink_off = StandardMaterial3D.new()
-		_mat_blink_off.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat_blink_off.albedo_color = Color(0, 0, 0, 0)
 	_mat_blink_on = StandardMaterial3D.new()
 	_mat_blink_on.albedo_color = Color(1, 0.6, 0.1)
 	_mat_blink_on.emission_enabled = true
@@ -201,27 +218,23 @@ func _build_body() -> void:
 	_mat_blink_on.emission_energy_multiplier = 4.0
 
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
-	var ly := 0.3 * sc + (_height - 0.3 * sc) * 0.3
-	for side in [1, -1]:
-		if not real:
+	if real:
+		_build_real_lamps(CarModel.car_path(m.mesh, is_player or high_detail))
+	else:
+		var ly := 0.3 * sc + (_height - 0.3 * sc) * 0.3
+		for side in [1, -1]:
 			_add_box(Vector3(_hw * 0.32, 0.1, 0.03), Vector3(side * _hw * 0.55, ly, _hl + 0.005), head)
 			_brake_lights.append(_add_box(Vector3(_hw * 0.32, 0.09, 0.03), Vector3(side * _hw * 0.55, ly + 0.04, -_hl - 0.005), _mat_brake_off))
-		var bf := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly, _hl - 0.01), _mat_blink_off)
-		var br := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly + 0.04, -_hl + 0.01), _mat_blink_off)
-		if side == 1:
-			_blinker_l.append_array([bf, br])
-		else:
-			_blinker_r.append_array([bf, br])
-		var spot := SpotLight3D.new()
-		spot.position = Vector3(side * _hw * 0.55, ly, _hl + 0.1)
-		spot.rotation = Vector3(deg_to_rad(-8), PI, 0)
-		spot.spot_range = 45.0
-		spot.spot_angle = 28.0
-		spot.light_energy = 6.0
-		spot.light_color = Color(1, 0.97, 0.88)
-		spot.visible = false
-		add_child(spot)
-		_head_lights.append(spot)
+			var bf := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly, _hl - 0.01), _mat_blink_off)
+			var br := _add_box(Vector3(0.12, 0.07, 0.04), Vector3(side * _hw * 0.82, ly + 0.04, -_hl + 0.01), _mat_blink_off)
+			if side == 1:
+				_blinker_l.append_array([bf, br])
+			else:
+				_blinker_r.append_array([bf, br])
+			_add_spot(Vector3(side * _hw * 0.55, ly, _hl + 0.1))
+
+	if real and not m.get("kit", []).is_empty():
+		_build_kit(m.kit, CarModel.car_path(m.mesh, is_player or high_detail))
 
 	# Blaulicht auf dem Dach für Streifenwagen
 	if model_id == "police":
@@ -249,6 +262,142 @@ func _build_body() -> void:
 	cs.shape = shape
 	cs.position = Vector3(0, 0.3 * sc + body_h * 0.4, 0)
 	add_child(cs)
+
+
+func _add_spot(pos: Vector3) -> void:
+	var spot := SpotLight3D.new()
+	spot.position = pos
+	spot.rotation = Vector3(deg_to_rad(-8), PI, 0)
+	spot.spot_range = 45.0
+	spot.spot_angle = 28.0
+	spot.light_energy = 6.0
+	spot.light_color = Color(1, 0.97, 0.88)
+	spot.visible = false
+	add_child(spot)
+	_head_lights.append(spot)
+
+
+## Realistische Modelle: Blinker und Scheinwerferlicht genau dort, wo das Modell seine Leuchten hat.
+## Der Blinker ist eine leuchtende Kopie der Blinker-Fläche des Modells (nur beim Blinken sichtbar).
+func _build_real_lamps(path: String) -> void:
+	_real_lamps = true
+	var lp := CarModel.lamps(path, _model)
+	var sig: Dictionary = lp.Signallight
+	var boxes: Dictionary = lp.boxes
+	var xf := _model.transform
+	for q: String in ["LF", "LB", "RF", "RB"]:
+		var mi: MeshInstance3D
+		if sig.has(q):
+			mi = MeshInstance3D.new()
+			mi.mesh = sig[q]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_model.add_child(mi)
+		else:
+			# Modell ohne Blinker an dieser Ecke: kleines Licht außen an Scheinwerfer bzw. Rücklicht
+			var lamp: String = ("Headlight " if q.ends_with("F") else "Brakelight ") + q
+			if not boxes.has(lamp):
+				continue
+			var a: AABB = boxes[lamp]
+			var sx := 1.0 if q.begins_with("L") else -1.0
+			var edge := Vector3(a.position.x + (a.size.x if sx > 0.0 else 0.0), a.get_center().y, a.get_center().z)
+			edge.x -= sx * 0.05
+			edge.z += 0.03 if q.ends_with("F") else -0.03
+			mi = _add_box(Vector3(0.1, 0.05, 0.05), xf * edge, _mat_blink_on)
+		mi.material_override = _mat_blink_on
+		mi.visible = false
+		if q.begins_with("L"):
+			_blinker_l.append(mi)
+		else:
+			_blinker_r.append(mi)
+	for q: String in ["LF", "RF"]:
+		var key: String = "Headlight " + q
+		var p: Vector3
+		if boxes.has(key):
+			var a: AABB = boxes[key]
+			p = xf * Vector3(a.get_center().x, a.get_center().y, a.end.z + 0.05)
+		else:
+			p = Vector3((1.0 if q == "LF" else -1.0) * _hw * 0.55, 0.6, _hl + 0.1)
+		_add_spot(p)
+
+
+## Anbauteile: Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel
+func _build_kit(kit: Array, path: String) -> void:
+	var prof := CarModel.body_profile(path, _model)
+	var xf := _model.transform
+	var roof: AABB = xf * (prof.roof as AABB)
+	var rear_y: float = (xf * Vector3(0, prof.rear_top, 0)).y
+	var front_y := _height * 0.45
+	var lp := CarModel.lamps(path, _model)
+	if lp.boxes.has("Headlight LF"):
+		front_y = (xf * (lp.boxes["Headlight LF"] as AABB).get_center()).y
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.07, 0.07, 0.08)
+	metal.metallic = 0.6
+	metal.roughness = 0.45
+	var rack_top := roof.end.y
+	if kit.has("rack"):
+		var rw := roof.size.x * 0.42
+		var rl := roof.size.z * 0.92
+		var rz := roof.get_center().z
+		for sx in [1.0, -1.0]:
+			_add_box(Vector3(0.05, 0.05, rl), Vector3(sx * rw, roof.end.y + 0.08, rz), metal)
+			for fz in [-0.4, 0.4]:
+				_add_box(Vector3(0.05, 0.08, 0.05), Vector3(sx * rw, roof.end.y + 0.03, rz + fz * rl), metal)
+		for i in 4:
+			var z := rz - rl * 0.45 + rl * 0.3 * i
+			_add_box(Vector3(rw * 2.0, 0.035, 0.04), Vector3(0, roof.end.y + 0.1, z), metal)
+		rack_top = roof.end.y + 0.12
+	if kit.has("lightbar"):
+		var lw := roof.size.x * 0.75
+		var lz := roof.end.z - 0.1
+		var ly2 := rack_top + 0.07
+		_add_box(Vector3(lw, 0.1, 0.1), Vector3(0, ly2, lz), metal)
+		_add_box(Vector3(0.05, 0.08, 0.05), Vector3(lw * 0.4, ly2 - 0.08, lz), metal)
+		_add_box(Vector3(0.05, 0.08, 0.05), Vector3(-lw * 0.4, ly2 - 0.08, lz), metal)
+		_kit_lamp = StandardMaterial3D.new()
+		_kit_lamp.albedo_color = Color(1, 1, 0.95)
+		_kit_lamp.emission_enabled = true
+		_kit_lamp.emission = Color(1, 0.98, 0.9)
+		_update_kit_lamp()
+		for i in 5:
+			_add_box(Vector3(lw * 0.15, 0.07, 0.02), Vector3(-lw * 0.4 + lw * 0.2 * i, ly2, lz + 0.05), _kit_lamp)
+	if kit.has("bullbar"):
+		var bz := _hl + 0.07
+		var bw := _hw * 1.3
+		for sx in [1.0, -1.0]:
+			_add_box(Vector3(0.06, 0.5, 0.06), Vector3(sx * _hw * 0.42, front_y - 0.1, bz), metal)
+		_add_box(Vector3(bw, 0.06, 0.06), Vector3(0, front_y + 0.13, bz), metal)
+		_add_box(Vector3(bw, 0.06, 0.06), Vector3(0, front_y - 0.25, bz + 0.02), metal)
+	if kit.has("snorkel"):
+		var sz := roof.end.z - 0.05
+		var top := roof.end.y - 0.05
+		var bot := front_y
+		_add_box(Vector3(0.09, top - bot, 0.09), Vector3(-_hw - 0.03, (top + bot) * 0.5, sz), metal)
+		_add_box(Vector3(0.11, 0.11, 0.2), Vector3(-_hw - 0.03, top, sz + 0.06), metal)
+	if kit.has("spare"):
+		var tire := StandardMaterial3D.new()
+		tire.albedo_color = Color(0.04, 0.04, 0.04)
+		tire.roughness = 0.9
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.34
+		cy.bottom_radius = 0.34
+		cy.height = 0.22
+		var sp := MeshInstance3D.new()
+		sp.mesh = cy
+		sp.material_override = tire
+		sp.rotation.x = PI * 0.5
+		sp.position = Vector3(0, _height * 0.5, -_hl - 0.12)
+		add_child(sp)
+		var hub := _add_box(Vector3(0.3, 0.3, 0.05), sp.position + Vector3(0, 0, -0.11), metal)
+		hub.rotation.z = PI * 0.25
+	if kit.has("spoiler"):
+		var ww := _hw * 1.7
+		var wz := -_hl + 0.25
+		var wy := rear_y + 0.12
+		_add_box(Vector3(ww, 0.04, 0.3), Vector3(0, wy, wz), metal)
+		for sx in [1.0, -1.0]:
+			_add_box(Vector3(0.04, 0.18, 0.12), Vector3(sx * ww * 0.32, wy - 0.1, wz + 0.02), metal)
+			_add_box(Vector3(0.03, 0.14, 0.34), Vector3(sx * ww * 0.5, wy + 0.03, wz), metal)
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -280,16 +429,19 @@ func _build_wheels() -> void:
 		# Physik-Rad etwas weiter außen als das sichtbare Rad: stabiler
 		var px := signf(mp.x) * maxf(absf(mp.x), _hw - 0.3)
 		# Realistische Modelle: Aufhängung so, dass das Rad im Stand mittig im Radkasten sitzt
+		# Höherlegung: längere Feder, das Rad hängt tiefer unter der Karosserie
 		var mount_y := (mp.y + rest * 0.55) if real else (radius + rest)
 		w.position = Vector3(px, mount_y, mp.z)
 		w.wheel_radius = radius
-		w.wheel_rest_length = rest
-		w.suspension_travel = 0.18
-		w.suspension_stiffness = 48.0
-		w.suspension_max_force = 30000.0
-		w.damping_compression = 3.2
-		w.damping_relaxation = 4.2
-		w.wheel_roll_influence = 0.04
+		w.wheel_rest_length = maxf(rest + _lift, 0.06)
+		# Geländewagen haben von Haus aus mehr Federweg und weichere Federn
+		var off_base := float(CarData.get_model(model_id).get("offroad", 0.0))
+		w.suspension_travel = _susp.travel + 0.1 * off_base
+		w.suspension_stiffness = _susp.stiff * (1.0 - 0.15 * off_base)
+		w.suspension_max_force = 30000.0 * maxf(mass / 1500.0, 1.0)
+		w.damping_compression = _susp.comp
+		w.damping_relaxation = _susp.rel
+		w.wheel_roll_influence = _susp.roll
 		w.use_as_steering = front
 		w.use_as_traction = (not front) or CarData.get_model(model_id).drive == "Allrad"
 		w.wheel_friction_slip = grip_front if front else grip_rear
@@ -316,35 +468,74 @@ func _build_smoke() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = CarModel.puff_texture()
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = _soft_puff()
+	mat.disable_receive_shadows = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.2, 1.2)
+	quad.size = Vector2(0.8, 0.8)
 	quad.material = mat
+	# Viele kleine, sehr durchsichtige Wölkchen, die beim Aufsteigen wachsen und sich verlieren:
+	# zusammen ergeben sie eine weiche Wolke statt einzelner Kugeln
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.9, 0.88, 0.85, 0.45))
-	ramp.set_color(1, Color(0.9, 0.88, 0.85, 0.0))
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.08, Color(1, 1, 1, 0.22))
+	ramp.add_point(0.45, Color(1, 1, 1, 0.12))
 	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.6))
-	grow.add_point(Vector2(1, 2.6))
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(0.4, 1.6))
+	grow.add_point(Vector2(1, 3.2))
 	for w in rear_wheels:
 		var p := CPUParticles3D.new()
 		p.mesh = quad
-		p.amount = 24
-		p.lifetime = 1.1
+		p.amount = 70
+		p.lifetime = 1.6
+		p.randomness = 0.4
 		p.emitting = false
 		p.local_coords = false
-		p.direction = Vector3(0, 1, 0)
-		p.spread = 35.0
-		p.initial_velocity_min = 0.5
-		p.initial_velocity_max = 1.6
-		p.gravity = Vector3(0, 0.6, 0)
-		p.damping_min = 0.5
-		p.damping_max = 1.0
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.12, 0.04, 0.18)
+		# nach hinten und leicht zur Seite aus dem Radkasten
+		p.direction = Vector3(signf(w.position.x) * 0.35, 0.5, -1.0)
+		p.spread = 25.0
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 2.6
+		p.gravity = Vector3(0, 0.35, 0)
+		p.damping_min = 1.2
+		p.damping_max = 2.2
+		p.angle_min = 0.0
+		p.angle_max = 360.0
+		p.angular_velocity_min = -30.0
+		p.angular_velocity_max = 30.0
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.3
 		p.scale_amount_curve = grow
 		p.color_ramp = ramp
-		p.position = Vector3(w.position.x, 0.25, w.position.z)
+		p.color = Color(0.92, 0.91, 0.9)
+		p.position = Vector3(w.position.x, 0.12, w.position.z - 0.15)
 		add_child(p)
 		_smoke.append(p)
+
+
+static var _soft_tex: GradientTexture2D
+
+## Sehr weicher Rauchpunkt (ohne sichtbaren Rand)
+static func _soft_puff() -> GradientTexture2D:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		g.add_point(0.7, Color(1, 1, 1, 0.12))
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.gradient = g
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(1.0, 0.5)
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	return _soft_tex
 
 
 func _update_smoke() -> void:
@@ -355,8 +546,11 @@ func _update_smoke() -> void:
 	var on_ground := rear_wheels.size() > 0 and rear_wheels[0].is_in_contact()
 	var drifting := on_ground and spd > 4.0 and side > 3.5
 	var burnout := on_ground and _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0
+	# Im Sand Staub (sandfarben), auf Asphalt heller Reifenqualm
+	var tint := Color(0.82, 0.72, 0.56) if off_road else Color(0.92, 0.91, 0.9)
 	for p in _smoke:
 		p.emitting = drifting or burnout
+		p.color = tint
 
 
 # ---------------------------------------------------------------- Fahren
@@ -398,6 +592,9 @@ func _physics_process(delta: float) -> void:
 		var top := top_speed_kmh / 3.6
 		var falloff := clampf(1.0 - pow(maxf(v_fwd, 0.0) / top, 3.0), 0.0, 1.0)
 		drive = gas * engine_force_max * falloff * (1.0 - 0.3 * damage / 100.0)
+		# Im Sand graben sich die Räder von Straßenautos ein
+		if off_road:
+			drive *= lerpf(0.6, 1.0, offroad_skill)
 		if fuel_enabled and fuel <= 0.0:
 			drive = 0.0
 		braking = brake_in * brake_force
@@ -421,10 +618,14 @@ func _physics_process(delta: float) -> void:
 	var awd := front_wheels.size() > 0 and front_wheels[0].use_as_traction
 	for w in front_wheels:
 		w.engine_force = drive * 0.2 if awd else 0.0
+	# Auf Sand haften normale Autos schlechter, Geländewagen kaum
+	var surf := lerpf(0.72, 1.0, offroad_skill) if off_road else 1.0
 	for w in rear_wheels:
 		w.engine_force = drive * (0.3 if awd else 0.5)
 		w.brake = handbrake_force if handbrake else braking
-		w.wheel_friction_slip = lerpf(w.wheel_friction_slip, grip_rear_handbrake if handbrake else grip_rear, 1.0 - exp(-delta * 10.0))
+		w.wheel_friction_slip = lerpf(w.wheel_friction_slip, (grip_rear_handbrake if handbrake else grip_rear) * surf, 1.0 - exp(-delta * 10.0))
+	for w in front_wheels:
+		w.wheel_friction_slip = grip_front * surf
 	for w in front_wheels:
 		w.brake = handbrake_force if ((is_player and not controls_enabled) or (not is_player and handbrake)) else braking
 
@@ -442,7 +643,8 @@ func _physics_process(delta: float) -> void:
 	var drag := -linear_velocity * speed * air_drag
 	off_road = roads != null and not roads.is_on_road(global_position)
 	if off_road and speed > 0.5:
-		drag += -linear_velocity.normalized() * offroad_drag * clampf(speed / 10.0, 0.3, 1.0)
+		# Geländewagen pflügen durch den Sand, Sportwagen bleiben fast stecken
+		drag += -linear_velocity.normalized() * offroad_drag * (1.0 - 0.9 * offroad_skill) * clampf(speed / 8.0, 0.3, 3.0)
 	drag.y = 0.0
 	apply_central_force(drag)
 
@@ -565,14 +767,23 @@ func _process(delta: float) -> void:
 	_update_calipers()
 	_blink_time += delta
 	var on := fmod(_blink_time, 0.8) < 0.4
+	var lit_l := on and (blinker == -1 or blinker == 2)
+	var lit_r := on and (blinker == 1 or blinker == 2)
 	for m in _blinker_l:
-		m.material_override = _mat_blink_on if on and (blinker == -1 or blinker == 2) else _mat_blink_off
+		_set_blink(m, lit_l)
 	for m in _blinker_r:
-		m.material_override = _mat_blink_on if on and (blinker == 1 or blinker == 2) else _mat_blink_off
+		_set_blink(m, lit_r)
 	if _police_red:
 		var fast := fmod(_blink_time, 0.3) < 0.15
 		_police_red.material_override = _mat_police_red if siren_on and fast else _mat_police_off
 		_police_blue.material_override = _mat_police_blue if siren_on and not fast else _mat_police_off
+
+
+func _set_blink(m: MeshInstance3D, lit: bool) -> void:
+	if _real_lamps:
+		m.visible = lit
+	else:
+		m.material_override = _mat_blink_on if lit else _mat_blink_off
 
 
 func _player_toggles() -> void:
@@ -583,9 +794,7 @@ func _player_toggles() -> void:
 	if Input.is_action_just_pressed("hazard"):
 		blinker = 0 if blinker == 2 else 2
 	if Input.is_action_just_pressed("lights"):
-		lights_on = not lights_on
-		for s in _head_lights:
-			s.visible = lights_on
+		set_lights(not lights_on)
 	horn = Input.is_action_pressed("horn")
 	if Input.is_action_just_pressed("reset_car"):
 		reset_to_track()
@@ -608,6 +817,12 @@ func set_lights(on: bool) -> void:
 	lights_on = on
 	for s in _head_lights:
 		s.visible = on
+	_update_kit_lamp()
+
+
+func _update_kit_lamp() -> void:
+	if _kit_lamp:
+		_kit_lamp.emission_energy_multiplier = 5.0 if lights_on else 0.3
 
 
 ## Stellt das Auto zurück auf die nächste Straße.

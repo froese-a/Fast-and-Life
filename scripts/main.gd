@@ -979,6 +979,7 @@ func _on_car_exploded() -> void:
 
 func _explosion_fx(pos: Vector3) -> void:
 	var fire := CPUParticles3D.new()
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # Rauch wirft keinen dunklen Fleck
 	var q := QuadMesh.new()
 	q.size = Vector2(2.4, 2.4)
 	var m := StandardMaterial3D.new()

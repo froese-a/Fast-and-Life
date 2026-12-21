@@ -9,6 +9,8 @@ signal open_map
 var track: Track
 var city: City
 var player: Node3D
+var car_health := 1.0       ## 0..1, linke Ringhälfte
+var person_health := 1.0    ## 0..1, rechte Ringhälfte
 var nav: Navigation
 var race: Race
 var crime: Crime
@@ -175,13 +177,17 @@ func _draw() -> void:
 			if is_instance_valid(cop):
 				var cpos: Vector3 = cop.global_position
 				_edge_dot(c, Vector2(cpos.x, cpos.z), Color(0.2, 0.4, 1) if blue else Color(1, 0.2, 0.2), 5.0)
-	# Schaden: grüner Ring um die Karte, wird mit mehr Schaden leerer
-	if player is Car:
-		var health := 1.0 - clampf(player.damage / 100.0, 0.0, 1.0)
-		var rr := rad - 3.0
-		draw_arc(c, rr, 0.0, TAU, 64, Color(0, 0, 0, 0.55), 6.0, true)
-		if health > 0.005:
-			draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * health, 64, Color(0.25, 0.95, 0.4), 6.0, true)
+	# Leben: Ring um die Karte. Linke Hälfte = Auto (grün), rechte Hälfte = Figur (rot).
+	# Beide füllen sich von unten nach oben und werden mit Schaden leerer.
+	var rr := rad - 3.0
+	draw_arc(c, rr, 0.0, TAU, 64, Color(0, 0, 0, 0.55), 6.0, true)
+	var ch := clampf(car_health, 0.0, 1.0)
+	var ph := clampf(person_health, 0.0, 1.0)
+	var gap := 0.06
+	if ch > 0.005:
+		draw_arc(c, rr, PI / 2.0 + gap, PI / 2.0 + gap + (PI - 2.0 * gap) * ch, 32, Color(0.25, 0.95, 0.4), 6.0, true)
+	if ph > 0.005:
+		draw_arc(c, rr, PI / 2.0 - gap, PI / 2.0 - gap - (PI - 2.0 * gap) * ph, 32, Color(1.0, 0.3, 0.35), 6.0, true)
 	# Spieler: Pfeil in der Mitte, zeigt immer nach oben
 	var tri := PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 7), c + Vector2(-7, 7)])
 	draw_colored_polygon(tri, Color(1, 0.9, 0.2))

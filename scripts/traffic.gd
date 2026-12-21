@@ -15,6 +15,11 @@ const DRIVER_NEAR := 60.0      ## Fahrer sichtbar bis zu dieser Entfernung
 const DRIVER_FAR := 75.0
 const DRIVER_MAX := 14
 const WRECK_TIME := 18.0       ## So lange liegt ein weggeschleudertes Auto herum
+## Sparmodus fürs Handy: Autos fahren nur, wenn der Spieler sie sehen kann
+const ACTIVE_NEAR := 55.0      ## so nah fährt jedes Auto, auch hinter der Kamera
+const ACTIVE_FAR := 230.0      ## bis hierhin fahren Autos, die im Bild sind
+const HIDE_FAR := 260.0        ## weiter weg: Auto ausgeblendet und eingefroren
+var _lod_timer := 0.0
 
 
 func _ready() -> void:
@@ -56,8 +61,13 @@ func _respawn_far() -> void:
 		return
 
 
-## Fahrer nur in Autos nahe beim Spieler (spart Rechenzeit auf dem Handy)
+## Autos weit weg oder außerhalb des Bildes ruhen lassen (spart Rechenzeit auf dem Handy).
+## Fahrer nur in Autos nahe beim Spieler.
 func _process(delta: float) -> void:
+	_lod_timer -= delta
+	if _lod_timer <= 0.0 and player != null:
+		_lod_timer = 0.25
+		update_activity()
 	_driver_timer -= delta
 	if _driver_timer > 0.0 or player == null:
 		return
@@ -77,6 +87,22 @@ func _process(delta: float) -> void:
 		elif c.driver != null and d > DRIVER_FAR:
 			c.set_driver(false)
 			active -= 1
+
+
+## Welche Autos fahren gerade? Nah am Spieler oder im Blickfeld der Kamera.
+func update_activity() -> void:
+	var p := player.global_position
+	var cam := get_viewport().get_camera_3d()
+	for c in cars:
+		if not is_instance_valid(c):
+			continue
+		var d: float = c.global_position.distance_to(p)
+		var on := d < ACTIVE_NEAR
+		if not on and d < ACTIVE_FAR:
+			on = cam == null or cam.is_position_in_frustum(c.global_position + Vector3.UP) \
+				or cam.is_position_in_frustum(c.global_position + c.global_basis.z * 2.5) \
+				or cam.is_position_in_frustum(c.global_position - c.global_basis.z * 2.5)
+		c.set_active(on, d < HIDE_FAR)
 
 
 ## Ein Verkehrsauto wird angefahren: es wird zum echten Physik-Körper und fliegt weg
@@ -115,14 +141,16 @@ static func lane_right(d: Vector3) -> Vector3:
 ## Wie weit ist frei vor einem Auto? (andere KI-Autos und der Spieler)
 func free_distance(me: Node3D, fwd: Vector3) -> float:
 	var best := INF
-	var others: Array = cars.duplicate()
-	if player:
-		others.append(player)
-	for o in others:
-		if o == me:
+	var me_pos := me.global_position
+	for k in cars.size() + 1:
+		var o: Node3D = player if k == cars.size() else cars[k]
+		if o == null or o == me:
 			continue
-		var rel: Vector3 = o.global_position - me.global_position
+		var rel: Vector3 = o.global_position - me_pos
 		rel.y = 0.0
+		# Schneller Vorab-Test: weiter als 25 m weg zählt nie
+		if rel.x * rel.x + rel.z * rel.z > 625.0:
+			continue
 		var ahead := rel.dot(fwd)
 		if ahead <= 0.0 or ahead > 25.0:
 			continue
@@ -157,6 +185,20 @@ class TrafficCar extends AnimatableBody3D:
 	var driver: Node3D = null
 	var size := Vector3(1.8, 1.4, 4.4)
 	var _ghost := 0.0         ## Sekunden, in denen es andere Autos ignoriert (löst Staus)
+	var active := true        ## false: Auto ruht (außer Sicht), fährt nicht weiter
+
+	## Fahren an/aus, sichtbar an/aus. Ein ruhendes Auto bleibt einfach stehen.
+	func set_active(on: bool, show: bool) -> void:
+		if visible != show:
+			visible = show
+		if on == active:
+			return
+		active = on
+		set_physics_process(on)
+		if driver and is_instance_valid(driver):
+			var ap: AnimationPlayer = driver.get_meta("anim", null)
+			if ap:
+				ap.active = on
 
 	func setup(rng: RandomNumberGenerator, ei: int, forward: bool) -> void:
 		_rng = rng
@@ -252,6 +294,9 @@ class TrafficCar extends AnimatableBody3D:
 			var shirts := [Color(0.85, 0.85, 0.82), Color(0.15, 0.2, 0.4), Color(0.6, 0.15, 0.15), Color(0.2, 0.4, 0.25), Color(0.3, 0.3, 0.32)]
 			driver = PersonModel.build_driver(size, shirts[_rng.randi() % shirts.size()], -1, CarModel.driver_seat(CarData.get_model(model_id).mesh))
 			add_child(driver)
+			var ap: AnimationPlayer = driver.get_meta("anim", null)
+			if ap and not active:
+				ap.active = false
 
 	func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
 		var mi := MeshInstance3D.new()

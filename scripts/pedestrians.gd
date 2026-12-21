@@ -6,6 +6,7 @@ extends Node3D
 
 const COUNT := 16
 const NEAR := 95.0           ## weiter weg: Fußgänger wird neu in der Nähe platziert
+const ALWAYS_NEAR := 22.0    ## so nah läuft ein Fußgänger immer, auch hinter der Kamera
 const WALK_OFFSET := 9.2     ## Abstand des Gehwegs von der Straßenmitte
 const SHIRTS := [Color(0.85, 0.85, 0.82), Color(0.15, 0.2, 0.4), Color(0.6, 0.15, 0.15), Color(0.2, 0.4, 0.25),
 	Color(0.95, 0.7, 0.2), Color(0.45, 0.3, 0.55), Color(0.3, 0.3, 0.32), Color(0.1, 0.5, 0.6)]
@@ -66,6 +67,7 @@ func _process(delta: float) -> void:
 	if city == null:
 		return
 	var center := player.global_position if player else Vector3.ZERO
+	var cam := get_viewport().get_camera_3d()
 	# Autos, vor denen man ausweichen muss: dein Auto und der Verkehr in der Nähe
 	var threats := []
 	if main and main.car and not main.on_foot:
@@ -81,6 +83,15 @@ func _process(delta: float) -> void:
 			_place(p)
 			continue
 		n.visible = true
+		# Außerhalb des Bildes (und nicht direkt neben dir) bleibt der Fußgänger stehen,
+		# auch die Animation ruht. Spart Rechenzeit auf dem Handy.
+		var near := Vector2(pos.x - center.x, pos.z - center.z).length() < ALWAYS_NEAR
+		var seen := near or cam == null or cam.is_position_in_frustum(pos + Vector3.UP)
+		var ap: AnimationPlayer = n.get_meta("anim", null)
+		if ap and ap.active != seen:
+			ap.active = seen
+		if not seen:
+			continue
 		var speed: float = p.speed
 		# Ausweichen: Auto kommt schnell näher
 		if p.flee <= 0.0:

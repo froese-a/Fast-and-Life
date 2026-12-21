@@ -703,7 +703,8 @@ func _layout_touch() -> void:
 	_touch_buttons["hz"].position = Vector2(m + 98, by)
 	_touch_buttons["br"].position = Vector2(m + 196, by)
 	_touch_buttons["lights"].position = Vector2(m + 294, by)
-	var top := ["cam", "stvo"]
+	_touch_buttons["cam"].position = Vector2(m + 392, by + 7)
+	var top := ["stvo"]
 	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)

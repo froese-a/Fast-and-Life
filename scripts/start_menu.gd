@@ -73,7 +73,6 @@ func _ready() -> void:
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sb2)
 	_main_box.add_child(_button("Einstellungen", _show_settings, 24))
-	_main_box.add_child(_button("Steuerung ansehen und spielen", func(): play_with_help.emit(), 18))
 
 	_settings_box = VBoxContainer.new()
 	_settings_box.add_theme_constant_override("separation", 10)
@@ -207,6 +206,7 @@ func _build_settings() -> void:
 				_on_shirt_changed.call())
 		cols.add_child(b)
 		_shirt_buttons.append(b)
+	_settings_box.add_child(_button("Steuerung ansehen (Hilfe) und spielen", func(): play_with_help.emit(), 18))
 	_back_btn = _button("Zurück", _hide_settings, 22)
 	_back_btn.visible = false
 	_settings_scroll.get_parent().add_child(_back_btn)

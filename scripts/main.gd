@@ -16,6 +16,7 @@ var hud: Hud
 var race: Race
 var dealer_ui: DealerUI
 var nav: Navigation
+var stvo: StVO
 var world_map: WorldMap
 var markers: Array = []
 
@@ -83,6 +84,15 @@ func _ready() -> void:
 	dealer_zone = city.dealer_pos
 	_build_zone_marker(race_zone, Color(0.3, 1, 0.4), "RENNEN\n3 Runden gegen 5 Bots")
 	_build_zone_marker(dealer_zone, Color(0.3, 0.8, 1), "AUTOHAUS")
+	stvo = StVO.new()
+	stvo.city = city
+	stvo.track = track
+	stvo.car = car
+	stvo.save = save
+	stvo.fined.connect(_on_fined)
+	stvo.license_revoked.connect(_on_license_revoked)
+	add_child(stvo)
+
 	nav = Navigation.new()
 	nav.city = city
 	nav.track = track
@@ -126,6 +136,8 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 		hud.minimap.player = car
 	if nav:
 		nav.player = car
+	if stvo:
+		stvo.car = car
 
 
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
@@ -248,8 +260,18 @@ func _build_zone_marker(pos: Vector3, col: Color, text: String) -> void:
 # ---------------------------------------------------------------- Spielablauf
 
 func _process(_delta: float) -> void:
+	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	if dealer_ui or world_map:
 		return
+	if Input.is_action_just_pressed("stvo_toggle"):
+		save.stvo_on = not save.stvo_on
+		save.save_game()
+		hud.show_toast("StVO-Modus an: Regeln beachten!" if save.stvo_on else "StVO-Modus aus: freie Fahrt", 2.5)
+	# Fahrverbot: nicht in die Stadt
+	if stvo.ban_time > 0.0 and city.bounds().has_point(Vector2(car.global_position.x, car.global_position.z)):
+		hud.show_toast("Fahrverbot! Du darfst gerade nicht in die Stadt.", 3.0)
+		var s0 := track.sample(track.length - 25.0)
+		car.place_at(s0.pos, s0.dir)
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
@@ -275,6 +297,23 @@ func _process(_delta: float) -> void:
 			_start_race()
 		else:
 			_open_dealer()
+
+
+func _on_fined(text: String, amount: int, points: int) -> void:
+	save.money -= amount
+	save.save_game()
+	hud.set_money(save.money)
+	if amount > 0:
+		var extra := ("  +%d Punkt%s" % [points, "e" if points > 1 else ""]) if points > 0 else ""
+		hud.show_toast("%s  -%s%s" % [text, SaveGame.fmt_money(amount), extra], 3.5, Color(1, 0.35, 0.3))
+	else:
+		hud.show_toast(text, 2.5, Color(0.5, 1, 0.55))
+
+
+func _on_license_revoked() -> void:
+	hud.show_toast("8 Punkte: Führerschein weg! 3 Minuten Fahrverbot in der Stadt.", 4.0, Color(1, 0.3, 0.3))
+	var s0 := track.sample(track.length - 25.0)
+	car.place_at(s0.pos, s0.dir)
 
 
 func _building_subtitle(b: Dictionary) -> String:

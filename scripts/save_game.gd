@@ -11,6 +11,17 @@ var owned: Array = ["pico"]
 var current := "pico"
 var best_lap := -1.0
 var races_won := 0
+# Phase 3
+var stvo_on := false            ## Regelfahren nach StVO an/aus
+var points := 0                 ## Punkte in "Flensburg"
+var fines_total := 0            ## Summe aller Bußgelder
+var tuning := {}                ## Auto-ID -> {engine, brakes, tires, suspension, weight, color}
+var damage := {}                ## Auto-ID -> Schaden 0..100
+var garage_slots := 4           ## Stellplätze im eigenen Autohaus
+var shares := {}                ## Aktie -> Anzahl
+var stock_prices := {}          ## Aktie -> [Kursverlauf]
+var savings := 0.0              ## Sparkonto
+var cars_stolen := 0
 
 
 func load_game() -> void:
@@ -22,6 +33,16 @@ func load_game() -> void:
 	current = cfg.get_value("player", "current", "pico")
 	races_won = cfg.get_value("player", "races_won", 0)
 	best_lap = cfg.get_value("laps", "best", -1.0)
+	stvo_on = cfg.get_value("stvo", "on", false)
+	points = cfg.get_value("stvo", "points", 0)
+	fines_total = cfg.get_value("stvo", "fines_total", 0)
+	tuning = cfg.get_value("cars", "tuning", {})
+	damage = cfg.get_value("cars", "damage", {})
+	garage_slots = cfg.get_value("cars", "garage_slots", 4)
+	shares = cfg.get_value("bank", "shares", {})
+	stock_prices = cfg.get_value("bank", "prices", {})
+	savings = cfg.get_value("bank", "savings", 0.0)
+	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
 	if not owned.has(current):
 		current = owned[0] if not owned.is_empty() else "pico"
 
@@ -33,7 +54,24 @@ func save_game() -> void:
 	cfg.set_value("player", "current", current)
 	cfg.set_value("player", "races_won", races_won)
 	cfg.set_value("laps", "best", best_lap)
+	cfg.set_value("stvo", "on", stvo_on)
+	cfg.set_value("stvo", "points", points)
+	cfg.set_value("stvo", "fines_total", fines_total)
+	cfg.set_value("cars", "tuning", tuning)
+	cfg.set_value("cars", "damage", damage)
+	cfg.set_value("cars", "garage_slots", garage_slots)
+	cfg.set_value("bank", "shares", shares)
+	cfg.set_value("bank", "prices", stock_prices)
+	cfg.set_value("bank", "savings", savings)
+	cfg.set_value("player", "cars_stolen", cars_stolen)
 	cfg.save(PATH)
+
+
+## Tuning eines Autos (mit Standardwerten)
+func tune(id: String) -> Dictionary:
+	if not tuning.has(id):
+		tuning[id] = {"engine": 0, "brakes": 0, "tires": 0, "suspension": 0, "weight": 0}
+	return tuning[id]
 
 
 static func fmt_money(v: int) -> String:

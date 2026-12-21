@@ -145,17 +145,54 @@ func _physics_process(delta: float) -> bool:
 			if t > 240.0:
 				fails.append("Bot hat keine Runde geschafft")
 				return _finish()
+		"stvo_red":
+			# geradeaus über die rote Ampel
+			if car.speed_kmh < 45.0:
+				Input.action_press("gas", 1.0)
+			else:
+				Input.action_release("gas")
+			if t > 5.0:
+				_release_all()
+				log_data["stvo_fines"] = _fines.duplicate()
+				log_data["stvo_points"] = main.save.points
+				var red_ok := _fines.any(func(f): return f[0].begins_with("Rote Ampel"))
+				if not red_ok:
+					fails.append("Rote Ampel wurde nicht erkannt")
+				main.save.stvo_on = false
+				return _finish()
 		"race":
 			_bot_drive()
 			if main.race.state == Race.State.DONE:
 				log_data["race_time"] = t
 				log_data["race_money_after"] = main.save.money
 				log_data["race_bots_alive"] = main.race.racers.size()
-				return _finish()
+				_release_all()
+				_stvo_setup()
+				_next("stvo_red")
 			if t > 400.0:
 				fails.append("Rennen wurde nicht beendet (Zustand %d)" % main.race.state)
 				return _finish()
 	return false
+
+
+var _fines := []
+
+
+func _stvo_setup() -> void:
+	# StVO an, Ampel Nord-Süd auf Rot, Auto fährt von Süden mit 60 km/h auf die Kreuzung zu
+	main.save.stvo_on = true
+	main.save.points = 0
+	main.stvo.fined.connect(func(text, amount, pts): _fines.append([text, amount, pts]))
+	var c: City = main.city
+	if not c.get_meta("frozen", false):
+		c.set_process(false)
+		c.set_meta("frozen", true)
+	c.light_phase = 2
+	var n := c.node_pos(1, 2)
+	car.place_at(n + Vector3(-City.LANE, 0, 40), Vector3(0, 0, -1))
+	log_data["stvo_limit_city"] = main.stvo.limit_at(n + Vector3(0, 0, 20))
+	log_data["stvo_limit_track"] = main.stvo.limit_at(track.sample(10.0).pos)
+	log_data["stvo_fine_26_over"] = StVO.speeding_fine(26)
 
 
 func _start_lap() -> void:

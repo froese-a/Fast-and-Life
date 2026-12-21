@@ -17,6 +17,9 @@ var _banner_name: Label
 var _banner_sub: Label
 var _banner_style: StyleBoxFlat
 var _can_enter := false
+var _limit_sign: Control
+var _limit_label: Label
+var _stvo_label: Label
 var minimap: Minimap
 var _root: Control
 var _help: PanelContainer
@@ -96,6 +99,21 @@ func is_on_touch_control(pos: Vector2) -> bool:
 	return false
 
 
+## StVO-Anzeige: Tempolimit-Schild (0 = keins) und Punktestand
+func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
+	_limit_sign.visible = on and limit > 0
+	_limit_label.text = str(limit)
+	if not on:
+		_stvo_label.text = "StVO aus"
+		_stvo_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))
+	elif ban_left > 0.0:
+		_stvo_label.text = "FAHRVERBOT Stadt %d s" % int(ban_left)
+		_stvo_label.add_theme_color_override("font_color", Color(1, 0.3, 0.3))
+	else:
+		_stvo_label.text = "StVO an  ·  Punkte %d/8" % points
+		_stvo_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3) if points > 0 else Color(0.6, 1, 0.6))
+
+
 func set_money(v: int) -> void:
 	_money.text = SaveGame.fmt_money(v)
 
@@ -120,7 +138,8 @@ func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter :
 	_banner_style.border_color = col
 
 
-func show_toast(text: String, seconds := 2.5) -> void:
+func show_toast(text: String, seconds := 2.5, col := Color(1, 0.85, 0.3)) -> void:
+	_toast.add_theme_color_override("font_color", col)
 	_toast.text = text
 	_toast_time = seconds
 	_toast.modulate.a = 1.0
@@ -209,6 +228,31 @@ func _build_labels() -> void:
 	_prompt.visible = false
 	root.add_child(_prompt)
 
+	# StVO: Punkte und Tempolimit-Schild neben dem Tacho
+	_stvo_label = _label(20)
+	_stvo_label.position = Vector2(20, 206)
+	root.add_child(_stvo_label)
+	_limit_sign = Control.new()
+	_limit_sign.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_limit_sign.offset_left = -200
+	_limit_sign.offset_right = -130
+	_limit_sign.offset_top = -110
+	_limit_sign.offset_bottom = -40
+	_limit_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_limit_sign.draw.connect(func():
+		var c := Vector2(35, 35)
+		_limit_sign.draw_circle(c, 34.0, Color(0.85, 0.05, 0.05))
+		_limit_sign.draw_circle(c, 26.0, Color(0.98, 0.98, 0.98)))
+	root.add_child(_limit_sign)
+	_limit_label = Label.new()
+	_limit_label.add_theme_font_size_override("font_size", 26)
+	_limit_label.add_theme_color_override("font_color", Color(0, 0, 0))
+	_limit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_limit_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_limit_label.size = Vector2(70, 70)
+	_limit_sign.add_child(_limit_label)
+	_limit_sign.visible = false
+
 	# Banner mit Gebäudenamen
 	var bc := CenterContainer.new()
 	bc.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -274,7 +318,7 @@ Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
 Blinker:  Q / E,  Warnblinker:  X
-Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R
+Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten (Play-Symbol):  Enter,  Karte:  M oder Minikarte antippen
 Diese Hilfe:  F1 oder Esc
 
@@ -446,6 +490,7 @@ func _build_touch() -> void:
 	_add_touch("lights", "lights", Vector2i(70, 56), "Licht", glass)
 	_add_touch("cam", "camera", Vector2i(70, 56), "Kamera", glass)
 	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
+	_add_touch("stvo", "stvo_toggle", Vector2i(70, 56), "StVO", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
 	var play := TouchScreenButton.new()
 	play.texture_normal = _make_play_icon(110, false)
@@ -462,7 +507,7 @@ func _layout_touch() -> void:
 	_touch_buttons["gas"].position = Vector2(s.x - 105 - m, s.y - 230 - m)
 	_touch_buttons["brake"].position = Vector2(s.x - 105 - 150 - m - 30, s.y - 170 - m)
 	_touch_buttons["handbrake"].position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
-	var top := ["bl", "hz", "br", "lights", "cam", "reset"]
+	var top := ["bl", "hz", "br", "lights", "cam", "reset", "stvo"]
 	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)

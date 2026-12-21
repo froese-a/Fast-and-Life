@@ -41,6 +41,24 @@ func _ready() -> void:
 		_spawn_parked()
 
 
+const PARKED_SHOW := 230.0      ## geparkte Autos weiter weg werden nicht gezeichnet
+var _show_timer := 0.0
+
+
+## Geparkte Autos weit weg ausblenden (weniger zu zeichnen auf dem Handy)
+func _process(delta: float) -> void:
+	_show_timer -= delta
+	if _show_timer > 0.0 or main == null or main.avatar == null:
+		return
+	_show_timer = 0.5
+	var p: Vector3 = main.avatar.global_position
+	for c in parked:
+		if is_instance_valid(c):
+			var show: bool = c.global_position.distance_to(p) < PARKED_SHOW
+			if c.visible != show:
+				c.visible = show
+
+
 # ---------------------------------------------------------------- Geparkte Autos
 
 func _spawn_parked() -> void:
@@ -87,6 +105,7 @@ func _place_parked(pos: Vector3, dir: Vector3) -> void:
 	add_child(c)
 	c.place_at(pos, dir)
 	c.global_position.y = 0.0
+	c.set_idle(true)
 	parked.append(c)
 
 
@@ -105,6 +124,8 @@ static func car_value(id: String) -> int:
 ## Diebstahl gelungen: in das geklaute Auto wechseln
 func steal(target: Car, alarm_triggered: bool) -> void:
 	parked.erase(target)
+	target.visible = true
+	target.set_idle(false)
 	own_car = main.car
 	stolen_car = target
 	main.switch_to_stolen(target)

@@ -78,7 +78,7 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 26)
 		b.custom_minimum_size = Vector2(56, 52)
 		var f: float = zb[1]
-		b.pressed.connect(func(): zoom_at(_canvas.size * 0.5, f))
+		b.pressed.connect(func(): zoom_smooth(_canvas.size * 0.5, f))
 		bar.add_child(b)
 	_stop = Button.new()
 	_stop.text = "Route löschen"
@@ -180,6 +180,12 @@ var _roads: Array = []
 var boats: Boats
 var _center := WORLD.get_center()
 var _centered := false
+var _vel := Vector2.ZERO          ## Schwung beim Schieben (Pixel/s)
+var _last_pos := Vector2.ZERO
+var _last_move_ms := 0
+var _pinch_mid := Vector2.ZERO
+var _zoom_target := 1.0
+var _zoom_anchor := Vector2.ZERO
 var _opened_ms := 0
 var _last_touch_ms := -100000
 const OPEN_GRACE_MS := 450
@@ -232,8 +238,15 @@ func _clamp_center() -> void:
 
 
 func _pan(screen_delta: Vector2) -> void:
+	var before := _center
 	_center -= screen_delta / _scale()
 	_clamp_center()
+	# Am Rand: Schwung in diese Richtung beenden
+	var want := before - screen_delta / _scale()
+	if absf(_center.x - want.x) > 0.01:
+		_vel.x = 0.0
+	if absf(_center.y - want.y) > 0.01:
+		_vel.y = 0.0
 	_canvas.queue_redraw()
 
 
@@ -253,61 +266,127 @@ func _on_input(event: InputEvent) -> void:
 		_last_touch_ms = now
 	elif event is InputEventMouse and now - _last_touch_ms < 800:
 		return
-	# Mausrad: zoomen
+	# Mausrad: weich zoomen
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		zoom_at(event.position, 1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2)
+		zoom_smooth(event.position, 1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.25)
 		return
 	if event is InputEventMagnifyGesture:
 		zoom_at(event.position, event.factor)
+		_zoom_target = _zoom
 		return
-	# Finger: einer schiebt, zwei zoomen
+	# Finger: einer schiebt (mit Schwung), zwei zoomen und schieben zugleich
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_touches[event.index] = event.position
+			_vel = Vector2.ZERO
 			if _touches.size() == 1:
 				_press_pos = event.position
-				_press_time = Time.get_ticks_msec()
+				_press_time = now
+				_last_pos = event.position
 				_moved = false
 			elif _touches.size() == 2:
 				_moved = true
-				var v: Array = _touches.values()
-				_pinch_dist = v[0].distance_to(v[1])
+				_start_pinch()
 		else:
 			_touches.erase(event.index)
-			if _touches.is_empty() and not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 14.0 and Time.get_ticks_msec() - _press_time < 600:
-				_tap(event.position)
-			_press_pos = Vector2.INF
+			if _touches.size() == 1:
+				# Ein Finger bleibt: ab hier ohne Sprung weiterschieben
+				_last_pos = _touches.values()[0]
+				_vel = Vector2.ZERO
+			elif _touches.is_empty():
+				if not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 14.0 and now - _press_time < 600:
+					_tap(event.position)
+				_release_fling(now)
+				_press_pos = Vector2.INF
 		return
 	if event is InputEventScreenDrag:
 		_touches[event.index] = event.position
 		if _touches.size() >= 2:
 			var v: Array = _touches.values()
+			var mid: Vector2 = (v[0] + v[1]) * 0.5
 			var d: float = v[0].distance_to(v[1])
 			if _pinch_dist > 1.0:
-				zoom_at((v[0] + v[1]) * 0.5, d / _pinch_dist)
+				zoom_at(mid, d / _pinch_dist)
+				_zoom_target = _zoom
+			_pan(mid - _pinch_mid)
 			_pinch_dist = d
+			_pinch_mid = mid
 		else:
-			if _press_pos != Vector2.INF and event.position.distance_to(_press_pos) > 12.0:
-				_moved = true
-			if _moved:
-				_pan(event.relative)
+			_drag_to(event.position, now, 12.0)
 		return
-	# Maus: ziehen schiebt, Klick wählt
+	# Maus: ziehen schiebt (mit Schwung), Klick wählt
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press_pos = event.position
-			_press_time = Time.get_ticks_msec()
+			_press_time = now
+			_last_pos = event.position
 			_moved = false
+			_vel = Vector2.ZERO
 		else:
-			if not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 10.0 and Time.get_ticks_msec() - _press_time < 600:
+			if not _moved and _press_pos != Vector2.INF and event.position.distance_to(_press_pos) < 10.0 and now - _press_time < 600:
 				_tap(event.position)
+			_release_fling(now)
 			_press_pos = Vector2.INF
 		return
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) and _press_pos != Vector2.INF:
-		if event.position.distance_to(_press_pos) > 8.0:
-			_moved = true
-		if _moved:
-			_pan(event.relative)
+		_drag_to(event.position, now, 8.0)
+
+
+## Zwei Finger liegen auf: Abstand und Mitte merken
+func _start_pinch() -> void:
+	var v: Array = _touches.values()
+	_pinch_dist = v[0].distance_to(v[1])
+	_pinch_mid = (v[0] + v[1]) * 0.5
+	_vel = Vector2.ZERO
+
+
+## Ein Finger / die Maus zieht. Erst ab einer kleinen Strecke wird geschoben,
+## dann aber ohne Sprung (die ersten Pixel werden nachgeholt).
+func _drag_to(pos: Vector2, now: int, threshold: float) -> void:
+	if _press_pos == Vector2.INF:
+		_last_pos = pos
+		return
+	if not _moved and pos.distance_to(_press_pos) > threshold:
+		_moved = true
+	if _moved:
+		var d := pos - _last_pos
+		_pan(d)
+		# Geschwindigkeit für den Schwung nach dem Loslassen (geglättet)
+		var dt := maxf((now - _last_move_ms) / 1000.0, 0.008)
+		_vel = _vel.lerp(d / dt, 0.4) if now - _last_move_ms < 100 else d / dt
+		_last_move_ms = now
+	_last_pos = pos
+
+
+## Loslassen: Karte gleitet mit Schwung weiter, wenn gerade noch bewegt wurde
+func _release_fling(now: int) -> void:
+	if not _moved or now - _last_move_ms > 80:
+		_vel = Vector2.ZERO
+	else:
+		_vel = _vel.limit_length(4000.0)
+
+
+## Weich zoomen (Knöpfe, Mausrad): Ziel setzen, _process nähert sich an
+func zoom_smooth(screen_pos: Vector2, factor: float) -> void:
+	_zoom_target = clampf(_zoom_target * factor, 1.0, 8.0)
+	_zoom_anchor = screen_pos
+
+
+func _process(delta: float) -> void:
+	if _canvas == null:
+		return
+	# Schwung
+	if _touches.is_empty() and _vel.length() > 15.0:
+		_pan(_vel * delta)
+		_vel *= exp(-4.5 * delta)
+	elif _touches.is_empty():
+		_vel = Vector2.ZERO
+	# Weiches Zoomen
+	if absf(_zoom_target - _zoom) > 0.0005:
+		var k := 1.0 - exp(-14.0 * delta)
+		zoom_at(_zoom_anchor, pow(_zoom_target / _zoom, k))
+		if absf(_zoom_target - _zoom) < 0.002:
+			zoom_at(_zoom_anchor, _zoom_target / _zoom)
 
 
 func _tap(pos: Vector2) -> void:

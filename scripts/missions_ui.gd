@@ -95,7 +95,6 @@ func refresh() -> void:
 		cancel.text = "Auftrag abbrechen"
 		cancel.add_theme_font_size_override("font_size", 18)
 		cancel.custom_minimum_size = Vector2(0, 50)
-		cancel.disabled = String(a.type) == "escape"
 		cancel.pressed.connect(func():
 			missions.cancel()
 			closed.emit())
@@ -205,6 +204,18 @@ func _task_row(task: Dictionary) -> PanelContainer:
 	v.add_child(bar)
 	var prog := _small(("Geschafft!" if done else "%s / %s" % [_num(task.progress, task.id), _num(task.target, task.id)]), col)
 	v.add_child(prog)
+	if not done and missions.swaps_left() > 0:
+		# Abbrechen: es kommt eine neue Aufgabe (ein paar Mal am Tag)
+		var h: HBoxContainer = pc.get_child(0)
+		var b := Button.new()
+		b.text = "Abbrechen"
+		b.tooltip_text = "Neue Aufgabe statt dieser (noch %d heute)" % missions.swaps_left()
+		b.custom_minimum_size = Vector2(120, 46)
+		b.add_theme_font_size_override("font_size", 16)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var idx := missions.tasks().find(task)
+		b.pressed.connect(func(): missions.cancel_task(idx))
+		h.add_child(b)
 	return pc
 
 

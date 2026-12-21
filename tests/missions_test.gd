@@ -7,6 +7,7 @@ var frame := 0
 var fails := []
 var money0 := 0
 var start := Vector3.ZERO
+var t_pause := 0.0
 
 
 func _initialize() -> void:
@@ -270,6 +271,38 @@ func _process(_d: float) -> bool:
 				if not m.active.is_empty() or not Rewards.has_paint(main.save, "candy"):
 					fails.append("Chaos-Mission nicht geschafft")
 		240:
+			# Pause mit laufendem Auftrag: Frage erscheint, Zeit steht still
+			main.crime.set_wanted(0)
+			m.active = {}
+			var gj := _giver("job_courier")
+			main.car.place_at(gj.pos, Vector3(0, 0, 1))
+			m.accept(gj)
+			main._open_start_menu()
+			if main.pause_question == null:
+				fails.append("keine Frage beim Pausieren")
+			t_pause = m.time_left()
+		250:
+			if absf(m.time_left() - t_pause) > 0.01:
+				fails.append("Zeit läuft in der Pause weiter")
+			main.pause_question.done.emit()
+			if main.pause_question != null or main.start_menu == null:
+				fails.append("Pausieren schließt nicht nur die Frage")
+			main._start_normal(false)
+			if m.active.is_empty():
+				fails.append("Auftrag nach dem Weiterspielen weg")
+		255:
+			main._open_start_menu()
+			m.cancel()
+			main._start_normal(false)
+			if not m.active.is_empty():
+				fails.append("Auftrag lässt sich nicht abbrechen")
+			# Tagesaufgabe abbrechen: neue kommt
+			m.daily().tasks[0] = {"id": "drive_km", "target": 5, "progress": 1.0, "done": false, "reward": {"money": 300}}
+			m.daily().swaps = 0
+			m.cancel_task(0)
+			if m.tasks()[0].id == "drive_km" or m.swaps_left() != 2:
+				fails.append("Tagesaufgabe lässt sich nicht abbrechen")
+		260:
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()
 	return false

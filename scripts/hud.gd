@@ -14,6 +14,12 @@ var _toast: Label
 var _offroad: Label
 var _packs: Label
 var wheel: SteeringWheel
+var joystick: Joystick
+var _on_foot := false
+var _climb_visible := false
+var _stamina_bar: Control
+var stamina := 1.0
+var _run_label: Label
 var _pause_btn: Button
 signal pause_pressed
 var _money: Label
@@ -88,6 +94,7 @@ func _process(delta: float) -> void:
 	_offroad.visible = false
 	_touch_buttons["interact"].visible = _can_enter and _banner_shown
 	_touch_buttons["door"].visible = _door_visible
+	_touch_buttons["climb"].visible = _climb_visible and _on_foot
 	_door_prompt.visible = _door_visible and not _show_touch
 	_prompt.visible = _can_enter and _banner_shown and not _show_touch
 	if _toast_time > 0.0:
@@ -131,7 +138,7 @@ func is_on_touch_control(pos: Vector2) -> bool:
 
 ## StVO-Anzeige: Tempolimit-Schild (0 = keins) und Punktestand
 func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
-	var show_blink := GameSettings.show_blinker or on
+	var show_blink := (GameSettings.show_blinker or on) and not _on_foot
 	for k in ["bl", "hz", "br", "lights"]:
 		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
@@ -626,6 +633,9 @@ func _build_touch() -> void:
 	wheel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	wheel.visible = false
 	add_child(wheel)
+	joystick = Joystick.new()
+	joystick.visible = false
+	add_child(joystick)
 	var glass := Color(1, 1, 1, 0.16)
 	_pause_btn = Button.new()
 	_pause_btn.text = "II"
@@ -674,6 +684,15 @@ func _build_touch() -> void:
 	camb.texture_pressed = _make_icon("camera", 70, true)
 	_add_touch_tex("cam", "camera", camb, Vector2i(70, 70), "", 0)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
+	_add_touch("climb", "climb", Vector2i(170, 70), "Klettern", Color(0.2, 0.55, 0.9, 0.55))
+	_touch_buttons["climb"].visible = false
+	_run_label = _touch_buttons["handbrake"].get_child(0)
+	_stamina_bar = Control.new()
+	_stamina_bar.size = Vector2(140, 12)
+	_stamina_bar.visible = false
+	_stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stamina_bar.draw.connect(_draw_stamina)
+	add_child(_stamina_bar)
 	var door := TouchScreenButton.new()
 	door.texture_normal = _make_door_icon(120, false)
 	door.texture_pressed = _make_door_icon(120, true)
@@ -690,6 +709,7 @@ func _layout_touch() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var m := 24.0
 	wheel.position = Vector2(m, s.y - 230 - m)
+	joystick.position = Vector2(m, s.y - 230 - m)
 	apply_steer_mode()
 	_touch_buttons["left"].position = Vector2(m, s.y - 130 - m)
 	_touch_buttons["right"].position = Vector2(m + 150, s.y - 130 - m)
@@ -705,6 +725,8 @@ func _layout_touch() -> void:
 	_touch_buttons["lights"].position = Vector2(m, by + 96)
 	_touch_buttons["cam"].position = Vector2(m + 98 + 7, by + 96 + 7)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
+	_touch_buttons["climb"].position = Vector2(s.x - 170 - m, s.y - 230 - m - 255)
+	_stamina_bar.position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155 + 150)
 	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
 	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
 	_layout_minimap()
@@ -712,10 +734,11 @@ func _layout_touch() -> void:
 
 ## Lenkrad oder Pfeil-Tasten je nach Einstellung
 func apply_steer_mode() -> void:
-	var use_wheel := GameSettings.steer_mode == "wheel"
+	var use_wheel := GameSettings.steer_mode == "wheel" and not _on_foot
 	wheel.visible = use_wheel
-	_touch_buttons["left"].visible = not use_wheel
-	_touch_buttons["right"].visible = not use_wheel
+	_touch_buttons["left"].visible = not use_wheel and not _on_foot
+	_touch_buttons["right"].visible = not use_wheel and not _on_foot
+	joystick.visible = _on_foot and _show_touch
 
 
 func _layout_minimap() -> void:
@@ -740,6 +763,22 @@ func set_fuel(frac: float) -> void:
 	_fuel_gauge.queue_redraw()
 
 
+func set_climb(on: bool) -> void:
+	_climb_visible = on
+
+
+func set_stamina(v: float) -> void:
+	stamina = v
+	_stamina_bar.queue_redraw()
+
+
+func _draw_stamina() -> void:
+	var w := _stamina_bar.size.x
+	_stamina_bar.draw_rect(Rect2(0, 0, w, 12), Color(0, 0, 0, 0.45))
+	var col := Color(0.35, 0.9, 0.4) if stamina > 0.3 else Color(1, 0.45, 0.25)
+	_stamina_bar.draw_rect(Rect2(2, 2, (w - 4) * clampf(stamina, 0.0, 1.0), 8), col)
+
+
 func _draw_fuel() -> void:
 	var font := ThemeDB.fallback_font
 	var low := _fuel_frac < 0.15
@@ -761,6 +800,19 @@ func set_door(show: bool, text := "") -> void:
 
 ## Zu Fuß: Tacho, Gang und Tankanzeige ausblenden
 func set_on_foot(on: bool) -> void:
+	_on_foot = on
+	for k in ["gas", "brake"]:
+		_touch_buttons[k].visible = not on
+	for k in ["bl", "hz", "br", "lights"]:
+		_touch_buttons[k].visible = false if on else (GameSettings.show_blinker)
+	_touch_buttons["handbrake"].visible = true
+	_run_label.text = "LAUF" if on else "P"
+	_run_label.add_theme_font_size_override("font_size", 26 if on else 40)
+	_stamina_bar.visible = on
+	if not on:
+		_climb_visible = false
+		_touch_buttons["climb"].visible = false
+	apply_steer_mode()
 	_speed.visible = not on
 	_unit.visible = not on
 	_gear.visible = not on

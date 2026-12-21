@@ -1004,6 +1004,7 @@ func _door_candidate() -> Dictionary:
 
 
 func _update_door() -> void:
+	hud.set_climb(on_foot and walker != null and walker.can_climb)
 	if race.is_active() or ui_blocked():
 		hud.set_door(false)
 		return

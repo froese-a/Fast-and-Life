@@ -17,7 +17,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 
 **Nachbesserungen nach Phase 2:**
 - Autohaus zeigt jedes Auto in 3D auf einer Drehscheibe, mit Preis, Leistung (PS), Gewicht, Spitze, 0–100 km/h, Klasse, Antrieb und **Seltenheit** (Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär). Neu: Voltline Spark (Elektro) und Halcyon Phantom (Hypercar, legendär).
-- Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein **Play-Button**.
+- Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein passendes **Symbol** zum Antippen (Zapfsäule, Zielflagge, Auto, Spielchip ...).
 - **Runde Minikarte** oben rechts, dreht sich mit dem Auto, zeigt Gebäude, Orte, die Route und im Rennen die Gegner als rote Punkte.
 - **Große Karte mit Navi:** Minikarte antippen (oder M), Ziel antippen, der Weg wird berechnet und grün auf Karte und Straße angezeigt.
 - **Kamera drehen** durch Wischen (Touch) oder Ziehen mit der Maus, sie gleitet beim Fahren von selbst zurück hinter das Auto.
@@ -43,14 +43,15 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Lenken | A / D oder Pfeile | Buttons links unten | linker Stick |
 | Handbremse (Drift) | Leertaste | (P)-Symbol | A |
 | Tür: aus-/einsteigen, Auto klauen | G | Tür-Symbol neben der Handbremse (nur am/im Auto) | rechter Stick drücken |
-| Zu Fuß rennen | Leertaste | (P)-Symbol | A |
+| Zu Fuß rennen | Leertaste | Läufer-Symbol | A |
+| Klettern | B | Kletter-Symbol (ersetzt das Läufer-Symbol, wenn Klettern geht) | linker Stick drücken |
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |
 | Kamera (hinten / Motorhaube) | C | „Kamera“ | Steuerkreuz oben |
 | Kamera drehen | Maus ziehen | auf dem Bild wischen | – |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
-| Betreten (Play-Symbol) | Enter oder F | Play-Button | B |
+| Betreten, Tanken, Rennen starten usw. | Enter oder F | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Hilfe | F1 oder Esc | „?“ | Start |
 

@@ -1,0 +1,239 @@
+class_name ActionIcon
+extends Control
+## Rundes Symbol für eine Aktion (Tanken, Rennen, Kasino, Laufen, Klettern ...).
+## Wird mit Vektorbefehlen gezeichnet (scharf, kein Bild nötig).
+## Hat einen TouchScreenButton als Kind, der die Eingabe-Aktion auslöst.
+
+var kind := "" : set = set_kind
+var accent := Color(0.15, 0.75, 1.0) : set = set_accent
+var button: TouchScreenButton
+var _pressed := false
+
+const WHITE := Color(1, 1, 1, 0.97)
+
+
+func _init(action := "interact", size_px := 84) -> void:
+	custom_minimum_size = Vector2(size_px, size_px)
+	size = custom_minimum_size
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button = TouchScreenButton.new()
+	button.action = action
+	var sh := CircleShape2D.new()
+	sh.radius = size_px * 0.55
+	button.shape = sh
+	button.position = Vector2(size_px, size_px) * 0.5
+	add_child(button)
+
+
+func set_kind(k: String) -> void:
+	if k != kind:
+		kind = k
+		queue_redraw()
+
+
+func set_accent(c: Color) -> void:
+	accent = c
+	queue_redraw()
+
+
+func _process(_d: float) -> void:
+	var p := button.is_pressed()
+	if p != _pressed:
+		_pressed = p
+		queue_redraw()
+
+
+# Koordinaten in einem 100er-Raster auf die echte Größe umrechnen
+func _p(x: float, y: float) -> Vector2:
+	return Vector2(x, y) * size.x / 100.0
+
+
+func _s(v: float) -> float:
+	return v * size.x / 100.0
+
+
+func _line(pts: Array, w: float, col := WHITE) -> void:
+	var pv := PackedVector2Array()
+	for q in pts:
+		pv.append(_p(q.x, q.y))
+	draw_polyline(pv, col, _s(w), true)
+	for q in pv:
+		draw_circle(q, _s(w) * 0.5, col, true, -1.0, true)
+
+
+func _poly(pts: Array, col := WHITE) -> void:
+	var pv := PackedVector2Array()
+	for q in pts:
+		pv.append(_p(q.x, q.y))
+	draw_colored_polygon(pv, col)
+
+
+func _rect(x0: float, y0: float, x1: float, y1: float, col := WHITE) -> void:
+	draw_rect(Rect2(_p(x0, y0), _p(x1 - x0, y1 - y0)), col)
+
+
+func _circle(x: float, y: float, r: float, col := WHITE) -> void:
+	draw_circle(_p(x, y), _s(r), col, true, -1.0, true)
+
+
+func _ring(x: float, y: float, r: float, w: float, col := WHITE) -> void:
+	draw_arc(_p(x, y), _s(r), 0, TAU, 48, col, _s(w), true)
+
+
+func _draw() -> void:
+	var bg := accent.darkened(0.45)
+	bg.a = 0.82
+	if _pressed:
+		bg = accent.darkened(0.1)
+		bg.a = 0.95
+	_circle(50, 50, 47, bg)
+	_ring(50, 50, 46, 3.5, accent.lightened(0.35))
+	var hole := bg   # "Löcher" im Symbol in Hintergrundfarbe
+	match kind:
+		"fuel":
+			_rect(28, 24, 58, 78)
+			_rect(24, 76, 62, 82)
+			_rect(33, 30, 53, 44, hole)
+			_line([Vector2(58, 34), Vector2(68, 40), Vector2(68, 64), Vector2(74, 64), Vector2(76, 36)], 4.5)
+			_poly([Vector2(71, 28), Vector2(80, 30), Vector2(78, 38), Vector2(73, 37)])
+		"race":
+			_line([Vector2(28, 20), Vector2(28, 82)], 5)
+			for row in 3:
+				for col in 4:
+					var c := WHITE if (row + col) % 2 == 0 else Color(0.08, 0.08, 0.1, 0.95)
+					_rect(30 + col * 12, 22 + row * 11, 42 + col * 12, 33 + row * 11, c)
+			_ring(54, 38.5, 0, 0)
+		"dealer":
+			_poly([Vector2(14, 64), Vector2(14, 52), Vector2(28, 47), Vector2(38, 34), Vector2(64, 34),
+				Vector2(74, 46), Vector2(86, 50), Vector2(86, 64)])
+			_poly([Vector2(41, 38), Vector2(50, 38), Vector2(50, 46), Vector2(33, 46)], hole)
+			_poly([Vector2(54, 38), Vector2(62, 38), Vector2(69, 46), Vector2(54, 46)], hole)
+			for wx in [31.0, 70.0]:
+				_circle(wx, 65, 10, hole)
+				_circle(wx, 65, 7.5)
+				_circle(wx, 65, 3, hole)
+		"car":
+			# Lenkrad = Losfahren
+			_ring(50, 50, 28, 8)
+			_circle(50, 52, 9)
+			_line([Vector2(22, 48), Vector2(50, 52), Vector2(78, 48)], 7)
+			_line([Vector2(50, 52), Vector2(50, 78)], 7)
+		"garage":
+			_line([Vector2(30, 72), Vector2(60, 42)], 11)
+			_circle(66, 35, 15)
+			_poly([Vector2(66, 35), Vector2(74, 16), Vector2(88, 30)], bg)
+			_circle(66, 35, 5, hole)
+			_circle(30, 72, 3, hole)
+		"home", "manage":
+			_poly([Vector2(16, 50), Vector2(50, 20), Vector2(84, 50)])
+			_rect(27, 48, 73, 80)
+			_rect(44, 60, 56, 80, hole)
+			_rect(31, 54, 40, 63, hole)
+			_rect(60, 54, 69, 63, hole)
+		"exchange":
+			_line([Vector2(22, 22), Vector2(22, 78), Vector2(80, 78)], 4.5)
+			_line([Vector2(30, 66), Vector2(43, 52), Vector2(53, 60), Vector2(70, 38)], 6)
+			_poly([Vector2(62, 34), Vector2(78, 28), Vector2(76, 45)])
+		"casino", "poker":
+			# Spielchip
+			_circle(50, 50, 30)
+			for i in 8:
+				var a := i * TAU / 8.0
+				var q := Vector2(50, 50) + Vector2(cos(a), sin(a)) * 25.0
+				_circle(q.x, q.y, 4.5, accent.darkened(0.15))
+			_circle(50, 50, 18, accent.darkened(0.15))
+			_circle(50, 50, 13)
+			_poly(_star(50, 50, 9, 4), accent.darkened(0.15))
+		"bj":
+			_card(32, 20, 0.0)
+			_spade(50, 50, Color(0.08, 0.08, 0.1))
+		"videopoker":
+			_card(22, 24, -0.18)
+			_card(42, 20, 0.15)
+			_heart(60, 50, Color(0.9, 0.12, 0.15))
+		"slot":
+			_rect(22, 26, 70, 80)
+			_rect(26, 20, 66, 28)
+			for i in 3:
+				_rect(27 + i * 14, 40, 37 + i * 14, 60, hole)
+				_circle(32 + i * 14, 50, 3.5, Color(1, 0.8, 0.2))
+			_line([Vector2(78, 34), Vector2(78, 60), Vector2(70, 60)], 4)
+			_circle(78, 30, 5.5, Color(1, 0.3, 0.3))
+		"fence":
+			_rect(16, 34, 84, 68)
+			_rect(20, 38, 80, 64, hole)
+			_rect(23, 41, 77, 61)
+			var font := ThemeDB.fallback_font
+			var fs := int(_s(30))
+			draw_string(font, _p(23, 61) + Vector2(0, -_s(3)), "$", HORIZONTAL_ALIGNMENT_CENTER, _s(54), fs, bg)
+		"steal":
+			# Schlüssel
+			_circle(32, 50, 16)
+			_circle(32, 50, 7, hole)
+			_line([Vector2(46, 50), Vector2(82, 50)], 8)
+			_rect(66, 50, 72, 64)
+			_rect(76, 50, 82, 60)
+		"exit":
+			_line([Vector2(48, 30), Vector2(48, 20), Vector2(22, 20), Vector2(22, 80), Vector2(48, 80), Vector2(48, 70)], 5)
+			_line([Vector2(34, 50), Vector2(72, 50)], 7)
+			_poly([Vector2(84, 50), Vector2(68, 36), Vector2(68, 64)])
+		"run":
+			_circle(62, 20, 8.5)
+			_line([Vector2(57, 33), Vector2(47, 57)], 9)
+			_line([Vector2(56, 36), Vector2(68, 46), Vector2(78, 40)], 6)
+			_line([Vector2(54, 36), Vector2(40, 40), Vector2(32, 50)], 6)
+			_line([Vector2(47, 57), Vector2(62, 65), Vector2(64, 82)], 7)
+			_line([Vector2(47, 57), Vector2(38, 72), Vector2(22, 74)], 7)
+		"climb":
+			# Mauer rechts, Figur zieht sich hoch, Pfeil nach oben
+			_rect(60, 34, 86, 84)
+			for r in 4:
+				_rect(60, 45 + r * 11, 86, 47 + r * 11, hole)
+				var bx := 72.0 if r % 2 == 0 else 66.0
+				_rect(bx, 34 + r * 11 + (2 if r > 0 else 0), bx + 2, 45 + r * 11, hole)
+			_circle(44, 28, 8)
+			_line([Vector2(45, 38), Vector2(43, 60)], 8.5)
+			_line([Vector2(46, 40), Vector2(55, 33), Vector2(62, 30)], 6)
+			_line([Vector2(45, 44), Vector2(58, 48)], 6)
+			_line([Vector2(43, 60), Vector2(56, 64), Vector2(58, 72)], 6.5)
+			_line([Vector2(43, 60), Vector2(38, 74), Vector2(40, 86)], 6.5)
+			_line([Vector2(20, 72), Vector2(20, 40)], 5)
+			_poly([Vector2(20, 28), Vector2(12, 42), Vector2(28, 42)])
+		_:
+			# Unbekannt: Pfeil nach rechts
+			_poly([Vector2(38, 28), Vector2(72, 50), Vector2(38, 72)])
+
+
+func _card(x: float, y: float, rot: float) -> void:
+	var c := _p(x + 18, y + 30)
+	draw_set_transform(c, rot, Vector2.ONE)
+	var r := Rect2(-_p(18, 30), _p(36, 60))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = WHITE
+	sb.set_corner_radius_all(int(_s(5)))
+	sb.border_color = Color(0.2, 0.2, 0.25)
+	sb.set_border_width_all(maxi(1, int(_s(1.5))))
+	draw_style_box(sb, r)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _spade(x: float, y: float, col: Color) -> void:
+	_poly([Vector2(x, y - 16), Vector2(x - 13, y + 1), Vector2(x + 13, y + 1)], col)
+	_circle(x - 6.5, y + 2, 7, col)
+	_circle(x + 6.5, y + 2, 7, col)
+	_poly([Vector2(x, y + 2), Vector2(x - 6, y + 15), Vector2(x + 6, y + 15)], col)
+
+
+func _heart(x: float, y: float, col: Color) -> void:
+	_circle(x - 6, y - 4, 7, col)
+	_circle(x + 6, y - 4, 7, col)
+	_poly([Vector2(x - 12.6, y - 1.5), Vector2(x + 12.6, y - 1.5), Vector2(x, y + 14)], col)
+
+
+func _star(x: float, y: float, ro: float, ri: float) -> Array:
+	var pts := []
+	for q in 10:
+		var r := ro if q % 2 == 0 else ri
+		var a := -PI / 2 + q * PI / 5
+		pts.append(Vector2(x + cos(a) * r, y + sin(a) * r))
+	return pts

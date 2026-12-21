@@ -20,12 +20,16 @@ var _on_foot := false
 var _climb_visible := false
 var _stamina_bar: Control
 var stamina := 1.0
-var _run_label: Label
 var _pause_btn: Button
 signal pause_pressed
 var _money: Label
 var _race: Label
-var _prompt: Label
+var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Tanken ...)
+var _banner_action: Label
+var _run_icon: ActionIcon         # zu Fuß: Laufen
+var _climb_icon: ActionIcon       # zu Fuß: Klettern (ersetzt Laufen)
+var _dash: Control                # dunkle Fläche hinter Tacho, Gang und Tank
+var _money_box: PanelContainer
 var _banner: PanelContainer
 var _banner_name: Label
 var _banner_sub: Label
@@ -37,7 +41,7 @@ var _stvo_label: Label
 var _wanted: Control
 var _fuel_gauge: Control
 var _fuel_frac := 1.0
-const BANNER_W := 300.0
+const BANNER_W := 340.0
 const BANNER_HIDDEN := 20.0
 var _banner_img: TextureRect
 var _banner_preview := ""
@@ -98,11 +102,16 @@ func _process(delta: float) -> void:
 		_gear.text = "R" if car.reverse_mode else ("D%d" % car.gear)
 		_gear.modulate = Color(1, 0.55, 0.2) if car.reverse_mode else Color(1, 1, 1)
 	_offroad.visible = false
-	_touch_buttons["interact"].visible = _can_enter and _banner_shown
+	_dash.visible = _speed.visible
+	_action_icon.visible = _can_enter and _banner_shown
+	_action_icon.button.visible = _show_touch
+	_banner_action.visible = _can_enter and _banner_shown
+	# Symbol hängt links am Banner, mittig auf der Höhe
+	_action_icon.position = Vector2(_banner.position.x - _action_icon.size.x * 0.62,
+		_banner.position.y + (_banner.size.y - _action_icon.size.y) * 0.5)
 	_touch_buttons["door"].visible = _door_visible
-	_touch_buttons["climb"].visible = _climb_visible and _on_foot
+	_update_foot_buttons()
 	_door_prompt.visible = _door_visible and not _show_touch
-	_prompt.visible = _can_enter and _banner_shown and not _show_touch
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
@@ -131,6 +140,8 @@ func touch_active() -> bool:
 func is_on_touch_control(pos: Vector2) -> bool:
 	if minimap and minimap.get_global_rect().has_point(pos):
 		return true
+	if _action_icon.visible and _action_icon.get_global_rect().grow(10.0).has_point(pos):
+		return true
 	if not _touch_root.visible:
 		return false
 	for b in _touch_buttons.values():
@@ -138,6 +149,9 @@ func is_on_touch_control(pos: Vector2) -> bool:
 			continue
 		var r := Rect2(b.global_position, b.texture_normal.get_size() * b.global_scale)
 		if r.grow(10.0).has_point(pos):
+			return true
+	for ic in [_run_icon, _climb_icon]:
+		if ic.is_visible_in_tree() and ic.get_global_rect().grow(10.0).has_point(pos):
 			return true
 	return false
 
@@ -201,10 +215,14 @@ func set_race_text(text: String) -> void:
 
 ## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
 ## Banner mit dem Namen eines Gebäudes oder Ortes in der Nähe. name leer = ausblenden.
-## can_enter: Play-Button zum Betreten anzeigen.
-func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten", preview := "") -> void:
+## can_enter: Symbol zum Betreten/Starten am Banner anzeigen. icon: Art des Symbols
+## (siehe ActionIcon, z. B. "fuel", "race", "casino"). Leer = aus action ableiten.
+func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten", preview := "", icon := "") -> void:
 	_can_enter = can_enter
-	_prompt.text = "[Enter] " + action
+	_banner_action.text = (action if _show_touch else "[Enter]  " + action).to_upper()
+	_banner_action.add_theme_color_override("font_color", col.lightened(0.35))
+	_action_icon.kind = icon if icon != "" else _icon_for_action(action)
+	_action_icon.accent = col
 	var show := name != ""
 	if show:
 		if name != _banner_name.text or preview != _banner_preview:
@@ -221,8 +239,6 @@ func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter :
 	_banner_shown = show
 	# Rundenzeiten usw. weichen dem Fenster
 	_lap.visible = laps_visible and not show
-	_stvo_label.visible = not show
-	_money.visible = not show
 	if _banner_tween:
 		_banner_tween.kill()
 	_banner_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -241,6 +257,33 @@ func show_toast(text: String, seconds := 2.5, col := Color(1, 0.85, 0.3)) -> voi
 
 
 # ---------------------------------------------------------------- Aufbau
+
+## Einheitlicher Look für Flächen im HUD: dunkles Glas, feiner heller Rand, weicher Schatten
+func _glass_style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(radius)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 3)
+	sb.anti_aliasing = true
+	return sb
+
+
+## Symbol passend zur Aktion, wenn der Aufrufer keins nennt
+func _icon_for_action(action: String) -> String:
+	match action:
+		"Tanken": return "fuel"
+		"Knacken": return "steal"
+		"Starten": return "race"
+		"Rausgehen": return "exit"
+		"Losfahren": return "car"
+		"Hinsetzen": return "poker"
+		"Öffnen": return "manage"
+		"Spielen": return "casino"
+	return ""
 
 func _label(size: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
@@ -269,71 +312,102 @@ func _build_labels() -> void:
 	_lap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(_lap)
 
+	# Dunkle, abgerundete Fläche hinter Tacho, Gang und Tank: gut lesbar vor jedem Hintergrund
+	_dash = Control.new()
+	_dash.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_dash.offset_left = -130
+	_dash.offset_right = 230
+	_dash.offset_top = -122
+	_dash.offset_bottom = -12
+	_dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dash.draw.connect(func():
+		var sb := _glass_style(Color(0.04, 0.05, 0.09, 0.62), Color(1, 1, 1, 0.14), 26)
+		_dash.draw_style_box(sb, Rect2(Vector2.ZERO, _dash.size))
+		# feine Trennlinie zwischen Tempo und Gang/Tank
+		_dash.draw_line(Vector2(222, 20), Vector2(222, _dash.size.y - 20), Color(1, 1, 1, 0.15), 2.0))
+	root.add_child(_dash)
+
 	_speed = _label(64, HORIZONTAL_ALIGNMENT_CENTER)
 	_speed.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_speed.offset_left = -120
-	_speed.offset_right = 120
-	_speed.offset_top = -120
-	_speed.offset_bottom = -40
+	_speed.offset_right = 100
+	_speed.offset_top = -124
+	_speed.offset_bottom = -44
 	root.add_child(_speed)
 
 	var unit := _label(20, HORIZONTAL_ALIGNMENT_CENTER)
 	_unit = unit
 	unit.text = "km/h"
 	unit.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	unit.offset_left = -60
-	unit.offset_right = 60
-	unit.offset_top = -44
-	unit.offset_bottom = -16
+	unit.offset_left = -70
+	unit.offset_right = 50
+	unit.offset_top = -48
+	unit.offset_bottom = -20
+	unit.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	root.add_child(unit)
 
 	_gear = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
 	_gear.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_gear.offset_left = 70
-	_gear.offset_right = 150
-	_gear.offset_top = -100
-	_gear.offset_bottom = -60
+	_gear.offset_left = 100
+	_gear.offset_right = 220
+	_gear.offset_top = -112
+	_gear.offset_bottom = -72
 	root.add_child(_gear)
 
 	_toast = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.offset_left = -400
 	_toast.offset_right = 400
-	_toast.offset_top = 90
-	_toast.offset_bottom = 150
+	_toast.offset_top = 170
+	_toast.offset_bottom = 230
 	_toast.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	root.add_child(_toast)
 
-	_money = _label(28)
-	_money.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_money.offset_left = -380
-	_money.offset_right = -20
-	_money.offset_top = 224
-	_money.offset_bottom = 262
-	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_money.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
-	root.add_child(_money)
+	# Oben in der Mitte: Geld (immer sichtbar), darunter StVO, Rennen, Fahndung, Pakete
+	var top := VBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	top.offset_left = -260
+	top.offset_right = 260
+	top.offset_top = 12
+	top.alignment = BoxContainer.ALIGNMENT_BEGIN
+	top.add_theme_constant_override("separation", 4)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top)
 
-	_packs = _label(20)
-	_packs.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_packs.offset_left = -380
-	_packs.offset_right = -20
-	_packs.offset_top = 346
-	_packs.offset_bottom = 376
-	_packs.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_packs.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
-	_packs.visible = false
-	root.add_child(_packs)
+	_money_box = PanelContainer.new()
+	_money_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_money_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var msb := _glass_style(Color(0.04, 0.05, 0.09, 0.7), Color(0.45, 1, 0.55, 0.55), 22)
+	msb.content_margin_left = 22
+	msb.content_margin_right = 22
+	msb.content_margin_top = 3
+	msb.content_margin_bottom = 5
+	_money_box.add_theme_stylebox_override("panel", msb)
+	top.add_child(_money_box)
+	_money = _label(30, HORIZONTAL_ALIGNMENT_CENTER)
+	_money.add_theme_color_override("font_color", Color(0.55, 1, 0.6))
+	_money_box.add_child(_money)
+
+	_stvo_label = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
+	top.add_child(_stvo_label)
 
 	_race = _label(28, HORIZONTAL_ALIGNMENT_CENTER)
-	_race.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_race.offset_left = -400
-	_race.offset_right = 400
-	_race.offset_top = 70
-	_race.offset_bottom = 110
 	_race.add_theme_color_override("font_color", Color(1, 0.5, 0.85))
 	_race.visible = false
-	root.add_child(_race)
+	top.add_child(_race)
+
+	_wanted = Control.new()
+	_wanted.custom_minimum_size = Vector2(240, 50)
+	_wanted.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_wanted.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wanted.draw.connect(_draw_wanted)
+	_wanted.visible = false
+	top.add_child(_wanted)
+
+	_packs = _label(18, HORIZONTAL_ALIGNMENT_CENTER)
+	_packs.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
+	_packs.visible = false
+	top.add_child(_packs)
 
 	_door_prompt = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
 	_door_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -345,26 +419,7 @@ func _build_labels() -> void:
 	_door_prompt.visible = false
 	root.add_child(_door_prompt)
 
-	_prompt = _label(20, HORIZONTAL_ALIGNMENT_CENTER)
-	_prompt.text = "[Enter] Betreten"
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.offset_left = -200
-	_prompt.offset_right = 200
-	_prompt.offset_top = -168
-	_prompt.offset_bottom = -138
-	_prompt.add_theme_color_override("font_color", Color(0.4, 1, 1))
-	_prompt.visible = false
-	root.add_child(_prompt)
-
 	# StVO: Punkte und Tempolimit-Schild neben dem Tacho
-	_stvo_label = _label(20)
-	_stvo_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_stvo_label.offset_left = -380
-	_stvo_label.offset_right = -20
-	_stvo_label.offset_top = 262
-	_stvo_label.offset_bottom = 290
-	_stvo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(_stvo_label)
 	_limit_sign = Control.new()
 	_limit_sign.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_limit_sign.offset_left = -200
@@ -389,24 +444,13 @@ func _build_labels() -> void:
 	# Tankanzeige rechts neben dem Tacho
 	_fuel_gauge = Control.new()
 	_fuel_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_fuel_gauge.offset_left = 170
-	_fuel_gauge.offset_right = 300
-	_fuel_gauge.offset_top = -64
-	_fuel_gauge.offset_bottom = -34
+	_fuel_gauge.offset_left = 92
+	_fuel_gauge.offset_right = 222
+	_fuel_gauge.offset_top = -62
+	_fuel_gauge.offset_bottom = -32
 	_fuel_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fuel_gauge.draw.connect(_draw_fuel)
 	root.add_child(_fuel_gauge)
-
-	_wanted = Control.new()
-	_wanted.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_wanted.offset_left = -260
-	_wanted.offset_right = -20
-	_wanted.offset_top = 292
-	_wanted.offset_bottom = 342
-	_wanted.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_wanted.draw.connect(_draw_wanted)
-	_wanted.visible = false
-	root.add_child(_wanted)
 
 	# Fenster mit Gebäudenamen und Vorschaubild: gleitet von rechts herein
 	_preview = PreviewCache.new()
@@ -417,13 +461,11 @@ func _build_labels() -> void:
 	_banner.offset_top = 76
 	_banner.offset_left = BANNER_HIDDEN
 	_banner.offset_right = BANNER_HIDDEN + BANNER_W
-	_banner_style = StyleBoxFlat.new()
-	_banner_style.bg_color = Color(0.03, 0.03, 0.07, 0.85)
+	_banner_style = _glass_style(Color(0.035, 0.04, 0.08, 0.86), Color(1, 1, 1), 16)
 	_banner_style.set_border_width_all(0)
-	_banner_style.border_width_left = 5
-	_banner_style.set_corner_radius_all(12)
-	_banner_style.content_margin_left = 14
-	_banner_style.content_margin_right = 14
+	_banner_style.border_width_left = 6
+	_banner_style.content_margin_left = 40     # Platz für das Symbol, das links überlappt
+	_banner_style.content_margin_right = 16
 	_banner_style.content_margin_top = 10
 	_banner_style.content_margin_bottom = 12
 	_banner.add_theme_stylebox_override("panel", _banner_style)
@@ -432,21 +474,30 @@ func _build_labels() -> void:
 	bv.add_theme_constant_override("separation", 2)
 	_banner.add_child(bv)
 	_banner_img = TextureRect.new()
-	_banner_img.custom_minimum_size = Vector2(BANNER_W - 30, 130)
+	_banner_img.custom_minimum_size = Vector2(BANNER_W - 56, 84)
 	_banner_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_banner_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bv.add_child(_banner_img)
-	_banner_name = _label(26)
+	_banner_name = _label(24)
 	_banner_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner_name.custom_minimum_size = Vector2(BANNER_W - 30, 0)
+	_banner_name.custom_minimum_size = Vector2(BANNER_W - 56, 0)
 	bv.add_child(_banner_name)
 	_banner_sub = _label(16)
 	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner_sub.custom_minimum_size = Vector2(BANNER_W - 30, 0)
+	_banner_sub.custom_minimum_size = Vector2(BANNER_W - 56, 0)
 	_banner_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
 	bv.add_child(_banner_sub)
+	# Was beim Tippen auf das Symbol passiert, z. B. "TANKEN"
+	_banner_action = _label(17)
+	_banner_action.add_theme_constant_override("outline_size", 0)
+	_banner_action.visible = false
+	bv.add_child(_banner_action)
 	root.add_child(_banner)
+	# Rundes Aktionssymbol links am Banner (ersetzt den alten Play-Button)
+	_action_icon = ActionIcon.new("interact", 92)
+	_action_icon.visible = false
+	root.add_child(_action_icon)
 
 	minimap = Minimap.new()
 
@@ -484,13 +535,13 @@ Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbrem
 Zu Fuß: W/S laufen, A/D drehen, Leertaste = rennen
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
-Betreten (Play-Symbol):  Enter,  Karte:  M oder Minikarte antippen
+Betreten, Tanken usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
 Diese Hilfe:  F1 oder Esc
 
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 
 Tippe auf die Minikarte, wähle ein Ziel und folge der grünen Linie.
-Orte mit Play-Button: Autohaus, Rennstrecke, Turbo Garage (Tuning),
+Orte mit Symbol zum Antippen: Autohaus, Rennstrecke, Turbo Garage (Tuning),
 Dein Autohaus (Sammlung), Vegas Exchange (Börse), Hehler (geklaute Autos).
 Geparkte Autos kannst du im Stand knacken, aber Vorsicht vor der Polizei!"""
 	_help.add_child(l)
@@ -556,30 +607,6 @@ func _make_pedal(w: int, h: int, pressed: bool) -> ImageTexture:
 				col = Color(0.9, 0.9, 0.92, a + 0.2)       # heller Rand
 			elif edge > 12.0 and int(y - 14) % 18 < 7:
 				col = Color(shade * 0.45, shade * 0.45, shade * 0.48, a + 0.1)  # Gummirille
-			img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)
-
-
-func _make_play_icon(size: int, pressed: bool) -> ImageTexture:
-	# Runder Play-Button: Kreis mit Dreieck
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var c := Vector2(size, size) * 0.5
-	var rad := size * 0.47
-	var fill := Color(0.15, 0.75, 1.0, 0.75 if pressed else 0.55)
-	var ring := Color(1, 1, 1, 0.9)
-	var tri := PackedVector2Array([c + Vector2(-size * 0.13, -size * 0.2), c + Vector2(size * 0.22, 0), c + Vector2(-size * 0.13, size * 0.2)])
-	for y in size:
-		for x in size:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var d := p.distance_to(c)
-			if d > rad:
-				continue
-			var col := fill
-			if d > rad - 4.0:
-				col = ring
-			if Geometry2D.is_point_in_polygon(p, tri):
-				col = Color(1, 1, 1, 0.95)
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
 
@@ -690,9 +717,18 @@ func _build_touch() -> void:
 	camb.texture_pressed = _make_icon("camera", 70, true)
 	_add_touch_tex("cam", "camera", camb, Vector2i(70, 70), "", 0)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
-	_add_touch("climb", "climb", Vector2i(170, 70), "Klettern", Color(0.2, 0.55, 0.9, 0.55))
-	_touch_buttons["climb"].visible = false
-	_run_label = _touch_buttons["handbrake"].get_child(0)
+	# Zu Fuß sitzt an der Stelle der Handbremse das Laufen-Symbol. Kann man klettern,
+	# ersetzt das Klettern-Symbol das Laufen.
+	_run_icon = ActionIcon.new("handbrake", 124)
+	_run_icon.kind = "run"
+	_run_icon.accent = Color(0.55, 0.6, 0.7)
+	_run_icon.visible = false
+	_touch_root.add_child(_run_icon)
+	_climb_icon = ActionIcon.new("climb", 124)
+	_climb_icon.kind = "climb"
+	_climb_icon.accent = Color(0.25, 0.65, 1.0)
+	_climb_icon.visible = false
+	_touch_root.add_child(_climb_icon)
 	_stamina_bar = Control.new()
 	_stamina_bar.size = Vector2(140, 12)
 	_stamina_bar.visible = false
@@ -704,11 +740,6 @@ func _build_touch() -> void:
 	door.texture_pressed = _make_door_icon(120, true)
 	_add_touch_tex("door", "door", door, Vector2i(120, 120), "", 0)
 	_touch_buttons["door"].visible = false
-	var play := TouchScreenButton.new()
-	play.texture_normal = _make_play_icon(110, false)
-	play.texture_pressed = _make_play_icon(110, true)
-	_add_touch_tex("interact", "interact", play, Vector2i(110, 110), "", 0)
-	_touch_buttons["interact"].visible = false
 
 
 func _layout_touch() -> void:
@@ -731,9 +762,10 @@ func _layout_touch() -> void:
 	_touch_buttons["lights"].position = Vector2(m, by + 96)
 	_touch_buttons["cam"].position = Vector2(m + 98 + 7, by + 96 + 7)
 	_touch_buttons["help"].position = Vector2(s.x - 56 - 12, 12)
-	_touch_buttons["climb"].position = Vector2(s.x - 170 - m, s.y - 230 - m - 255)
+	var hb_pos := Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
+	_run_icon.position = hb_pos + Vector2(8, 8)
+	_climb_icon.position = hb_pos + Vector2(8, 8)
 	_stamina_bar.position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155 + 150)
-	_touch_buttons["interact"].position = Vector2(s.x * 0.5 - 55, s.y - 280)
 	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
 	_layout_minimap()
 
@@ -789,6 +821,16 @@ func set_climb(on: bool) -> void:
 	_climb_visible = on
 
 
+## Zu Fuß: Laufen oder Klettern an der Stelle der Handbremse
+func _update_foot_buttons() -> void:
+	var climb := _climb_visible and _on_foot
+	# Nicht umschalten, solange gerade gelaufen wird (Finger liegt noch auf dem Knopf)
+	if climb and _run_icon.visible and _run_icon.button.is_pressed():
+		climb = false
+	_climb_icon.visible = climb
+	_run_icon.visible = _on_foot and not climb
+
+
 func set_stamina(v: float) -> void:
 	stamina = v
 	_stamina_bar.queue_redraw()
@@ -827,13 +869,11 @@ func set_on_foot(on: bool) -> void:
 		_touch_buttons[k].visible = not on
 	for k in ["bl", "hz", "br", "lights"]:
 		_touch_buttons[k].visible = false if on else (GameSettings.show_blinker)
-	_touch_buttons["handbrake"].visible = true
-	_run_label.text = "LAUF" if on else "P"
-	_run_label.add_theme_font_size_override("font_size", 26 if on else 40)
+	_touch_buttons["handbrake"].visible = not on
 	_stamina_bar.visible = on
 	if not on:
 		_climb_visible = false
-		_touch_buttons["climb"].visible = false
+	_update_foot_buttons()
 	apply_steer_mode()
 	_speed.visible = not on
 	_unit.visible = not on

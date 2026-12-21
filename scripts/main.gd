@@ -244,16 +244,18 @@ func restore_own_car(near: Vector3) -> void:
 	var own: Car = crime.own_car
 	if own == null or not is_instance_valid(own):
 		return
-	var stolen := car
-	car = own
-	own.freeze = false
-	own.is_player = true
+	var id := own.model_id
+	if own.fuel_enabled:
+		save.fuel[id] = own.fuel
+	save.damage[id] = own.damage
 	var pose := nearest_road_pose(near)
-	own.place_at(pose.pos, pose.dir)
-	_set_player_refs()
-	if stolen != own and is_instance_valid(stolen):
-		stolen.queue_free()
 	crime.own_car = null
+	# Das geklaute Auto verschwindet. Das eigene Auto wird frisch aufgebaut,
+	# denn das eingefrorene alte bekam nach dem Auftauen kaputte Räder.
+	if car != own:
+		car.fuel_enabled = false
+	own.queue_free()
+	_spawn_car(id, pose.pos, pose.dir)
 
 
 func pay_fine(text: String, amount: int) -> void:

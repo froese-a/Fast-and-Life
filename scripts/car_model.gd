@@ -247,3 +247,16 @@ static func puff_texture() -> GradientTexture2D:
 		_puff.width = 64
 		_puff.height = 64
 	return _puff
+
+
+## Fahrersitz je Modell: [vorn/hinten als Anteil der Länge, Hüfthöhe als Anteil der Höhe]
+const DRIVER_SEAT := {
+	"concept": Vector2(-0.02, 0.3),
+	"van_1992": Vector2(0.27, 0.37),
+	"suv_1965": Vector2(-0.02, 0.4),
+	"compact_2007": Vector2(0.02, 0.42),
+}
+
+
+static func driver_seat(mesh: String) -> Vector2:
+	return DRIVER_SEAT.get(mesh.get_file(), Vector2(0.04, 0.34))

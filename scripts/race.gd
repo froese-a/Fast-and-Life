@@ -58,6 +58,7 @@ func start() -> void:
 			car.paint_override = BOT_COLORS[bot_k]
 			car.roads = player.roads
 			world.add_child(car)
+			car.set_driver(true, BOT_COLORS[bot_k])
 			bot = RaceBot.new()
 			bot.car = car
 			bot.track = track

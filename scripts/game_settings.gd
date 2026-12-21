@@ -12,6 +12,8 @@ static var steer_mode := "buttons"     ## "buttons" (Pfeile / Tasten) oder "whee
 static var steer_sens := 1.0           ## Empfindlichkeit der Lenkung 0.5 .. 2.0
 static var wheel_range := 360.0        ## Lenkrad: Grad für Vollausschlag (links bis rechts)
 static var show_blinker := true        ## Blinker-Tasten auf dem Bildschirm (im StVO-Modus immer da)
+static var cam_angle := 0.0            ## Kamerawinkel: 0 = flach hinter dem Auto, 1 = steil von oben
+static var cam_dist := 1.0             ## Kameraabstand (Faktor 0.7 .. 1.6)
 static var shirt := 0                  ## Farbe der Figur
 
 
@@ -26,6 +28,8 @@ static func load_settings() -> void:
 	wheel_range = clampf(cfg.get_value("steer", "wheel_range", 360.0), 180.0, 720.0)
 	shirt = clampi(cfg.get_value("figure", "shirt", 0), 0, SHIRTS.size() - 1)
 	show_blinker = cfg.get_value("ui", "show_blinker", true)
+	cam_angle = clampf(cfg.get_value("camera", "angle", 0.0), 0.0, 1.0)
+	cam_dist = clampf(cfg.get_value("camera", "dist", 1.0), 0.7, 1.6)
 
 
 static func save_settings() -> void:
@@ -37,6 +41,8 @@ static func save_settings() -> void:
 	cfg.set_value("steer", "wheel_range", wheel_range)
 	cfg.set_value("figure", "shirt", shirt)
 	cfg.set_value("ui", "show_blinker", show_blinker)
+	cfg.set_value("camera", "angle", cam_angle)
+	cfg.set_value("camera", "dist", cam_dist)
 	cfg.save(PATH)
 
 

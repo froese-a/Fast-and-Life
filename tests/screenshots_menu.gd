@@ -22,5 +22,9 @@ func _process(_d: float) -> bool:
 			main.start_menu.play.emit()
 		150:
 			_save("wheel")
+			GameSettings.cam_angle = 0.8
+			GameSettings.cam_dist = 1.3
+		200:
+			_save("cam_high")
 			quit()
 	return false

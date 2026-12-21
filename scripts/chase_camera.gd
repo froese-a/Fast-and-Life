@@ -88,7 +88,9 @@ func _physics_process(delta: float) -> void:
 		want = car_fwd.lerp(vel.normalized(), 0.35).normalized()
 	_dir = _flat(_dir.lerp(want, 1.0 - exp(-delta * 4.0)))
 	var view_dir := _dir.rotated(Vector3.UP, look_yaw)
-	var desired := target.global_position - view_dir * distance * cos(look_pitch) + Vector3.UP * (height + sin(look_pitch) * distance)
+	var dist := distance * GameSettings.cam_dist
+	var lift := height + GameSettings.cam_angle * 6.0 * GameSettings.cam_dist
+	var desired := target.global_position - view_dir * dist * cos(look_pitch) + Vector3.UP * (lift + sin(look_pitch) * dist)
 	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
 	if global_position.y < 0.5:
 		global_position.y = 0.5

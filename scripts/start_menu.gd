@@ -16,6 +16,10 @@ var _orbit_t := 0.0
 
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
+var _settings_scroll: ScrollContainer
+var _back_btn: Button
+var _cam_angle_label: Label
+var _cam_dist_label: Label
 var _car_label: Label
 var _sens_label: Label
 var _range_label: Label
@@ -73,8 +77,13 @@ func _ready() -> void:
 
 	_settings_box = VBoxContainer.new()
 	_settings_box.add_theme_constant_override("separation", 10)
-	_settings_box.visible = false
-	holder.add_child(_settings_box)
+	_settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_scroll = ScrollContainer.new()
+	_settings_scroll.custom_minimum_size = Vector2(0, 470)
+	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_settings_scroll.visible = false
+	_settings_scroll.add_child(_settings_box)
+	holder.add_child(_settings_scroll)
 	_build_settings()
 	refresh()
 
@@ -145,6 +154,31 @@ func _build_settings() -> void:
 		_update_labels())
 	_settings_box.add_child(rng)
 
+	_cam_angle_label = _heading("")
+	_settings_box.add_child(_cam_angle_label)
+	var ca := HSlider.new()
+	ca.min_value = 0.0
+	ca.max_value = 1.0
+	ca.step = 0.05
+	ca.value = GameSettings.cam_angle
+	ca.custom_minimum_size = Vector2(0, 36)
+	ca.value_changed.connect(func(v: float):
+		GameSettings.cam_angle = v
+		_update_labels())
+	_settings_box.add_child(ca)
+	_cam_dist_label = _heading("")
+	_settings_box.add_child(_cam_dist_label)
+	var cd := HSlider.new()
+	cd.min_value = 0.7
+	cd.max_value = 1.6
+	cd.step = 0.05
+	cd.value = GameSettings.cam_dist
+	cd.custom_minimum_size = Vector2(0, 36)
+	cd.value_changed.connect(func(v: float):
+		GameSettings.cam_dist = v
+		_update_labels())
+	_settings_box.add_child(cd)
+
 	_settings_box.add_child(_heading("Blinker-Tasten auf dem Bildschirm"))
 	_blink_button = _button("", func():
 		GameSettings.show_blinker = not GameSettings.show_blinker
@@ -173,7 +207,9 @@ func _build_settings() -> void:
 				_on_shirt_changed.call())
 		cols.add_child(b)
 		_shirt_buttons.append(b)
-	_settings_box.add_child(_button("Zurück", _hide_settings, 22))
+	_back_btn = _button("Zurück", _hide_settings, 22)
+	_back_btn.visible = false
+	_settings_scroll.get_parent().add_child(_back_btn)
 	_update_labels()
 
 
@@ -187,6 +223,9 @@ func _set_mode(mode: String) -> void:
 
 
 func _update_labels() -> void:
+	var tilt := "flach" if GameSettings.cam_angle < 0.2 else ("mittel" if GameSettings.cam_angle < 0.6 else "von oben")
+	_cam_angle_label.text = "Kamerawinkel:  %s  (%d %%)" % [tilt, int(round(GameSettings.cam_angle * 100.0))]
+	_cam_dist_label.text = "Kameraabstand:  %d %%" % int(round(GameSettings.cam_dist * 100.0))
 	_blink_button.text = "Angezeigt (im StVO-Modus immer)" if GameSettings.show_blinker else "Aus (im StVO-Modus automatisch da)"
 	for m in _mode_buttons:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
@@ -201,13 +240,15 @@ func _update_labels() -> void:
 
 func _show_settings() -> void:
 	_main_box.visible = false
-	_settings_box.visible = true
+	_settings_scroll.visible = true
+	_back_btn.visible = true
 	_update_labels()
 
 
 func _hide_settings() -> void:
 	GameSettings.save_settings()
-	_settings_box.visible = false
+	_settings_scroll.visible = false
+	_back_btn.visible = false
 	_main_box.visible = true
 	refresh()
 

@@ -34,6 +34,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
 
+**Fahrzeuge (neu):**
+- **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
+- **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.
+- **Federung in der Turbo Garage:** Sportfahrwerk (tiefer, straffer), Komfortfahrwerk (weich) und Geländefahrwerk (höher, viel Federweg). Einmal gekauft, jederzeit wechselbar.
+- Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |

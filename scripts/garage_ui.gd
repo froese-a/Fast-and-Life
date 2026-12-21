@@ -1,6 +1,6 @@
 class_name GarageUI
 extends CanvasLayer
-## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Tank, Lack und Reifen.
+## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Tank, Lack, Reifen und Federung.
 ## Zu viel Leistung und Tempo: nicht mehr straßenzugelassen (TÜV).
 
 signal changed
@@ -155,19 +155,25 @@ func refresh() -> void:
 		cb.pressed.connect(func(): _paint(col))
 		paint_row.add_child(cb)
 	_parts.add_child(paint_row)
-	# Reifen: kaufen und dann auswählen, welche drauf sind
+	# Reifen und Federung: kaufen und dann auswählen, was eingebaut ist
+	_choice_section("Reifen", Tuning.TIRES, Tuning.tires_on(tune), Tuning.tires_owned(tune), "tires")
+	_choice_section("Federung", Tuning.SUSPENSIONS, Tuning.susp_on(tune), Tuning.susp_owned(tune), "susp")
+	_update_stats()
+	_show.show_car(car_id, tune, save.damage.get(car_id, 0.0))
+
+
+## Liste zum Kaufen und Umbauen (Reifen, Federung). key: "tires" oder "susp"
+func _choice_section(title: String, list: Array, on: String, owned: Array, key: String) -> void:
 	var tl := Label.new()
-	tl.text = "Reifen"
+	tl.text = title
 	tl.add_theme_font_size_override("font_size", 20)
 	_parts.add_child(tl)
-	var owned: Array = Tuning.tires_owned(tune)
-	var on := Tuning.tires_on(tune)
-	for t in Tuning.TIRES:
+	for t in list:
 		var tid: String = t[0]
 		var row2 := HBoxContainer.new()
 		row2.add_theme_constant_override("separation", 10)
 		var info2 := Label.new()
-		info2.text = "%s%s\n%s" % [t[1], "  (montiert)" if tid == on else "", t[2]]
+		info2.text = "%s%s\n%s" % [t[1], "  (eingebaut)" if tid == on else "", t[2]]
 		info2.add_theme_font_size_override("font_size", 17)
 		info2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -178,20 +184,18 @@ func refresh() -> void:
 		b2.custom_minimum_size = Vector2(170, 60)
 		b2.add_theme_font_size_override("font_size", 18)
 		if tid == on:
-			b2.text = "Montiert"
+			b2.text = "Eingebaut"
 			b2.disabled = true
 		elif owned.has(tid):
-			b2.text = "Aufziehen"
-			b2.pressed.connect(func(): _mount(tid))
+			b2.text = "Einbauen" if key == "susp" else "Aufziehen"
+			b2.pressed.connect(func(): _mount(key, tid))
 		else:
 			var tp := level_price(t[3])
 			b2.text = "Kaufen\n%s" % SaveGame.fmt_money(tp)
 			b2.disabled = save.money < tp
-			b2.pressed.connect(func(): _buy_tires(tid, tp))
+			b2.pressed.connect(func(): _buy_choice(key, tid, tp))
 		row2.add_child(b2)
 		_parts.add_child(row2)
-	_update_stats()
-	_show.show_car(car_id, tune, save.damage.get(car_id, 0.0))
 
 
 func _update_stats() -> void:
@@ -208,7 +212,12 @@ func _update_stats() -> void:
 	for t in Tuning.TIRES:
 		if t[0] == Tuning.tires_on(tune):
 			tire_name = t[1]
-	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  Haltbarkeit +%d %%  ·  %s  ·  Schaden %d %%\n%s" % [ps, top, tank, hp, tire_name, int(d), tuv]
+	var susp_name := ""
+	for t in Tuning.SUSPENSIONS:
+		if t[0] == Tuning.susp_on(tune):
+			susp_name = t[1]
+	var off := int(round(Tuning.offroad(car_id, tune) * 100.0))
+	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  Haltbarkeit +%d %%  ·  %s  ·  %s  ·  Gelände %d %%  ·  Schaden %d %%\n%s" % [ps, top, tank, hp, tire_name, susp_name, off, int(d), tuv]
 	var rp := repair_price()
 	if rp == 0:
 		_repair.text = "Kein Schaden"
@@ -250,22 +259,22 @@ func _on_repair() -> void:
 	refresh()
 
 
-func _buy_tires(tid: String, price: int) -> void:
+func _buy_choice(key: String, tid: String, price: int) -> void:
 	if save.money < price:
 		return
 	save.money -= price
 	var tune := save.tune(car_id)
-	var owned: Array = Tuning.tires_owned(tune).duplicate()
+	var owned: Array = tune.get(key + "_owned", ["standard"]).duplicate()
 	owned.append(tid)
-	tune["tires_owned"] = owned
-	tune["tires"] = tid
+	tune[key + "_owned"] = owned
+	tune[key] = tid
 	save.save_game()
 	changed.emit()
 	refresh()
 
 
-func _mount(tid: String) -> void:
-	save.tune(car_id)["tires"] = tid
+func _mount(key: String, tid: String) -> void:
+	save.tune(car_id)[key] = tid
 	save.save_game()
 	changed.emit()
 	refresh()

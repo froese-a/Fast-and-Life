@@ -174,6 +174,7 @@ var _terrain_tex: ImageTexture
 var _roads: Array = []
 var boats: Boats
 var _center := WORLD.get_center()
+var _centered := false
 var _touches := {}          ## Finger-Index -> Position
 var _pinch_dist := 0.0
 var _press_pos := Vector2.INF
@@ -183,7 +184,8 @@ var _moved := false
 
 func _scale() -> float:
 	var s := _canvas.size
-	return minf(s.x / WORLD.size.x, s.y / WORLD.size.y) * _zoom
+	# Die Karte füllt immer den ganzen Bereich: nichts außerhalb der Karte ist zu sehen
+	return maxf(s.x / WORLD.size.x, s.y / WORLD.size.y) * _zoom
 
 
 func _to_screen(w: Vector2) -> Vector2:
@@ -205,11 +207,12 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 
 
 func _clamp_center() -> void:
-	if _zoom <= 1.0:
-		_center = WORLD.get_center()
-		return
-	_center.x = clampf(_center.x, WORLD.position.x, WORLD.end.x)
-	_center.y = clampf(_center.y, WORLD.position.y, WORLD.end.y)
+	# Nur bis zum Kartenrand verschieben
+	var half := _canvas.size * 0.5 / _scale()
+	for k in 2:
+		var lo: float = WORLD.position[k] + half[k]
+		var hi: float = WORLD.end[k] - half[k]
+		_center[k] = clampf(_center[k], lo, hi) if lo <= hi else WORLD.get_center()[k]
 
 
 func _pan(screen_delta: Vector2) -> void:
@@ -281,6 +284,8 @@ func _on_input(event: InputEvent) -> void:
 
 func _tap(pos: Vector2) -> void:
 	var w := _to_world(pos)
+	if not WORLD.has_point(w):
+		return
 	var w3 := Vector3(w.x, 0, w.y)
 	# Ort oder Gebäude angetippt? Banner mit Bild, und die Route startet sofort
 	var best_d := 30.0 / _scale()
@@ -311,6 +316,11 @@ func _tap(pos: Vector2) -> void:
 
 
 func _draw_map() -> void:
+	# Beim Öffnen zeigt die Karte die Gegend um dich herum
+	if not _centered and player != null:
+		_centered = true
+		_center = Vector2(player.global_position.x, player.global_position.z)
+	_clamp_center()
 	var sc := _scale()
 	var road_w := maxf(3.0, City.ROAD_W * sc * 0.6)
 	var road := Color(0.66, 0.66, 0.67)     # Straßen: etwas heller als die Häuser

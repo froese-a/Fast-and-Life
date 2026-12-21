@@ -172,8 +172,14 @@ func _ready() -> void:
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
 		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors"},
 	]
+	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
+	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
 	for b in city.buildings:
-		if b.kind in ["exchange", "garage", "police", "casino", "fence", "home"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
+		var landmark: bool = City.LANDMARKS.any(func(l): return l[2] == b.name)
+		if b.kind == "dealer":
+			b["on_map"] = true
+		elif (b.kind in ["exchange", "garage", "police", "fence", "home"] and landmark) or b.kind == "casino":
+			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
 	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk"})
@@ -413,7 +419,7 @@ func _process(_delta: float) -> void:
 		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
 	elif _zone == "race":
 		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten", "", "race")
-	elif not _near_building.is_empty():
+	elif not _near_building.is_empty() and _near_building.get("on_map", false):
 		var b := _near_building
 		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""), _zone)
 	else:

@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> bool:
 			if t < delta * 1.5:
 				# erste Rampe in der Liste ist die große im ersten Stunt-Park
 				var r0: Dictionary = c.ramps[0]
-				car.place_at(r0.pos - r0.dir * 26.0, r0.dir)
+				car.place_at(r0.pos - r0.dir * 18.0, r0.dir)   # Anlauf innerhalb des Parks
 				max_y = -100.0
 			Input.action_press("gas", 1.0)
 			max_y = maxf(max_y, car.global_position.y)

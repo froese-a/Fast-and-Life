@@ -30,7 +30,6 @@ func _process(_d: float) -> bool:
 			wm._tap(wm._to_screen(rc))
 		80:
 			_save("map_banner")
-			main.world_map._sel_panel.get_child(0).get_child(-1).pressed.emit()
 			print("NAV ", main.nav.has_target, " r ", main.nav.arrive_radius)
 			main._close_map()
 			main.car.global_position = Vector3(main.nav.target.x, 1, main.nav.target.z + 14.0)

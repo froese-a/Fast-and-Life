@@ -2,6 +2,7 @@ extends SceneTree
 ## Gelände, Schwimmen, Boote, Polizeiboote und Auto im Wasser.
 var main: Node3D
 var frame := 0
+var last_tf := -1
 var fails := []
 var boat: Boat
 var start := Vector3.ZERO
@@ -23,7 +24,12 @@ func _ray_h(x: float, z: float) -> float:
 
 func _process(_d: float) -> bool:
 	frame += 1
-	match frame:
+	# Zeitpunkte gelten für 60 Bilder pro Sekunde, egal mit welcher Rate getestet wird
+	var tf := int(frame * 60.0 / Engine.physics_ticks_per_second)
+	if tf == last_tf:
+		return false
+	last_tf = tf
+	match tf:
 		5:
 			main.hud._help.visible = false
 			main._exit_car()

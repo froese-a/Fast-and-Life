@@ -62,6 +62,11 @@ func _process(_d: float) -> bool:
 		25:
 			if not main.nav.has_target:
 				fails.append("keine Route nach dem Antippen")
+			if not wm._sel_panel.visible:
+				fails.append("kein Banner zum Ziel")
+			wm._stop.pressed.emit()
+			if wm._sel_panel.visible:
+				fails.append("Banner bleibt nach Route löschen")
 			print("Ziel: ", main.nav.target_name)
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()

@@ -168,6 +168,9 @@ func _update_hint() -> void:
 	else:
 		_hint.text = "Tippe auf einen Ort für eine Route. Zoomen: zwei Finger oder + / -, verschieben: wischen."
 	_stop.visible = nav.has_target
+	# Ohne Route auch kein Banner zum Ziel
+	if not nav.has_target and not _has_sel:
+		_sel_panel.visible = false
 	_canvas.queue_redraw()
 
 

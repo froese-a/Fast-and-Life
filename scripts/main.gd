@@ -856,6 +856,7 @@ func _open_start_menu() -> void:
 	start_menu.play_with_help.connect(_start_normal.bind(true))
 	start_menu.play_practice.connect(_start_practice)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
+	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	add_child(start_menu)
 	menu_cam = Camera3D.new()
 	add_child(menu_cam)

@@ -158,6 +158,13 @@ func _ready() -> void:
 			w.position.y -= _lift
 
 
+## Ruhemodus für geparkte Autos: keine Fahr-Berechnung, kein Blinker usw. pro Bild.
+## Spart auf dem Handy viel Rechenzeit (über 30 geparkte Autos in der Stadt).
+func set_idle(on: bool) -> void:
+	set_physics_process(not on)
+	set_process(not on)
+
+
 ## Wie weit das Auto im Stand höher steht (für Ausstellung im Autohaus)
 func show_lift() -> float:
 	return _lift

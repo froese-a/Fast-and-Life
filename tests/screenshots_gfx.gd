@@ -53,7 +53,7 @@ func _process(_delta: float) -> bool:
 			var cam: Camera3D = main.get_node("ShotCam")
 			var c: Vector3 = city.node_pos(2, 2)
 			car.place_at(c + Vector3(0, 0, 30), Vector3(0, 0, -1))
-			cam.global_position = car.global_position + Vector3(4.5, 1.6, -5.0)
+			cam.global_position = car.global_position + Vector3(3.2, 1.2, 3.6)
 			cam.look_at(car.global_position + Vector3(0, 0.6, 0))
 			cam.make_current()
 		260:

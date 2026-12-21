@@ -12,6 +12,7 @@ var _gear: Label
 var _lap: Label
 var _toast: Label
 var _offroad: Label
+var _packs: Label
 var _money: Label
 var _race: Label
 var _prompt: Label
@@ -161,6 +162,11 @@ func _draw_wanted() -> void:
 		_wanted.draw_rect(Rect2(0, 38, 230 * _bust, 10), Color(1, 0.2, 0.2))
 
 
+func set_repair_packs(n: int) -> void:
+	_packs.visible = n > 0
+	_packs.text = "Reparaturpaket x%d" % n
+
+
 func set_money(v: int) -> void:
 	_money.text = SaveGame.fmt_money(v)
 
@@ -284,6 +290,17 @@ func _build_labels() -> void:
 	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_money.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
 	root.add_child(_money)
+
+	_packs = _label(20)
+	_packs.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_packs.offset_left = -380
+	_packs.offset_right = -20
+	_packs.offset_top = 346
+	_packs.offset_bottom = 376
+	_packs.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_packs.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
+	_packs.visible = false
+	root.add_child(_packs)
 
 	_race = _label(28, HORIZONTAL_ALIGNMENT_CENTER)
 	_race.set_anchors_preset(Control.PRESET_CENTER_TOP)

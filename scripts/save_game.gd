@@ -25,6 +25,7 @@ var shares := {}                ## Aktie -> Anzahl
 var stock_prices := {}          ## Aktie -> [Kursverlauf]
 var savings := 0.0              ## Sparkonto
 var cars_stolen := 0
+var repair_packs := 0           ## gefundene Reparaturpakete
 var fuel := {}                  ## Auto-ID -> Liter im Tank
 
 
@@ -50,6 +51,7 @@ func load_game() -> void:
 	savings = cfg.get_value("bank", "savings", 0.0)
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
 	fuel = cfg.get_value("cars", "fuel", {})
+	repair_packs = cfg.get_value("cars", "repair_packs", 0)
 	for id in tuning:
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
@@ -76,6 +78,7 @@ func save_game() -> void:
 	cfg.set_value("bank", "savings", savings)
 	cfg.set_value("player", "cars_stolen", cars_stolen)
 	cfg.set_value("cars", "fuel", fuel)
+	cfg.set_value("cars", "repair_packs", repair_packs)
 	cfg.save(PATH)
 
 

@@ -18,10 +18,13 @@ var _info: Label
 var _stats: GridContainer
 var _action: Button
 var _show: Showroom
+var _previews: PreviewCache
 
 
 func _ready() -> void:
 	layer = 5
+	_previews = PreviewCache.new()
+	add_child(_previews)
 	if selected == "":
 		selected = save.current
 	var bg := ColorRect.new()
@@ -125,10 +128,10 @@ func refresh() -> void:
 	for id in CarData.ORDER:
 		var m := CarData.get_model(id)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 66)
+		b.custom_minimum_size = Vector2(0, 78)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var owned := save.owned.has(id)
-		b.text = "  %s\n  %s  ·  %s" % [CarData.full_name(id), CarData.rarity_name(id),
+		b.text = "%s\n%s  ·  %s" % [CarData.full_name(id), CarData.rarity_name(id),
 			("Gekauft" if owned else SaveGame.fmt_money(m.price))]
 		b.add_theme_font_size_override("font_size", 19)
 		b.add_theme_color_override("font_color", CarData.rarity_color(id))
@@ -140,10 +143,22 @@ func refresh() -> void:
 		sb.set_border_width_all(2 if id == selected else 0)
 		sb.border_width_left = 6
 		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 128.0
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
 		b.pressed.connect(func(): _select(id))
+		var thumb := TextureRect.new()
+		thumb.texture = _previews.get_preview("res://assets/models/cars/%s.glb" % m.mesh, 2.1)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+		thumb.offset_left = 12
+		thumb.offset_right = 122
+		thumb.offset_top = 4
+		thumb.offset_bottom = -4
+		b.add_child(thumb)
 		_list.add_child(b)
 	_update_details()
 

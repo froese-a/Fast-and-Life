@@ -24,6 +24,7 @@ var walker: Walker
 var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
 var on_foot := false
 var fuel: FuelStations
+var packs: RepairPacks
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
@@ -131,6 +132,13 @@ func _ready() -> void:
 	var city_w := city.node_pos(0, 2) + Vector3(-26, 0, 0)
 	fuel.setup([s0.pos + side0 * 30.0, Vector3(City.CONNECTOR_X + 22.0, 0, -300.0), city_w] as Array[Vector3],
 		[s0.dir, Vector3(0, 0, 1), Vector3(0, 0, 1)] as Array[Vector3])
+	# Seltene Reparaturpakete
+	packs = RepairPacks.new()
+	add_child(packs)
+	packs.setup(city)
+	packs.player = avatar
+	packs.collected.connect(_on_pack_collected)
+	hud.set_repair_packs(save.repair_packs)
 	# Orte für Karten und Navi
 	markers = [
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke"},
@@ -181,6 +189,8 @@ func _set_player_refs() -> void:
 	hud.car = car
 	if traffic:
 		traffic.player = avatar
+	if packs:
+		packs.player = avatar
 	if race:
 		race.player = car
 	if hud.minimap:
@@ -454,7 +464,7 @@ func _process(_delta: float) -> void:
 func _on_car_damaged(amount: float) -> void:
 	save.damage[car.model_id] = car.damage
 	if car.damage > 50.0 and car.damage - amount <= 50.0:
-		hud.show_toast("Schwerer Schaden: Das Auto zieht nach links. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
+		hud.show_toast("Schwerer Schaden: Das Auto raucht. Reparatur in der Turbo Garage!", 4.0, Color(1, 0.4, 0.3))
 	elif amount > 6.0:
 		hud.show_toast("Rums! Schaden %d %%" % int(car.damage), 1.5, Color(1, 0.6, 0.3))
 	save.save_game()
@@ -804,7 +814,25 @@ func _update_fuel(delta: float) -> void:
 
 # ---------------------------------------------------------------- Totalschaden
 
+func _on_pack_collected() -> void:
+	save.repair_packs += 1
+	save.save_game()
+	hud.set_repair_packs(save.repair_packs)
+	hud.show_toast("Reparaturpaket gefunden! Es repariert dein Auto automatisch bei 100 %% Schaden. (%d)" % save.repair_packs, 4.0, Color(0.5, 1, 0.6))
+
+
 func _on_car_exploded() -> void:
+	if save.repair_packs > 0 and car.visible:
+		# Reparaturpaket benutzen statt Totalschaden
+		save.repair_packs -= 1
+		car.damage = 0.0
+		car.exploded = false
+		car._update_damage_look()
+		save.damage[car.model_id] = 0.0
+		save.save_game()
+		hud.set_repair_packs(save.repair_packs)
+		hud.show_toast("Reparaturpaket benutzt! Dein Auto ist wieder heil. Übrig: %d" % save.repair_packs, 4.0, Color(0.5, 1, 0.6))
+		return
 	var dead := car
 	var pos := dead.global_position
 	_explosion_fx(pos)

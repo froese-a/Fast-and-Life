@@ -146,6 +146,13 @@ func _draw() -> void:
 			if is_instance_valid(cop):
 				var cpos: Vector3 = cop.global_position
 				_edge_dot(c, Vector2(cpos.x, cpos.z), Color(0.2, 0.4, 1) if blue else Color(1, 0.2, 0.2), 5.0)
+	# Schaden: grüner Ring um die Karte, wird mit mehr Schaden leerer
+	if player is Car:
+		var health := 1.0 - clampf(player.damage / 100.0, 0.0, 1.0)
+		var rr := rad - 3.0
+		draw_arc(c, rr, 0.0, TAU, 64, Color(0, 0, 0, 0.55), 6.0, true)
+		if health > 0.005:
+			draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * health, 64, Color(0.25, 0.95, 0.4), 6.0, true)
 	# Spieler: Pfeil in der Mitte, zeigt immer nach oben
 	var tri := PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 7), c + Vector2(-7, 7)])
 	draw_colored_polygon(tri, Color(1, 0.9, 0.2))

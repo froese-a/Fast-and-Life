@@ -35,6 +35,17 @@ func _process(_delta: float) -> bool:
 			main.crime.set_wanted(3)
 		210:
 			_save("wanted_map")
+			main.crime.set_wanted(0)
+			main._leave_foot_mode()
+			main.hud.set_on_foot(false)
+			main._set_player_refs()
+			main.car.damage = 70.0
+			main.car.global_position = main.car.global_position
+		240:
+			_save("damage_ring")
+			main._open_dealer()
+		300:
+			_save("dealer_list")
 			quit()
 	return false
 

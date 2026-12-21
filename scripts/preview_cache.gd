@@ -6,11 +6,12 @@ extends Node
 var _cache := {}
 
 
-func get_preview(path: String) -> Texture2D:
+func get_preview(path: String, dist := 3.0) -> Texture2D:
 	if path == "":
 		return null
-	if _cache.has(path):
-		return _cache[path]
+	var key := "%s@%s" % [path, dist]
+	if _cache.has(key):
+		return _cache[key]
 	var vp := SubViewport.new()
 	vp.size = Vector2i(256, 200)
 	vp.own_world_3d = true
@@ -25,7 +26,7 @@ func get_preview(path: String) -> Texture2D:
 	var cam := Camera3D.new()
 	cam.fov = 40.0
 	var dir := Vector3(0.9, 0.55, 1.2).normalized()
-	cam.position = c + dir * r * 3.0
+	cam.position = c + dir * r * dist
 	vp.add_child(cam)
 	cam.look_at(c, Vector3.UP)
 	var sun := DirectionalLight3D.new()
@@ -41,5 +42,5 @@ func get_preview(path: String) -> Texture2D:
 	we.environment = env
 	vp.add_child(we)
 	var tex := vp.get_texture()
-	_cache[path] = tex
+	_cache[key] = tex
 	return tex

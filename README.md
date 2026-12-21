@@ -29,7 +29,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **StVO-Modus** (Taste V oder Button „StVO“): Tempolimits (Stadt 50, Zubringer 70, außerorts 100, Rennstrecke frei), Blitzer, rote Ampeln, Blinkerpflicht beim Abbiegen. Bußgelder nach deutschem Katalog, Punkte in „Flensburg“, ab 8 Punkten 3 Minuten Fahrverbot in der Stadt. Wer sauber fährt, bekommt einen kleinen Bonus.
 - **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit und Tank in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
 - **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Der Literpreis hängt am Kurs der Dune-Oil-Aktie. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
-- **Schaden:** Unfälle machen das Auto langsamer und zerkratzen den Lack.
+- **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 4 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
@@ -90,6 +90,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
+| `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
 | `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Börse |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |

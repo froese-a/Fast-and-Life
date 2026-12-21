@@ -40,6 +40,8 @@ var fuel_capacity := 45.0
 var fuel := 45.0                 ## Liter im Tank
 var fuel_enabled := false        ## nur beim Spielerauto
 signal fuel_empty
+signal explode
+var exploded := false
 var _smoke: Array[CPUParticles3D] = []
 var _last_gas_input := 0.0
 var _scale := 1.0
@@ -286,6 +288,7 @@ func _build_smoke() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_texture = CarModel.puff_texture()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.2, 1.2)
 	quad.material = mat
@@ -432,10 +435,13 @@ func _physics_process(delta: float) -> void:
 func _on_hit(_body: Node) -> void:
 	var impact := (_prev_vel - linear_velocity).length()
 	if impact > 4.0:
-		var add := minf((impact - 4.0) * 2.2, 35.0)
+		var add := minf((impact - 4.0) * 2.2, 35.0) * Tuning.damage_factor(tune)
 		damage = minf(damage + add, 100.0)
 		_update_damage_look()
 		damaged.emit(add)
+		if damage >= 100.0 and not exploded:
+			exploded = true
+			explode.emit()
 
 
 func _update_damage_look() -> void:

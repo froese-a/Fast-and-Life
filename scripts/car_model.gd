@@ -72,3 +72,21 @@ static func _collect(n: Node, xf: Transform3D, tools: Dictionary) -> void:
 					tools[mat] = st
 				tools[mat].append_from(c.mesh, si, t)
 		_collect(c, t, tools)
+
+
+static var _puff: GradientTexture2D
+
+## Weiche, runde Rauch-/Feuerwolke als Textur (ohne sie sind Partikel eckige Kästen)
+static func puff_texture() -> GradientTexture2D:
+	if _puff == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_puff = GradientTexture2D.new()
+		_puff.gradient = g
+		_puff.fill = GradientTexture2D.FILL_RADIAL
+		_puff.fill_from = Vector2(0.5, 0.5)
+		_puff.fill_to = Vector2(1.0, 0.5)
+		_puff.width = 64
+		_puff.height = 64
+	return _puff

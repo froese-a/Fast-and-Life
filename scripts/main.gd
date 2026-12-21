@@ -163,6 +163,7 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.fuel_enabled = true
 	car.fuel = minf(save.fuel.get(model_id, car.fuel_capacity), car.fuel_capacity)
 	car.fuel_empty.connect(_on_fuel_empty)
+	car.explode.connect(_on_car_exploded)
 	car.place_at(pos, dir)
 	_set_player_refs()
 
@@ -199,6 +200,8 @@ func switch_to_stolen(target: Car) -> void:
 	if not target.body_entered.is_connected(target._on_hit):
 		target.body_entered.connect(target._on_hit)
 	target.global_position += Vector3.UP * 0.4
+	if not target.explode.is_connected(_on_car_exploded):
+		target.explode.connect(_on_car_exploded)
 	car = target
 	_set_player_refs()
 
@@ -788,3 +791,106 @@ func _update_fuel(delta: float) -> void:
 			hud.show_toast("Abgeschleppt zur Tankstelle: -%s. Jetzt volltanken!" % SaveGame.fmt_money(FuelStations.TOW_PRICE), 4.0, Color(1, 0.75, 0.35))
 	else:
 		_tow_t = 0.0
+
+
+# ---------------------------------------------------------------- Totalschaden
+
+func _on_car_exploded() -> void:
+	var dead := car
+	var pos := dead.global_position
+	_explosion_fx(pos)
+	dead.visible = false
+	dead.freeze = true
+	dead.controls_enabled = false
+	hud.show_toast("BUMM! Totalschaden!", 3.0, Color(1, 0.4, 0.2))
+	await get_tree().create_timer(2.5).timeout
+	if car != dead:
+		return
+	if crime.stolen_car == dead:
+		# Das geklaute Auto ist Schrott: eigenes Auto kommt zurück, keine Fahndung mehr
+		crime.stolen_car = null
+		crime.set_wanted(0)
+		restore_own_car(pos)
+		hud.show_toast("Das geklaute Auto ist Schrott. Dein eigenes Auto steht wieder bereit.", 4.0, Color(1, 0.75, 0.35))
+		return
+	var id := dead.model_id
+	var cost := maxi(500, int(CarData.get_model(id).price * 0.1))
+	save.money = maxi(save.money - cost, -50000)
+	save.damage[id] = 40.0
+	save.fuel[id] = 10.0
+	save.save_game()
+	hud.set_money(save.money)
+	var st := fuel.nearest(pos)
+	var pose := nearest_road_pose(st)
+	_spawn_car(id, pose.pos, pose.dir)
+	hud.show_toast("Abgeschleppt und notdürftig repariert: -%s. Schaden bleibt bei 40 %%." % SaveGame.fmt_money(cost), 5.0, Color(1, 0.4, 0.3))
+
+
+func _explosion_fx(pos: Vector3) -> void:
+	var fire := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.4, 2.4)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = CarModel.puff_texture()
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	fire.mesh = q
+	fire.amount = 60
+	fire.lifetime = 1.4
+	fire.one_shot = true
+	fire.explosiveness = 0.9
+	fire.direction = Vector3.UP
+	fire.spread = 70.0
+	fire.initial_velocity_min = 4.0
+	fire.initial_velocity_max = 12.0
+	fire.gravity = Vector3(0, -2, 0)
+	fire.damping_min = 2.0
+	fire.damping_max = 4.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 0.85, 0.4, 1))
+	ramp.set_color(1, Color(0.6, 0.1, 0.0, 0))
+	fire.color_ramp = ramp
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.5))
+	grow.add_point(Vector2(1, 2.2))
+	fire.scale_amount_curve = grow
+	fire.position = pos + Vector3(0, 0.8, 0)
+	add_child(fire)
+	fire.emitting = true
+	var smoke := fire.duplicate() as CPUParticles3D
+	smoke.amount = 30
+	smoke.lifetime = 3.5
+	smoke.initial_velocity_max = 5.0
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.vertex_color_use_as_albedo = true
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.albedo_texture = CarModel.puff_texture()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(3.0, 3.0)
+	sq.material = sm
+	smoke.mesh = sq
+	var sr := Gradient.new()
+	sr.set_color(0, Color(0.15, 0.15, 0.15, 0.7))
+	sr.set_color(1, Color(0.3, 0.3, 0.3, 0))
+	smoke.color_ramp = sr
+	smoke.gravity = Vector3(0, 1.5, 0)
+	add_child(smoke)
+	smoke.emitting = true
+	var light := OmniLight3D.new()
+	light.light_color = Color(1, 0.6, 0.2)
+	light.light_energy = 12.0
+	light.omni_range = 40.0
+	light.position = pos + Vector3(0, 2, 0)
+	add_child(light)
+	var tw := create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 1.2)
+	tw.tween_callback(light.queue_free)
+	get_tree().create_timer(5.0).timeout.connect(func():
+		fire.queue_free()
+		smoke.queue_free())

@@ -200,6 +200,7 @@ func _update_stats() -> void:
 	var ps := int(m.ps * (1.0 + 0.12 * int(tune.get("power", 0))))
 	var top := int(m.top_kmh * (1.0 + 0.05 * int(tune.get("speed", 0))))
 	var tank := int(Tuning.tank_capacity(tune))
+	var hp := int(round((1.0 / Tuning.damage_factor(tune) - 1.0) * 100.0))
 	var d: float = save.damage.get(car_id, 0.0)
 	var lv := total_levels(tune)
 	var tuv := "TÜV: straßenzugelassen" if lv <= TUV_LIMIT else "TÜV: NICHT straßenzugelassen (im StVO-Modus drohen Kontrollen)"
@@ -207,7 +208,7 @@ func _update_stats() -> void:
 	for t in Tuning.TIRES:
 		if t[0] == Tuning.tires_on(tune):
 			tire_name = t[1]
-	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  %s  ·  Schaden %d %%\n%s" % [ps, top, tank, tire_name, int(d), tuv]
+	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  Haltbarkeit +%d %%  ·  %s  ·  Schaden %d %%\n%s" % [ps, top, tank, hp, tire_name, int(d), tuv]
 	var rp := repair_price()
 	if rp == 0:
 		_repair.text = "Kein Schaden"

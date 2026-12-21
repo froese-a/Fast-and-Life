@@ -12,7 +12,7 @@ const SHIRTS: Array[Color] = [
 ]
 const SHIRT_NAMES := ["Vegas Blau", "Kasino Rot", "Kaktus Grün", "Wüstensonne", "Neon Lila", "Nachtschwarz",
 	"Schneeweiß", "Sonnenuntergang", "Flamingo Pink", "Türkis Oase", "Canyon Braun", "Jackpot Gold"]
-const SHIRT_PRICES := [0, 120, 120, 150, 250, 300, 180, 350, 400, 450, 220, 2500]
+const SHIRT_PRICES := [0, 240, 240, 300, 500, 600, 360, 700, 800, 900, 440, 5000]
 
 static var steer_mode := "buttons"     ## "buttons" (Pfeile / Tasten) oder "wheel" (Lenkrad)
 static var steer_sens := 1.0           ## Empfindlichkeit der Lenkung 0.5 .. 2.0

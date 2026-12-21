@@ -1,13 +1,13 @@
 class_name CarData
 extends RefCounted
 ## Alle Automodelle im Spiel. Marken und Modelle sind frei erfunden.
-## Preise und Werte sind Startwerte zum Ausbalancieren.
+## Preise und Werte sind Startwerte zum Ausbalancieren (Preise am 21.12. verdoppelt).
 
 const MODELS := {
 	"pico": {
 		"mesh": "real/compact_2007", "key": "e86147",
 		"brand": "Pico", "name": "Città", "kind": "Kleinwagen", "class": "D",
-		"price": 9000, "ps": 90, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 18000, "ps": 90, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Klein, wendig, sparsam. Perfekt für die ersten Runden.",
 		"engine": 5400.0, "top_kmh": 165.0, "mass": 980.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 22.0,
@@ -17,7 +17,7 @@ const MODELS := {
 	"ranger": {
 		"mesh": "real/wagon_1980", "key": "82879d",
 		"brand": "Ranger", "name": "Tourer", "kind": "Kombi", "class": "C",
-		"price": 22000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 44000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Viel Platz, ruhiger Lauf, gutmütig im Grenzbereich.",
 		"engine": 7000.0, "top_kmh": 190.0, "mass": 1400.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -27,7 +27,7 @@ const MODELS := {
 	"vortex_gt": {
 		"mesh": "real/sedan_1991", "key": "5ac487",
 		"brand": "Vortex", "name": "GT", "kind": "Sportcoupé", "class": "B",
-		"price": 48000, "ps": 380, "rarity": 2, "drive": "Heck", "seats": 2,
+		"price": 96000, "ps": 380, "rarity": 2, "drive": "Heck", "seats": 2,
 		"info": "Der Klassiker unter den Sportwagen. Driftet wunderbar.",
 		"engine": 9500.0, "top_kmh": 220.0, "mass": 1250.0,
 		"grip_front": 2.7, "grip_rear": 2.9, "brake": 26.0,
@@ -37,7 +37,7 @@ const MODELS := {
 	"vortex_apex": {
 		"mesh": "concept", "key": "e35e49",
 		"brand": "Vortex", "name": "Apex", "kind": "Supersportler", "class": "A",
-		"price": 140000, "ps": 620, "rarity": 3, "drive": "Heck", "seats": 2,
+		"price": 280000, "ps": 620, "rarity": 3, "drive": "Heck", "seats": 2,
 		"info": "Flach, laut, brutal schnell. Nur für geübte Fahrer.",
 		"engine": 13500.0, "top_kmh": 275.0, "mass": 1350.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -47,7 +47,7 @@ const MODELS := {
 	"voltline_spark": {
 		"mesh": "real/sedan_2003", "key": "e6e6ef",
 		"brand": "Voltline", "name": "Spark", "kind": "Elektro-Limousine", "class": "B",
-		"price": 36000, "ps": 300, "rarity": 1, "drive": "Heck", "seats": 5,
+		"price": 72000, "ps": 300, "rarity": 1, "drive": "Heck", "seats": 5,
 		"info": "Elektroauto: zieht sofort kräftig an, oben heraus etwas zahmer.",
 		"engine": 10500.0, "top_kmh": 200.0, "mass": 1700.0,
 		"grip_front": 2.7, "grip_rear": 2.9, "brake": 27.0,
@@ -57,7 +57,7 @@ const MODELS := {
 	"halcyon_phantom": {
 		"mesh": "concept", "key": "607acd",
 		"brand": "Halcyon", "name": "Phantom", "kind": "Hypercar", "class": "S",
-		"price": 900000, "ps": 1100, "rarity": 4, "drive": "Allrad", "seats": 2,
+		"price": 1800000, "ps": 1100, "rarity": 4, "drive": "Allrad", "seats": 2,
 		"info": "Das schnellste Auto der Stadt. Wer es fährt, hat es geschafft.",
 		"engine": 17000.0, "top_kmh": 330.0, "mass": 1400.0,
 		"grip_front": 3.3, "grip_rear": 3.5, "brake": 34.0,
@@ -67,7 +67,7 @@ const MODELS := {
 	"nova_flink": {
 		"mesh": "real/hatchback_2011", "key": "",
 		"brand": "Nova", "name": "Flink", "kind": "Kleinwagen", "class": "D",
-		"price": 12000, "ps": 105, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 24000, "ps": 105, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Flink in der Stadt, passt in jede Parklücke.",
 		"engine": 5600.0, "top_kmh": 170.0, "mass": 1050.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -77,7 +77,7 @@ const MODELS := {
 	"crest_classic": {
 		"mesh": "real/sedan_1998", "key": "",
 		"brand": "Crest", "name": "Classic", "kind": "Limousine", "class": "D",
-		"price": 16000, "ps": 150, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 32000, "ps": 150, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Bequeme Limousine für jeden Tag.",
 		"engine": 6400.0, "top_kmh": 185.0, "mass": 1350.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 24.0,
@@ -87,7 +87,7 @@ const MODELS := {
 	"atlas_cargo": {
 		"mesh": "real/van_1992", "key": "",
 		"brand": "Atlas", "name": "Cargo", "kind": "Transporter", "class": "D",
-		"price": 19000, "ps": 140, "rarity": 0, "drive": "Heck", "seats": 3,
+		"price": 38000, "ps": 140, "rarity": 0, "drive": "Heck", "seats": 3,
 		"info": "Viel Platz, wenig Kurventempo.",
 		"engine": 6600.0, "top_kmh": 165.0, "mass": 1800.0,
 		"grip_front": 2.4, "grip_rear": 2.6, "brake": 25.0,
@@ -97,7 +97,7 @@ const MODELS := {
 	"kestrel_sprint": {
 		"mesh": "real/hatchback_2007", "key": "",
 		"brand": "Kestrel", "name": "Sprint", "kind": "Kompakt-Sportler", "class": "C",
-		"price": 26000, "ps": 230, "rarity": 1, "drive": "Heck", "seats": 4,
+		"price": 52000, "ps": 230, "rarity": 1, "drive": "Heck", "seats": 4,
 		"info": "Kleiner Sportler mit viel Biss.",
 		"engine": 8200.0, "top_kmh": 215.0, "mass": 1150.0,
 		"grip_front": 2.7, "grip_rear": 2.9, "brake": 26.0,
@@ -107,7 +107,7 @@ const MODELS := {
 	"aurora_lumen": {
 		"mesh": "real/sedan_1995", "key": "",
 		"brand": "Aurora", "name": "Lumen", "kind": "Limousine", "class": "C",
-		"price": 30000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 5,
+		"price": 60000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 5,
 		"info": "Ruhig, edel und schneller als sie aussieht.",
 		"engine": 7600.0, "top_kmh": 205.0, "mass": 1400.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -117,7 +117,7 @@ const MODELS := {
 	"mesa_trail": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Mesa", "name": "Trail", "kind": "Geländewagen", "class": "C",
-		"price": 34000, "ps": 210, "rarity": 1, "drive": "Allrad", "seats": 5,
+		"price": 68000, "ps": 210, "rarity": 1, "drive": "Allrad", "seats": 5,
 		"info": "Allrad: klebt auch auf Sand und Schotter.",
 		"engine": 8000.0, "top_kmh": 190.0, "mass": 1650.0,
 		"grip_front": 2.8, "grip_rear": 2.9, "brake": 26.0,
@@ -128,7 +128,7 @@ const MODELS := {
 	"marlin_s": {
 		"mesh": "real/sedan_1999", "key": "",
 		"brand": "Marlin", "name": "S", "kind": "Sportlimousine", "class": "B",
-		"price": 44000, "ps": 320, "rarity": 2, "drive": "Heck", "seats": 5,
+		"price": 88000, "ps": 320, "rarity": 2, "drive": "Heck", "seats": 5,
 		"info": "Vier Türen, aber das Herz eines Sportwagens.",
 		"engine": 9800.0, "top_kmh": 235.0, "mass": 1450.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
@@ -138,7 +138,7 @@ const MODELS := {
 	"regent_royale": {
 		"mesh": "real/sedan_1994", "key": "",
 		"brand": "Regent", "name": "Royale", "kind": "Luxuslimousine", "class": "B",
-		"price": 62000, "ps": 360, "rarity": 2, "drive": "Heck", "seats": 5,
+		"price": 124000, "ps": 360, "rarity": 2, "drive": "Heck", "seats": 5,
 		"info": "Luxus pur: weich gefedert und kräftig.",
 		"engine": 10200.0, "top_kmh": 240.0, "mass": 1700.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 29.0,
@@ -148,7 +148,7 @@ const MODELS := {
 	"mesa_scout": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Mesa", "name": "Scout", "kind": "Kleiner Jeep", "class": "D",
-		"price": 18000, "ps": 140, "rarity": 0, "drive": "Allrad", "seats": 4,
+		"price": 36000, "ps": 140, "rarity": 0, "drive": "Allrad", "seats": 4,
 		"info": "Der günstigste Weg ins Gelände. Langsam, aber kommt überall hin.",
 		"engine": 6200.0, "top_kmh": 165.0, "mass": 1450.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -159,7 +159,7 @@ const MODELS := {
 	"fennek_sand": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Fennek", "name": "Sand", "kind": "Wüsten-Jeep", "class": "C",
-		"price": 29000, "ps": 190, "rarity": 1, "drive": "Allrad", "seats": 4,
+		"price": 58000, "ps": 190, "rarity": 1, "drive": "Allrad", "seats": 4,
 		"info": "Für Dünen gebaut: Dachträger, Ersatzrad und weiches Fahrwerk.",
 		"engine": 7300.0, "top_kmh": 175.0, "mass": 1550.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -170,7 +170,7 @@ const MODELS := {
 	"mesa_canyon": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Mesa", "name": "Canyon", "kind": "Offroad-Jeep", "class": "B",
-		"price": 52000, "ps": 280, "rarity": 2, "drive": "Allrad", "seats": 4,
+		"price": 104000, "ps": 280, "rarity": 2, "drive": "Allrad", "seats": 4,
 		"info": "Höhergelegt, mit Schnorchel und Lichtleiste. König der Schotterpisten.",
 		"engine": 9100.0, "top_kmh": 200.0, "mass": 1700.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
@@ -181,7 +181,7 @@ const MODELS := {
 	"grizzly_basalt": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Grizzly", "name": "Basalt", "kind": "Monster-Jeep", "class": "A",
-		"price": 89000, "ps": 420, "rarity": 3, "drive": "Allrad", "seats": 4,
+		"price": 178000, "ps": 420, "rarity": 3, "drive": "Allrad", "seats": 4,
 		"info": "Riesiger Federweg und V8. Rollt über alles, was im Weg steht.",
 		"engine": 10700.0, "top_kmh": 215.0, "mass": 1900.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -192,7 +192,7 @@ const MODELS := {
 	"atlas_expedition": {
 		"mesh": "real/van_1992", "key": "",
 		"brand": "Atlas", "name": "Expedition", "kind": "Expeditions-Bus", "class": "C",
-		"price": 38000, "ps": 200, "rarity": 1, "drive": "Allrad", "seats": 5,
+		"price": 76000, "ps": 200, "rarity": 1, "drive": "Allrad", "seats": 5,
 		"info": "Allrad-Bus für lange Touren abseits der Straße.",
 		"engine": 7500.0, "top_kmh": 185.0, "mass": 2100.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -203,7 +203,7 @@ const MODELS := {
 	"ranger_safari": {
 		"mesh": "real/wagon_1980", "key": "",
 		"brand": "Ranger", "name": "Safari", "kind": "Gelände-Kombi", "class": "C",
-		"price": 31000, "ps": 190, "rarity": 1, "drive": "Allrad", "seats": 5,
+		"price": 62000, "ps": 190, "rarity": 1, "drive": "Allrad", "seats": 5,
 		"info": "Der Familienkombi, höhergelegt für die Wüste.",
 		"engine": 7300.0, "top_kmh": 180.0, "mass": 1550.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -214,7 +214,7 @@ const MODELS := {
 	"nova_cross": {
 		"mesh": "real/hatchback_2011", "key": "",
 		"brand": "Nova", "name": "Cross", "kind": "Mini-SUV", "class": "D",
-		"price": 17000, "ps": 125, "rarity": 0, "drive": "Allrad", "seats": 4,
+		"price": 34000, "ps": 125, "rarity": 0, "drive": "Allrad", "seats": 4,
 		"info": "Kleinwagen mit Allrad: Feldwege sind kein Problem.",
 		"engine": 6000.0, "top_kmh": 165.0, "mass": 1180.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -225,7 +225,7 @@ const MODELS := {
 	"pico_trekker": {
 		"mesh": "real/compact_2007", "key": "",
 		"brand": "Pico", "name": "Trekker", "kind": "Mini-Geländewagen", "class": "D",
-		"price": 12500, "ps": 95, "rarity": 0, "drive": "Allrad", "seats": 2,
+		"price": 25000, "ps": 95, "rarity": 0, "drive": "Allrad", "seats": 2,
 		"info": "Winzig, leicht und erstaunlich geländegängig.",
 		"engine": 5500.0, "top_kmh": 155.0, "mass": 1020.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -236,7 +236,7 @@ const MODELS := {
 	"vortex_baja": {
 		"mesh": "concept", "key": "",
 		"brand": "Vortex", "name": "Baja", "kind": "Wüsten-Rennwagen", "class": "A",
-		"price": 210000, "ps": 700, "rarity": 3, "drive": "Allrad", "seats": 2,
+		"price": 420000, "ps": 700, "rarity": 3, "drive": "Allrad", "seats": 2,
 		"info": "Supersportler mit Rallye-Fahrwerk: schnell auf Asphalt und Sand.",
 		"engine": 14100.0, "top_kmh": 255.0, "mass": 1550.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -247,7 +247,7 @@ const MODELS := {
 	"bulldog_patriot": {
 		"mesh": "real/sedan_1990", "key": "",
 		"brand": "Bulldog", "name": "Patriot", "kind": "Straßenkreuzer", "class": "D",
-		"price": 21000, "ps": 210, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 42000, "ps": 210, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Großer, weicher Ami-Schlitten. Gemütlich geradeaus.",
 		"engine": 7800.0, "top_kmh": 210.0, "mass": 1650.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -258,7 +258,7 @@ const MODELS := {
 	"bulldog_v8": {
 		"mesh": "real/sedan_1990", "key": "",
 		"brand": "Bulldog", "name": "Patriot V8", "kind": "Muscle-Limousine", "class": "B",
-		"price": 39000, "ps": 340, "rarity": 2, "drive": "Heck", "seats": 5,
+		"price": 78000, "ps": 340, "rarity": 2, "drive": "Heck", "seats": 5,
 		"info": "Viel Hubraum, wenig Manieren. Qualmende Reifen garantiert.",
 		"engine": 10000.0, "top_kmh": 235.0, "mass": 1700.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
@@ -269,7 +269,7 @@ const MODELS := {
 	"vortex_classic": {
 		"mesh": "real/sedan_1991", "key": "",
 		"brand": "Vortex", "name": "Classic", "kind": "Coupé", "class": "D",
-		"price": 15000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 30000, "ps": 160, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Das alte Coupé: leicht, ehrlich, macht Spaß.",
 		"engine": 6600.0, "top_kmh": 190.0, "mass": 1150.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -280,7 +280,7 @@ const MODELS := {
 	"vortex_turbo": {
 		"mesh": "real/sedan_1991", "key": "",
 		"brand": "Vortex", "name": "Turbo", "kind": "Sportcoupé", "class": "A",
-		"price": 78000, "ps": 480, "rarity": 3, "drive": "Heck", "seats": 2,
+		"price": 156000, "ps": 480, "rarity": 3, "drive": "Heck", "seats": 2,
 		"info": "Großer Flügel, großer Turbo. Nur für Könner.",
 		"engine": 11400.0, "top_kmh": 255.0, "mass": 1220.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -291,7 +291,7 @@ const MODELS := {
 	"voltline_watt": {
 		"mesh": "real/sedan_2003", "key": "",
 		"brand": "Voltline", "name": "Watt", "kind": "Elektroauto", "class": "C",
-		"price": 27000, "ps": 220, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 54000, "ps": 220, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Leise, sparsam und kräftig beim Anfahren.",
 		"engine": 8000.0, "top_kmh": 210.0, "mass": 1650.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -302,7 +302,7 @@ const MODELS := {
 	"voltline_surge": {
 		"mesh": "real/sedan_2003", "key": "",
 		"brand": "Voltline", "name": "Surge", "kind": "Elektro-Sportler", "class": "A",
-		"price": 82000, "ps": 520, "rarity": 3, "drive": "Allrad", "seats": 5,
+		"price": 164000, "ps": 520, "rarity": 3, "drive": "Allrad", "seats": 5,
 		"info": "Zwei Elektromotoren: drückt dich brutal in den Sitz.",
 		"engine": 12000.0, "top_kmh": 260.0, "mass": 1850.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -313,7 +313,7 @@ const MODELS := {
 	"kestrel_eco": {
 		"mesh": "real/hatchback_2007", "key": "",
 		"brand": "Kestrel", "name": "Eco", "kind": "Kompaktwagen", "class": "D",
-		"price": 11000, "ps": 95, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 22000, "ps": 95, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Sparsamer Kompaktwagen für den Alltag.",
 		"engine": 5500.0, "top_kmh": 165.0, "mass": 1100.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -324,7 +324,7 @@ const MODELS := {
 	"kestrel_rally": {
 		"mesh": "real/hatchback_2007", "key": "",
 		"brand": "Kestrel", "name": "Rally", "kind": "Rallye-Kompakter", "class": "B",
-		"price": 41000, "ps": 310, "rarity": 2, "drive": "Allrad", "seats": 4,
+		"price": 82000, "ps": 310, "rarity": 2, "drive": "Allrad", "seats": 4,
 		"info": "Rallye-Auto mit Allrad: auf Schotter fast so schnell wie auf Asphalt.",
 		"engine": 9600.0, "top_kmh": 215.0, "mass": 1250.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
@@ -335,7 +335,7 @@ const MODELS := {
 	"aurora_nox": {
 		"mesh": "real/sedan_1995", "key": "",
 		"brand": "Aurora", "name": "Nox", "kind": "Sportlimousine", "class": "B",
-		"price": 46000, "ps": 330, "rarity": 2, "drive": "Heck", "seats": 5,
+		"price": 92000, "ps": 330, "rarity": 2, "drive": "Heck", "seats": 5,
 		"info": "Die dunkle Seite der Lumen: tiefer, stärker, lauter.",
 		"engine": 9900.0, "top_kmh": 235.0, "mass": 1450.0,
 		"grip_front": 2.8, "grip_rear": 3.0, "brake": 28.0,
@@ -346,7 +346,7 @@ const MODELS := {
 	"marlin_rs": {
 		"mesh": "real/sedan_1999", "key": "",
 		"brand": "Marlin", "name": "RS", "kind": "Sportlimousine", "class": "A",
-		"price": 72000, "ps": 450, "rarity": 3, "drive": "Allrad", "seats": 5,
+		"price": 144000, "ps": 450, "rarity": 3, "drive": "Allrad", "seats": 5,
 		"info": "Allrad, Flügel, 450 PS: die schnellste Familienkutsche der Stadt.",
 		"engine": 11000.0, "top_kmh": 250.0, "mass": 1500.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -357,7 +357,7 @@ const MODELS := {
 	"regent_imperial": {
 		"mesh": "real/sedan_1994", "key": "",
 		"brand": "Regent", "name": "Imperial", "kind": "Luxuslimousine", "class": "A",
-		"price": 120000, "ps": 480, "rarity": 3, "drive": "Allrad", "seats": 5,
+		"price": 240000, "ps": 480, "rarity": 3, "drive": "Allrad", "seats": 5,
 		"info": "Champagnerfarben, Allrad, absolute Ruhe. Für Chefs.",
 		"engine": 11400.0, "top_kmh": 255.0, "mass": 1850.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -368,7 +368,7 @@ const MODELS := {
 	"crest_diplomat": {
 		"mesh": "real/sedan_1998", "key": "",
 		"brand": "Crest", "name": "Diplomat", "kind": "Limousine", "class": "C",
-		"price": 24000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 5,
+		"price": 48000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 5,
 		"info": "Etwas mehr Leistung und Platz als die Classic.",
 		"engine": 7500.0, "top_kmh": 205.0, "mass": 1450.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -379,7 +379,7 @@ const MODELS := {
 	"atlas_familia": {
 		"mesh": "real/van_1992", "key": "",
 		"brand": "Atlas", "name": "Familia", "kind": "Kleinbus", "class": "D",
-		"price": 21000, "ps": 150, "rarity": 0, "drive": "Heck", "seats": 7,
+		"price": 42000, "ps": 150, "rarity": 0, "drive": "Heck", "seats": 7,
 		"info": "Platz für die ganze Familie und das Gepäck auf dem Dach.",
 		"engine": 6400.0, "top_kmh": 185.0, "mass": 1900.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -390,7 +390,7 @@ const MODELS := {
 	"ranger_hauler": {
 		"mesh": "real/wagon_1980", "key": "",
 		"brand": "Ranger", "name": "Hauler", "kind": "Kombi", "class": "D",
-		"price": 15000, "ps": 130, "rarity": 0, "drive": "Heck", "seats": 5,
+		"price": 30000, "ps": 130, "rarity": 0, "drive": "Heck", "seats": 5,
 		"info": "Alter Lastesel mit Dachträger. Billig und zäh.",
 		"engine": 6100.0, "top_kmh": 180.0, "mass": 1450.0,
 		"grip_front": 2.5, "grip_rear": 2.7, "brake": 23.0,
@@ -401,7 +401,7 @@ const MODELS := {
 	"pico_turbo": {
 		"mesh": "real/compact_2007", "key": "",
 		"brand": "Pico", "name": "Turbo", "kind": "Mini-Sportler", "class": "C",
-		"price": 19000, "ps": 170, "rarity": 1, "drive": "Heck", "seats": 2,
+		"price": 38000, "ps": 170, "rarity": 1, "drive": "Heck", "seats": 2,
 		"info": "Der kleine Pico mit Turbo: wieselflink in der Stadt.",
 		"engine": 6800.0, "top_kmh": 190.0, "mass": 1000.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -412,7 +412,7 @@ const MODELS := {
 	"nova_blitz": {
 		"mesh": "real/hatchback_2011", "key": "",
 		"brand": "Nova", "name": "Blitz", "kind": "Kompakt-Sportler", "class": "C",
-		"price": 23000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 4,
+		"price": 46000, "ps": 200, "rarity": 1, "drive": "Heck", "seats": 4,
 		"info": "Die sportliche Nova mit Heckflügel.",
 		"engine": 7500.0, "top_kmh": 205.0, "mass": 1120.0,
 		"grip_front": 2.6, "grip_rear": 2.8, "brake": 26.0,
@@ -423,7 +423,7 @@ const MODELS := {
 	"halcyon_mirage": {
 		"mesh": "concept", "key": "",
 		"brand": "Halcyon", "name": "Mirage", "kind": "Hypercar", "class": "S",
-		"price": 480000, "ps": 900, "rarity": 4, "drive": "Allrad", "seats": 2,
+		"price": 960000, "ps": 900, "rarity": 4, "drive": "Allrad", "seats": 2,
 		"info": "Perlweiß und fast so schnell wie das Phantom.",
 		"engine": 15500.0, "top_kmh": 305.0, "mass": 1380.0,
 		"grip_front": 3.3, "grip_rear": 3.5, "brake": 34.0,
@@ -434,7 +434,7 @@ const MODELS := {
 	"police": {
 		"mesh": "real/sedan_1990", "key": "",
 		"brand": "LVPD", "name": "Interceptor", "kind": "Streifenwagen", "class": "A",
-		"price": 60000, "ps": 450, "rarity": 2, "drive": "Heck", "seats": 4,
+		"price": 120000, "ps": 450, "rarity": 2, "drive": "Heck", "seats": 4,
 		"info": "Streifenwagen der Polizei von Las Vegas.",
 		"engine": 11000.0, "top_kmh": 235.0, "mass": 1500.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 30.0,
@@ -443,7 +443,7 @@ const MODELS := {
 	},
 	"t_taxi": {
 		"brand": "Vegas", "name": "Taxi", "kind": "Alltagsauto", "class": "D",
-		"price": 14000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 28000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/sedan_1998", "key": "",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -453,7 +453,7 @@ const MODELS := {
 	},
 	"t_sedan": {
 		"brand": "Vegas", "name": "Sedan", "kind": "Alltagsauto", "class": "D",
-		"price": 12000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 24000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/sedan_1994", "key": "e86147",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -463,7 +463,7 @@ const MODELS := {
 	},
 	"t_sports": {
 		"brand": "Vegas", "name": "Sport-Limousine", "kind": "Alltagsauto", "class": "D",
-		"price": 28000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 56000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/sedan_1999", "key": "e6e6ef",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -473,7 +473,7 @@ const MODELS := {
 	},
 	"t_hatch": {
 		"brand": "Vegas", "name": "Flitzer", "kind": "Alltagsauto", "class": "D",
-		"price": 19000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 38000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/hatchback_2011", "key": "5ac487",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -483,7 +483,7 @@ const MODELS := {
 	},
 	"t_suv": {
 		"brand": "Vegas", "name": "Stadt-SUV", "kind": "Alltagsauto", "class": "D",
-		"price": 30000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 60000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/suv_1965", "key": "82879d",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -493,7 +493,7 @@ const MODELS := {
 	},
 	"t_suvl": {
 		"brand": "Vegas", "name": "Luxus-SUV", "kind": "Alltagsauto", "class": "D",
-		"price": 65000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 130000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/hatchback_2007", "key": "ffcf60",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -503,7 +503,7 @@ const MODELS := {
 	},
 	"t_van": {
 		"brand": "Vegas", "name": "Kastenwagen", "kind": "Alltagsauto", "class": "D",
-		"price": 21000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 42000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/van_1992", "key": "658ed6",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -513,7 +513,7 @@ const MODELS := {
 	},
 	"t_delivery": {
 		"brand": "Vegas", "name": "Lieferwagen", "kind": "Alltagsauto", "class": "D",
-		"price": 24000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 48000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/van_1992", "key": "",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,
@@ -523,7 +523,7 @@ const MODELS := {
 	},
 	"t_truck": {
 		"brand": "Vegas", "name": "Pritschenwagen", "kind": "Alltagsauto", "class": "D",
-		"price": 26000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
+		"price": 52000, "ps": 120, "rarity": 0, "drive": "Heck", "seats": 4,
 		"info": "Ein Auto aus dem Stadtverkehr.",
 		"mesh": "real/suv_1965", "key": "",
 		"engine": 6200.0, "top_kmh": 170.0, "mass": 1300.0,

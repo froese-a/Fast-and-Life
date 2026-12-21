@@ -8,7 +8,7 @@ signal closed
 
 const COLORS := [Color(0.85, 0.06, 0.08), Color(0.95, 0.75, 0.15), Color(0.15, 0.35, 0.75), Color(0.1, 0.65, 0.3),
 	Color(0.95, 0.95, 0.95), Color(0.08, 0.08, 0.1), Color(1.0, 0.3, 0.75), Color(0.95, 0.45, 0.1), Color(0.55, 0.2, 0.85)]
-const PAINT_PRICE := 800
+const PAINT_PRICE := 1600
 const TUV_LIMIT := Tuning.TUV_LIMIT
 
 var save: SaveGame

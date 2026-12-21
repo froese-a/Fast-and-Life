@@ -16,6 +16,7 @@ static func build(shirt: Color, pants: Color, _skin := Color(0.9, 0.72, 0.58), v
 	var root: Node3D = load(path).instantiate()
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.mesh = smooth_mesh(mi.mesh, path + ":" + mi.name)
 		if mi.name.ends_with(SHIRT[0]):
 			_recolor(mi, SHIRT[1], shirt, 0.75)
 		var pk: Array = PANTS[path]
@@ -69,3 +70,70 @@ static func _recolor(mi: MeshInstance3D, surface: int, col: Color, rough: float)
 	m.albedo_color = col
 	m.roughness = rough
 	mi.set_surface_override_material(surface, m)
+
+
+static var _smooth_cache := {}
+
+## Weiche Schattierung statt sichtbarer Ecken: Normalen über alle Flächen mitteln,
+## die sich einen Eckpunkt teilen (auch über Naht-Kanten der Textur hinweg).
+## Augen, Brauen und Haare bleiben mit harten Kanten, sonst verschwimmen sie.
+static func smooth_mesh(mesh: Mesh, key: String) -> Mesh:
+	if _smooth_cache.has(key):
+		return _smooth_cache[key]
+	var src := mesh as ArrayMesh
+	if src == null:
+		return mesh
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = src.blend_shape_mode
+	for si in src.get_surface_count():
+		var arr: Array = src.surface_get_arrays(si)
+		var mat := src.surface_get_material(si)
+		var mname := mat.resource_name if mat else ""
+		if not (mname.begins_with("Eye") or mname.begins_with("Hair")):
+			_smooth_normals(arr)
+		var fmt := src.surface_get_format(si)
+		out.add_surface_from_arrays(src.surface_get_primitive_type(si), arr, [], {}, fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.surface_set_material(si, mat)
+		out.surface_set_name(si, src.surface_get_name(si))
+	_smooth_cache[key] = out
+	return out
+
+
+static func _smooth_normals(arr: Array) -> void:
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var n := verts.size()
+	if idx.is_empty():
+		idx.resize(n)
+		for i in n:
+			idx[i] = i
+	# Eckpunkte an gleicher Stelle zusammenfassen
+	var group := PackedInt32Array()
+	group.resize(n)
+	var seen := {}
+	for i in n:
+		var k := Vector3i(roundi(verts[i].x * 10000.0), roundi(verts[i].y * 10000.0), roundi(verts[i].z * 10000.0))
+		if not seen.has(k):
+			seen[k] = seen.size()
+		group[i] = seen[k]
+	var acc := PackedVector3Array()
+	acc.resize(seen.size())
+	for t in range(0, idx.size() - 2, 3):
+		var a := verts[idx[t]]
+		var b := verts[idx[t + 1]]
+		var c := verts[idx[t + 2]]
+		var fn := (c - a).cross(b - a)     # Länge = Flächengewicht
+		for j in 3:
+			acc[group[idx[t + j]]] += fn
+	var nrm := PackedVector3Array()
+	nrm.resize(n)
+	var old: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i in n:
+		var v := acc[group[i]]
+		var nn := v.normalized() if v.length_squared() > 0.0 else Vector3.UP
+		# Gleiche Richtung wie das Original behalten
+		if old.size() == n and nn.dot(old[i]) < 0.0:
+			nn = -nn
+		nrm[i] = nn
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_TANGENT] = null

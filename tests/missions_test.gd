@@ -58,7 +58,7 @@ func _process(_d: float) -> bool:
 					fails.append("Aufgabe vom Vortag wiederholt: " + t.id)
 			# Für den Test feste Aufgaben
 			m.daily().tasks = [
-				{"id": "drive_km", "target": 0.008, "progress": 0.0, "done": false, "reward": {"money": 300}},
+				{"id": "drive_km", "target": 0.001, "progress": 0.0, "done": false, "reward": {"money": 300}},
 				{"id": "mission", "target": 2, "progress": 0.0, "done": false, "reward": {"money": 300}},
 				{"id": "fence", "target": 1, "progress": 0.0, "done": false, "reward": {"money": 300}},
 			]

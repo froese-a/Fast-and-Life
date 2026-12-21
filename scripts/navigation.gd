@@ -20,7 +20,8 @@ var target_name := ""
 var route: PackedVector3Array = PackedVector3Array()
 
 var _nodes: Array[Vector3] = []
-var _edges: Array = []          # pro Knoten: Array von [Nachbar, Länge]
+var _adj: Array = []            # pro Knoten: Array von [Nachbar, Länge, Kante]
+var _gedges: Array = []         # {a, b, pts (PackedVector3Array), cum, len}
 var _ribbon: MeshInstance3D
 var _ribbon_mat: StandardMaterial3D
 var _timer := 0.0
@@ -39,38 +40,45 @@ func _ready() -> void:
 
 
 func _add_node(p: Vector3) -> int:
-	_nodes.append(Vector3(p.x, 0, p.z))
-	_edges.append([])
+	_nodes.append(p)
+	_adj.append([])
 	return _nodes.size() - 1
 
 
-func _link(a: int, b: int) -> void:
-	var d := _nodes[a].distance_to(_nodes[b])
-	_edges[a].append([b, d])
-	_edges[b].append([a, d])
+func _link(a: int, b: int, pts: PackedVector3Array = PackedVector3Array()) -> void:
+	if pts.is_empty():
+		pts = PackedVector3Array([_nodes[a], _nodes[b]])
+	var cum := PackedFloat32Array()
+	cum.resize(pts.size())
+	var s := 0.0
+	for k in pts.size():
+		if k > 0:
+			s += Vector2(pts[k].x, pts[k].z).distance_to(Vector2(pts[k - 1].x, pts[k - 1].z))
+		cum[k] = s
+	_gedges.append({"a": a, "b": b, "pts": pts, "cum": cum, "len": s})
+	var ei := _gedges.size() - 1
+	_adj[a].append([b, s, ei])
+	_adj[b].append([a, s, ei])
 
 
 func _build_graph() -> void:
-	# Stadtkreuzungen
-	var grid := {}
-	for i in City.NX:
-		for j in City.NZ:
-			grid[Vector2i(i, j)] = _add_node(city.node_pos(i, j))
-	for i in City.NX:
-		for j in City.NZ:
-			if i + 1 < City.NX:
-				_link(grid[Vector2i(i, j)], grid[Vector2i(i + 1, j)])
-			if j + 1 < City.NZ:
-				_link(grid[Vector2i(i, j)], grid[Vector2i(i, j + 1)])
+	# Straßennetz der Stadt (mit Zubringer und Bergwerksstraße), Kurven als Punktlisten
+	for p in city.nodes:
+		_add_node(Vector3(p.x, 0, p.z))
+	for e in city.edges:
+		_link(e.a, e.b, e.pts)
 	# Rennstrecke als Ring aus Punkten
 	var n := int(track.length / 15.0)
 	var first := -1
 	var prev := -1
 	var conn_end := Vector3(City.CONNECTOR_X, 0, City.CONNECTOR_Z_END)
+	if city.connector_edge >= 0:
+		conn_end = city.nodes[city.edges[city.connector_edge].b]
 	var best_track := -1
 	var best_d := INF
 	for k in n:
-		var id := _add_node(track.sample(track.length * k / n).pos)
+		var tp: Vector3 = track.sample(track.length * k / n).pos
+		var id := _add_node(Vector3(tp.x, 0, tp.z))
 		if first < 0:
 			first = id
 		if prev >= 0:
@@ -81,55 +89,79 @@ func _build_graph() -> void:
 			best_d = d
 			best_track = id
 	_link(prev, first)
-	# Zubringer: unterste Kreuzung auf der Zubringer-Achse bis zur Strecke
-	var ci := int(round((City.CONNECTOR_X - City.ORIGIN.x) / City.SPACING))
-	var c_end := _add_node(conn_end)
-	_link(grid[Vector2i(ci, City.NZ - 1)], c_end)
-	_link(c_end, best_track)
+	# Ende des Zubringers mit der Strecke verbinden
+	if city.connector_edge >= 0:
+		_link(city.edges[city.connector_edge].b, best_track)
 
 
-## Nächster Punkt auf einer Kante: [Punkt, Kante a, Kante b]
-func _snap(p: Vector3) -> Array:
-	p.y = 0.0
-	var best := [Vector3.ZERO, 0, 0]
-	var best_d := INF
-	for a in _nodes.size():
-		for e in _edges[a]:
-			var b: int = e[0]
-			if b < a:
-				continue
-			var q := Geometry3D.get_closest_point_to_segment(p, _nodes[a], _nodes[b])
-			var d := q.distance_to(p)
-			if d < best_d:
-				best_d = d
-				best = [q, a, b]
+func _point(ei: int, s: float) -> Vector3:
+	var e: Dictionary = _gedges[ei]
+	var cum: PackedFloat32Array = e.cum
+	var pts: PackedVector3Array = e.pts
+	s = clampf(s, 0.0, e.len)
+	var lo := 0
+	var hi := cum.size() - 1
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if cum[mid] <= s:
+			lo = mid
+		else:
+			hi = mid
+	var seg := maxf(cum[hi] - cum[lo], 0.001)
+	return pts[lo].lerp(pts[hi], clampf((s - cum[lo]) / seg, 0.0, 1.0))
+
+
+## Punkte entlang einer Kante von Bogenlänge s0 nach s1 (in beide Richtungen)
+func _sub(ei: int, s0: float, s1: float) -> PackedVector3Array:
+	var out := PackedVector3Array([_point(ei, s0)])
+	var cum: PackedFloat32Array = _gedges[ei].cum
+	var pts: PackedVector3Array = _gedges[ei].pts
+	if s1 >= s0:
+		for k in cum.size():
+			if cum[k] > s0 and cum[k] < s1:
+				out.append(pts[k])
+	else:
+		for k in range(cum.size() - 1, -1, -1):
+			if cum[k] < s0 and cum[k] > s1:
+				out.append(pts[k])
+	out.append(_point(ei, s1))
+	return out
+
+
+## Nächster Punkt auf dem Netz: {e (Kante), s (Bogenlänge), pos}
+func _snap(p: Vector3) -> Dictionary:
+	var v := Vector2(p.x, p.z)
+	var best := {"e": 0, "s": 0.0, "d": INF}
+	for ei in _gedges.size():
+		var pts: PackedVector3Array = _gedges[ei].pts
+		var cum: PackedFloat32Array = _gedges[ei].cum
+		for k in pts.size() - 1:
+			var a := Vector2(pts[k].x, pts[k].z)
+			var ab := Vector2(pts[k + 1].x, pts[k + 1].z) - a
+			var t := clampf((v - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+			var d := v.distance_squared_to(a + ab * t)
+			if d < best.d:
+				best = {"e": ei, "s": cum[k] + (cum[k + 1] - cum[k]) * t, "d": d}
 	return best
 
 
-## Kürzester Weg von p nach q (Dijkstra). Gibt Punktliste zurück.
+## Kürzester Weg von p nach q (Dijkstra über die Kreuzungen). Gibt Punktliste zurück.
 func find_path(p: Vector3, q: Vector3) -> PackedVector3Array:
-	var s := _snap(p)
-	var t := _snap(q)
-	var count := _nodes.size()
-	var start := count
-	var goal := count + 1
-	var pos := _nodes.duplicate()
-	pos.append(s[0])
-	pos.append(t[0])
-	var extra := {}   # zusätzliche Kanten für Start und Ziel
-	extra[start] = [[s[1], pos[start].distance_to(pos[s[1]])], [s[2], pos[start].distance_to(pos[s[2]])]]
-	extra[goal] = []
-	for k in [t[1], t[2]]:
-		if not extra.has(k):
-			extra[k] = []
-		extra[k].append([goal, pos[k].distance_to(pos[goal])])
-	# Start und Ziel auf derselben Kante: direkt verbinden
-	if (s[1] == t[1] and s[2] == t[2]) or (s[1] == t[2] and s[2] == t[1]):
-		extra[start].append([goal, pos[start].distance_to(pos[goal])])
+	var out := PackedVector3Array()
+	if _gedges.is_empty():
+		return out
+	var sp := _snap(p)
+	var tp := _snap(q)
+	var se: Dictionary = _gedges[sp.e]
+	var te: Dictionary = _gedges[tp.e]
 	var dist := {}
-	var prev := {}
-	dist[start] = 0.0
-	var open := [start]
+	var prev := {}       # Knoten -> [Vorgänger-Knoten, Kante] (Vorgänger -1 = Start)
+	dist[se.a] = sp.s
+	prev[se.a] = [-1, sp.e]
+	if not dist.has(se.b) or se.len - sp.s < dist[se.b]:
+		dist[se.b] = se.len - sp.s
+		prev[se.b] = [-1, sp.e]
+	var open: Array = [se.a, se.b]
 	var done := {}
 	while not open.is_empty():
 		var u: int = open[0]
@@ -140,29 +172,49 @@ func find_path(p: Vector3, q: Vector3) -> PackedVector3Array:
 		if done.has(u):
 			continue
 		done[u] = true
-		if u == goal:
-			break
-		var nbrs: Array = []
-		if u < count:
-			nbrs.append_array(_edges[u])
-		if extra.has(u):
-			nbrs.append_array(extra[u])
-		for e in nbrs:
+		for e in _adj[u]:
 			var v: int = e[0]
 			var nd: float = dist[u] + e[1]
 			if not dist.has(v) or nd < dist[v]:
 				dist[v] = nd
-				prev[v] = u
+				prev[v] = [u, e[2]]
 				open.append(v)
-	var out := PackedVector3Array()
-	if not prev.has(goal):
-		return out
-	var cur := goal
-	while cur != start:
-		out.insert(0, pos[cur])
-		cur = prev[cur]
-	out.insert(0, pos[start])
-	out.append(Vector3(q.x, 0, q.z))
+	# Ziel über eins der beiden Enden seiner Kante erreichen (oder direkt auf derselben Kante)
+	var via_a: float = dist.get(te.a, INF) + tp.s
+	var via_b: float = dist.get(te.b, INF) + te.len - tp.s
+	var direct := absf(tp.s - sp.s) if sp.e == tp.e else INF
+	if direct <= minf(via_a, via_b):
+		out = _sub(sp.e, sp.s, tp.s)
+	else:
+		var end: int = te.a if via_a <= via_b else te.b
+		if not dist.has(end):
+			return out
+		# Kette der Kanten rückwärts sammeln
+		var chain := []
+		var cur := end
+		while true:
+			var pr: Array = prev[cur]
+			chain.push_front([pr[0], cur, pr[1]])
+			if pr[0] < 0:
+				break
+			cur = pr[0]
+		for k in chain.size():
+			var from: int = chain[k][0]
+			var to: int = chain[k][1]
+			var ei: int = chain[k][2]
+			var g: Dictionary = _gedges[ei]
+			var part: PackedVector3Array
+			if from < 0:
+				part = _sub(ei, sp.s, 0.0 if to == g.a else g.len)
+			else:
+				part = _sub(ei, 0.0 if from == g.a else g.len, 0.0 if to == g.a else g.len)
+			if not out.is_empty():
+				part.remove_at(0)
+			out.append_array(part)
+		var last := _sub(tp.e, 0.0 if end == te.a else te.len, tp.s)
+		last.remove_at(0)
+		out.append_array(last)
+	out.append(Vector3(q.x, out[out.size() - 1].y if out.size() > 0 else 0.0, q.z))
 	return out
 
 
@@ -200,7 +252,7 @@ func _recalc() -> void:
 	route = find_path(player.global_position, target)
 	# Linie beginnt am Auto
 	if route.size() > 0:
-		route[0] = Vector3(player.global_position.x, 0, player.global_position.z)
+		route[0] = Vector3(player.global_position.x, route[0].y, player.global_position.z)
 	_build_ribbon()
 
 

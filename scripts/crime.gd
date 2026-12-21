@@ -56,25 +56,19 @@ func _spawn_parked() -> void:
 				continue
 			_place_parked(slot.pos, slot.dir)
 			return
-	# Am Straßenrand mitten zwischen zwei Kreuzungen
+	# Am Straßenrand zwischen zwei Kreuzungen
 	for attempt in 20:
-		var horizontal := _rng.randf() < 0.5
-		var i := _rng.randi_range(0, City.NX - (2 if horizontal else 1))
-		var j := _rng.randi_range(0, City.NZ - (1 if horizontal else 2))
-		var a := city.node_pos(i, j)
-		var dir := Vector3(1, 0, 0) if horizontal else Vector3(0, 0, 1)
-		if _rng.randf() < 0.5:
-			dir = -dir
-		var along := _rng.randf_range(22.0, City.SPACING - 22.0)
-		var base := a + (Vector3(along, 0, 0) if horizontal else Vector3(0, 0, along))
-		var pos := base + dir.cross(Vector3.UP).normalized() * (City.ROAD_W * 0.5 - 1.3)
+		var spot: Dictionary = city.random_curb_spot(_rng)
+		if spot.is_empty():
+			continue
+		var pos: Vector3 = spot.pos
 		var free := true
 		for p in parked:
 			if p.global_position.distance_to(pos) < 9.0:
 				free = false
 		if not free:
 			continue
-		_place_parked(pos, dir)
+		_place_parked(pos, spot.dir)
 		return
 
 
@@ -159,9 +153,7 @@ func _spawn_cop() -> void:
 	var best := Vector3.ZERO
 	var found := false
 	for attempt in 30:
-		var i := _rng.randi_range(0, City.NX - 1)
-		var j := _rng.randi_range(0, City.NZ - 1)
-		var n := city.node_pos(i, j)
+		var n: Vector3 = city.nodes[_rng.randi() % city.nodes.size()]
 		var d := n.distance_to(player.global_position)
 		if d > 110.0 and d < 260.0:
 			best = n

@@ -23,7 +23,8 @@ func _process(_d: float) -> bool:
 		40:
 			_save("city_top")
 			var cam: Camera3D = main.get_node("TopCam")
-			var lot: Rect2 = main.city.parking_lots[0]
+			var pl: Dictionary = main.city.parking_lots[0]
+			var lot := Rect2(pl.c - Vector2(pl.half, pl.half), Vector2(pl.half, pl.half) * 2.0)
 			cam.global_position = Vector3(lot.position.x - 30, 45, lot.position.y - 40)
 			cam.look_at(Vector3(lot.get_center().x, 0, lot.get_center().y))
 		80:

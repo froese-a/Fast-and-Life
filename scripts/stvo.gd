@@ -27,7 +27,7 @@ var not_road_legal := false           # zu viel Tuning (TÜV)
 var _control_cooldown := 60.0
 var _cameras: Array = []              # Blitzer: {pos, limit, cooldown}
 var _last_pos := Vector3.ZERO
-var _in_box := Vector2i(-1, -1)       # Kreuzung, in der das Auto gerade ist
+var _in_box := -1                     # Kreuzung, in der das Auto gerade ist
 var _entry_dir := Vector3.ZERO
 var _entry_blinker := 0
 var _clean_m := 0.0
@@ -43,11 +43,9 @@ func _ready() -> void:
 func limit_at(p: Vector3) -> int:
 	if track.is_on_road(p) and not city.is_on_road(p):
 		return 0
-	var a := city.node_pos(0, 0)
-	var b := city.node_pos(City.NX - 1, City.NZ - 1)
-	if p.x > a.x - 15 and p.x < b.x + 15 and p.z > a.z - 15 and p.z < b.z + 15:
+	if city.bounds().grow(15.0).has_point(Vector2(p.x, p.z)):
 		return LIMIT_CITY
-	if absf(p.x - City.CONNECTOR_X) < 10.0 and p.z > b.z and p.z < City.CONNECTOR_Z_END:
+	if city.road_kind_at(p) == "connector":
 		return LIMIT_CONNECTOR
 	return LIMIT_OUTSIDE
 
@@ -87,7 +85,7 @@ func _physics_process(delta: float) -> void:
 			fined.emit("Fahrverbot vorbei. Punkte zurück auf 0.", 0, 0)
 	if not save.stvo_on:
 		_last_pos = p
-		_in_box = Vector2i(-1, -1)
+		_in_box = -1
 		return
 	_since_violation += delta
 	if _since_violation > POINT_DECAY_SECONDS and save.points > 0:
@@ -145,14 +143,32 @@ func _flash(c: Dictionary) -> void:
 
 func _build_cameras() -> void:
 	# Blitzer an Hauptstraßen und am Zubringer
-	var spots := [
-		[city.node_pos(5, City.NZ - 1) + Vector3(0, 0, 60), Vector3(0, 0, 1), LIMIT_CONNECTOR],
-		[city.node_pos(5, City.NZ - 1) + Vector3(0, 0, 200), Vector3(0, 0, 1), LIMIT_CONNECTOR],
-		[city.node_pos(1, 2) + Vector3(40, 0, 0), Vector3(1, 0, 0), LIMIT_CITY],
-		[city.node_pos(2, 1) + Vector3(0, 0, 40), Vector3(0, 0, 1), LIMIT_CITY],
-		[city.node_pos(0, 3) + Vector3(40, 0, 0), Vector3(1, 0, 0), LIMIT_CITY],
-		[city.node_pos(6, 3) + Vector3(0, 0, 40), Vector3(0, 0, 1), LIMIT_CITY],
-	]
+	var spots := []
+	if city.connector_edge >= 0:
+		var s_in := _connector_city_end()
+		for off in [60.0, 200.0]:
+			var ps: Dictionary = city.pose_at(city.connector_edge, s_in + off)
+			spots.append([ps.pos, ps.dir, LIMIT_CONNECTOR])
+	# Vier Blitzer an langen Straßen nahe der Innenstadt, nicht zu dicht beieinander
+	var cands := []
+	for ei in city.edges.size():
+		var e: Dictionary = city.edges[ei]
+		if e.kind == "street" and e.len > 80.0 and e.bridge.x < 0.0:
+			var mid: Dictionary = city.pose_at(ei, e.len * 0.5)
+			cands.append([Vector2(mid.pos.x, mid.pos.z).distance_to(City.DOWNTOWN), ei])
+	cands.sort()
+	var chosen := []
+	for cd in cands:
+		if chosen.size() >= 4:
+			break
+		var ps: Dictionary = city.pose_at(cd[1], city.edges[cd[1]].len * 0.5)
+		var far := true
+		for o in chosen:
+			if o.distance_to(ps.pos) < 220.0:
+				far = false
+		if far and not city.ramp_near(ps.pos, 40.0):
+			chosen.append(ps.pos)
+			spots.append([ps.pos, ps.dir if chosen.size() % 2 == 0 else -ps.dir, LIMIT_CITY])
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.9, 0.9, 0.85)
 	var lens_mat := StandardMaterial3D.new()
@@ -192,27 +208,20 @@ func _build_cameras() -> void:
 # ---------------------------------------------------------------- Ampeln und Blinker
 
 func _check_intersections(p: Vector3) -> void:
-	var a := city.node_pos(0, 0)
-	var fi := roundi((p.x - a.x) / City.SPACING)
-	var fj := roundi((p.z - a.z) / City.SPACING)
-	var box := Vector2i(-1, -1)
-	if fi >= 0 and fi < City.NX and fj >= 0 and fj < City.NZ:
-		var n := city.node_pos(fi, fj)
-		if absf(p.x - n.x) < City.ROAD_W * 0.5 and absf(p.z - n.z) < City.ROAD_W * 0.5:
-			box = Vector2i(fi, fj)
+	var box := city.intersection_at(p)
 	if box != _in_box:
 		var fwd := car.global_basis.z
 		fwd.y = 0.0
 		fwd = fwd.normalized()
-		if box != Vector2i(-1, -1) and _in_box == Vector2i(-1, -1):
+		if box >= 0 and _in_box < 0:
 			# Einfahrt in die Kreuzung: Ampel prüfen
 			_entry_dir = fwd
 			_entry_blinker = car.blinker
-			var axis := "ns" if absf(fwd.z) > absf(fwd.x) else "ew"
+			var axis := City.light_axis(fwd)
 			var red := not city.is_green(axis) and not _is_yellow(axis)
 			if red and absf(car.speed_kmh) > 5.0 and car.speed_kmh > 0.0:
 				_violation("Rote Ampel überfahren!", 90, 1)
-		elif box == Vector2i(-1, -1) and _in_box != Vector2i(-1, -1):
+		elif box < 0 and _in_box >= 0:
 			# Ausfahrt: abgebogen? Dann hätte geblinkt werden müssen
 			var turn := _entry_dir.signed_angle_to(fwd, Vector3.UP)
 			if absf(turn) > deg_to_rad(55.0):
@@ -233,10 +242,26 @@ func _is_yellow(axis: String) -> bool:
 # ---------------------------------------------------------------- Schilder
 
 func _build_signs() -> void:
-	# Tempo-50-Schilder an den Einfahrten in die Stadt, 70 am Zubringer
-	var b := city.node_pos(City.NX - 1, City.NZ - 1)
-	_add_sign(Vector3(City.CONNECTOR_X + City.ROAD_W * 0.5 + 1.5, 0, b.z + 30), Vector3(0, 0, 1), "50")
-	_add_sign(Vector3(City.CONNECTOR_X - City.ROAD_W * 0.5 - 1.5, 0, b.z + 22), Vector3(0, 0, -1), "70")
+	# Tempo 50 an der Einfahrt in die Stadt, 70 am Zubringer
+	if city.connector_edge < 0:
+		return
+	var w := City.ROAD_W * 0.5 + 1.5
+	var p50: Dictionary = city.pose_at(city.connector_edge, _connector_city_end() + 30.0)
+	_add_sign(p50.pos - p50.right * w, p50.dir, "50")
+	var p70: Dictionary = city.pose_at(city.connector_edge, _connector_city_end() + 22.0)
+	_add_sign(p70.pos + p70.right * w, -p70.dir, "70")
+
+
+## Bogenlänge auf dem Zubringer, an der er die Stadt verlässt
+func _connector_city_end() -> float:
+	var e: Dictionary = city.edges[city.connector_edge]
+	var s := 0.0
+	while s < e.len:
+		var ps: Dictionary = city.pose_at(city.connector_edge, s)
+		if not city.bounds().grow(15.0).has_point(Vector2(ps.pos.x, ps.pos.z)):
+			return s
+		s += 4.0
+	return 0.0
 
 
 ## Verkehrszeichen 274 (Zulässige Höchstgeschwindigkeit): weißer Kreis, roter Rand, Zahl

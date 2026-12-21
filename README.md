@@ -34,6 +34,14 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
 
+**Neue Stadt:**
+- **Etwa dreimal so große Stadt ohne starres Raster:** geschwungene Straßen, T-Kreuzungen, große und kleine Blöcke, ein unregelmäßiger Stadtrand. Etwa 450 Gebäude stehen an den Straßen, zur Innenstadt hin höher.
+- **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
+- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
+- **Straße zum Bergwerk** vom Westrand der Stadt.
+- **Kleiderladen „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen (früher in den Einstellungen).
+- Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |
@@ -67,7 +75,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
 | `scripts/car.gd` | Auto und Fahrphysik (Werte oben in der Datei zum Feintunen) |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
-| `scripts/city.gd` | Stadtviertel, Straßen, Ampeln, Autohaus |
+| `scripts/city.gd` | Stadt: Straßennetz mit Kurven und Brücken, Gebäude, Ampeln, Rampen, Autohaus |
+| `scripts/clothes_ui.gd` | Kleiderladen Neon Threads |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |
 | `scripts/race.gd` | Rennen gegen Bots |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |

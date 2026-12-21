@@ -1,10 +1,10 @@
 class_name Traffic
 extends Node3D
-## Stadtverkehr: KI-Autos fahren auf ihrer Spur durch das Straßenraster,
+## Stadtverkehr: KI-Autos fahren auf ihrer Spur durch das Straßennetz der Stadt,
 ## halten an roten Ampeln, biegen ab und halten Abstand zum Vordermann.
 
-const COUNT := 40
-const STOP_DIST := 10.0      # Haltelinie: Abstand von der Kreuzungsmitte
+const COUNT := 60
+const STOP_DIST := City.STOP_DIST      # Haltelinie: Abstand von der Kreuzungsmitte
 
 var city: City
 var player: Node3D
@@ -16,34 +16,21 @@ func _ready() -> void:
 	_rng.seed = 4242
 	var used := {}
 	var tries := 0
-	while cars.size() < COUNT and tries < 400:
+	while cars.size() < COUNT and tries < 600:
 		tries += 1
-		var i := _rng.randi_range(0, City.NX - 1)
-		var j := _rng.randi_range(0, City.NZ - 1)
-		var dirs := _dirs_from(i, j)
-		if dirs.is_empty():
+		var ei := _rng.randi() % city.edges.size()
+		if not city.is_traffic_edge(ei):
 			continue
-		var d: Vector3 = dirs[_rng.randi() % dirs.size()]
-		var key := "%d_%d_%s" % [i, j, str(d)]
-		if used.has(key):
+		var forward := _rng.randf() < 0.5
+		var key := "%d_%s" % [ei, forward]
+		if used.has(key) and _rng.randf() < 0.7:
 			continue
 		used[key] = true
 		var car := TrafficCar.new()
 		car.traffic = self
-		car.setup(_rng, i, j, d)
+		car.setup(_rng, ei, forward)
 		add_child(car)
 		cars.append(car)
-
-
-## Mögliche Fahrtrichtungen ab einer Kreuzung (es muss eine Nachbarkreuzung geben)
-func _dirs_from(i: int, j: int) -> Array:
-	var res := []
-	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-		var ni := i + int(d.x)
-		var nj := j + int(d.z)
-		if ni >= 0 and ni < City.NX and nj >= 0 and nj < City.NZ:
-			res.append(d)
-	return res
 
 
 static func lane_right(d: Vector3) -> Vector3:
@@ -78,14 +65,14 @@ func free_distance(me: Node3D, fwd: Vector3) -> float:
 
 class TrafficCar extends AnimatableBody3D:
 	var traffic: Traffic
-	var node_i := 0          # Kreuzung, auf die das Auto zufährt
-	var node_j := 0
-	var dir := Vector3(1, 0, 0)
-	var path: Array[Vector3] = []
+	var node := 0            # Kreuzung, auf die das Auto zufährt
+	var edge := 0            # Straße, auf der es gerade fährt
+	var dir := Vector3(1, 0, 0)   # Fahrtrichtung an der Haltelinie
+	var axis := "ew"         # Ampel-Achse der Zufahrt
+	var path: PackedVector3Array = PackedVector3Array()
 	var s := 0.0             # gefahrene Strecke auf dem Pfad
 	var path_len := 0.0
 	var turn_len := 0.0      # Länge des Abbiege-Teils am Pfad-Anfang
-	var waiting_at_light := true
 	var speed := 0.0
 	var cruise := 12.0
 	var _rng: RandomNumberGenerator
@@ -94,32 +81,40 @@ class TrafficCar extends AnimatableBody3D:
 	var _stuck := 0.0         ## Sekunden, die das Auto ohne Grund stillsteht
 	var _ghost := 0.0         ## Sekunden, in denen es andere Autos ignoriert (löst Staus)
 
-	func setup(rng: RandomNumberGenerator, i: int, j: int, d: Vector3) -> void:
+	func setup(rng: RandomNumberGenerator, ei: int, forward: bool) -> void:
 		_rng = rng
 		sync_to_physics = false
 		cruise = rng.randf_range(10.0, 13.5)
-		# Start: mitten auf dem Straßenstück von (i, j) Richtung d
-		dir = d
-		node_i = i + int(d.x)
-		node_j = j + int(d.z)
-		var start := _city().node_pos(i, j) + d * (Traffic.STOP_DIST + rng.randf_range(0.0, 40.0)) + Traffic.lane_right(d) * City.LANE
-		var stop := _stop_point(node_i, node_j, d)
-		path = [start, stop]
+		var c := _city()
+		var from: int = c.edges[ei].a if forward else c.edges[ei].b
+		edge = ei
+		node = c.other_node(ei, from)
+		var lane := c.lane_from(ei, from)
+		path = lane
 		turn_len = 0.0
 		_recalc_len()
+		s = rng.randf_range(0.0, path_len * 0.7)
+		_update_arrival()
 		_build_visual(rng)
-		transform = Transform3D(Basis.looking_at(-d, Vector3.UP), start)   # Modell schaut in +Z
+		_apply_pose()
 
 	func _city() -> City:
 		return traffic.city
-
-	func _stop_point(i: int, j: int, d: Vector3) -> Vector3:
-		return _city().node_pos(i, j) - d * Traffic.STOP_DIST + Traffic.lane_right(d) * City.LANE
 
 	func _recalc_len() -> void:
 		path_len = 0.0
 		for k in range(1, path.size()):
 			path_len += path[k - 1].distance_to(path[k])
+
+	## Richtung und Ampel-Achse am Ende des Pfads (vor der nächsten Kreuzung)
+	func _update_arrival() -> void:
+		var n := path.size()
+		dir = Vector3(path[n - 1].x - path[n - 2].x, 0, path[n - 1].z - path[n - 2].z).normalized()
+		axis = City.light_axis(dir)
+
+	## Hat die Kreuzung, auf die das Auto zufährt, eine Ampel?
+	func _has_light() -> bool:
+		return _city().node_edges[node].size() >= 3
 
 	## Verkehrsautos: Modell, Grundfarbe ("" = Originalfarbe), Länge in Metern
 	const KINDS := [
@@ -192,8 +187,7 @@ class TrafficCar extends AnimatableBody3D:
 			target = 6.0
 		# Vor der Haltelinie: bei Rot oder Gelb anhalten
 		var to_end := path_len - s
-		var axis := "ns" if dir.x == 0 else "ew"
-		var green := traffic.city.is_green(axis)
+		var green := traffic.city.is_green(axis) or not _has_light()
 		if not green and to_end < 45.0:
 			target = minf(target, sqrt(maxf(to_end - 0.5, 0.0) * 2.0 * 4.0))
 		# Abstand zum Vordermann
@@ -223,39 +217,53 @@ class TrafficCar extends AnimatableBody3D:
 
 	func _next_leg(overflow: float) -> void:
 		var c := _city()
-		# An der Kreuzung (node_i, node_j) abbiegen oder geradeaus
-		var options := traffic._dirs_from(node_i, node_j)
+		# An der Kreuzung abbiegen oder geradeaus (nicht zurück, außer in einer Sackgasse)
 		var choices := []
-		for d in options:
-			if d.is_equal_approx(-dir):
+		var best_straight := -1
+		var best_dot := -2.0
+		for ei in c.node_edges[node]:
+			if ei == edge or not c.is_traffic_edge(ei):
 				continue
-			choices.append(d)
-			if d.is_equal_approx(dir):
-				choices.append(d)   # geradeaus etwas häufiger
-		var d_out: Vector3 = -dir if choices.is_empty() else choices[_rng.randi() % choices.size()]
-		var n := c.node_pos(node_i, node_j)
-		var entry := n - dir * Traffic.STOP_DIST + Traffic.lane_right(dir) * City.LANE
-		var exit := n + d_out * Traffic.STOP_DIST + Traffic.lane_right(d_out) * City.LANE
-		var pts: Array[Vector3] = []
-		if d_out.is_equal_approx(dir):
-			pts = [entry, exit]
+			choices.append(ei)
+			var lane := c.lane_from(ei, node)
+			var d_out := Vector3(lane[1].x - lane[0].x, 0, lane[1].z - lane[0].z).normalized()
+			if d_out.dot(dir) > best_dot:
+				best_dot = d_out.dot(dir)
+				best_straight = ei
+		if best_straight >= 0 and best_dot > 0.7:
+			choices.append(best_straight)    # geradeaus etwas häufiger
+		var next: int = edge if choices.is_empty() else choices[_rng.randi() % choices.size()]
+		var out_lane := c.lane_from(next, node)
+		var entry := path[path.size() - 1]
+		var exit := out_lane[0]
+		var d_out := Vector3(out_lane[1].x - exit.x, 0, out_lane[1].z - exit.z).normalized()
+		var n := c.nodes[node]
+		var pts := PackedVector3Array()
+		var cross := dir.cross(d_out).y
+		if d_out.dot(dir) > 0.97:
+			pts = PackedVector3Array([entry, exit])
 		else:
-			var ctrl := Vector3(exit.x, 0, entry.z) if dir.x != 0 else Vector3(entry.x, 0, exit.z)
-			if d_out.is_equal_approx(-dir):
+			var ctrl := Vector3(n.x, 0, n.z)
+			if d_out.dot(dir) < -0.8:
 				ctrl = n + dir * 6.0
+			else:
+				var hit = Geometry2D.line_intersects_line(Vector2(entry.x, entry.z), Vector2(dir.x, dir.z), Vector2(exit.x, exit.z), Vector2(-d_out.x, -d_out.z))
+				if hit != null and Vector2(hit.x, hit.y).distance_to(Vector2(n.x, n.z)) < 25.0 and absf(cross) > 0.05:
+					ctrl = Vector3(hit.x, 0, hit.y)
 			for k in 9:
 				var t := k / 8.0
 				pts.append(entry.lerp(ctrl, t).lerp(ctrl.lerp(exit, t), t))
 		var tl := 0.0
 		for k in range(1, pts.size()):
 			tl += pts[k - 1].distance_to(pts[k])
-		node_i += int(d_out.x)
-		node_j += int(d_out.z)
-		dir = d_out
-		pts.append(_stop_point(node_i, node_j, dir))
+		edge = next
+		node = c.other_node(next, node)
+		for k in range(1, out_lane.size()):
+			pts.append(out_lane[k])
 		path = pts
 		turn_len = tl
 		_recalc_len()
+		_update_arrival()
 		s = overflow
 
 	func _apply_pose() -> void:
@@ -268,6 +276,6 @@ class TrafficCar extends AnimatableBody3D:
 				var d := (path[k] - path[k - 1]).normalized()
 				if d.length() < 0.5:
 					return
-				global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP), p)
+				transform = Transform3D(Basis.looking_at(-d, Vector3.UP), p)   # Traffic liegt im Ursprung
 				return
 			acc += seg

@@ -13,7 +13,7 @@ var nav: Navigation
 var crime: Crime
 var markers: Array = []
 
-const WORLD := Rect2(-760, -1000, 1520, 1900)   # x, z Bereich der Karte
+const WORLD := Rect2(-800, -1120, 1600, 2020)   # x, z Bereich der Karte
 
 var _canvas: Control
 var _hint: Label
@@ -170,6 +170,7 @@ func _update_hint() -> void:
 
 var _zoom := 1.0
 var _terrain_tex: ImageTexture
+var _roads: Array = []
 var boats: Boats
 var _center := WORLD.get_center()
 var _touches := {}          ## Finger-Index -> Position
@@ -322,21 +323,22 @@ func _draw_map() -> void:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(0.8, 0.05, 0.05, 0.28))
 	if city:
 		var b := city.bounds()
-		_canvas.draw_rect(Rect2(_to_screen(b.position), b.size * sc), Color(0.25, 0.25, 0.28))
+		_canvas.draw_rect(Rect2(_to_screen(b.position), b.size * sc), Color(0.25, 0.25, 0.28, 0.35))
 		for bd in city.buildings:
-			var r: Rect2 = bd.rect
 			var col: Color = bd.color
 			col.a = 0.7
-			_canvas.draw_rect(Rect2(_to_screen(r.position), r.size * sc), col)
-		var a := city.node_pos(0, 0)
-		var e := city.node_pos(City.NX - 1, City.NZ - 1)
-		for j in City.NZ:
-			var z := a.z + j * City.SPACING
-			_canvas.draw_line(_to_screen(Vector2(a.x, z)), _to_screen(Vector2(e.x, z)), road, road_w)
-		for i in City.NX:
-			var x := a.x + i * City.SPACING
-			_canvas.draw_line(_to_screen(Vector2(x, a.z)), _to_screen(Vector2(x, e.z)), road, road_w)
-		_canvas.draw_line(_to_screen(Vector2(City.CONNECTOR_X, e.z)), _to_screen(Vector2(City.CONNECTOR_X, City.CONNECTOR_Z_END)), road, road_w)
+			var poly := PackedVector2Array()
+			for q in City.building_corners(bd):
+				poly.append(_to_screen(q))
+			_canvas.draw_colored_polygon(poly, col)
+		if _roads.is_empty():
+			_roads = city.road_lines()
+		for line: PackedVector2Array in _roads:
+			var sp := PackedVector2Array()
+			for q in line:
+				sp.append(_to_screen(q))
+			if sp.size() >= 2:
+				_canvas.draw_polyline(sp, road, road_w)
 	var pts := PackedVector2Array()
 	for p in _track_pts:
 		pts.append(_to_screen(p))

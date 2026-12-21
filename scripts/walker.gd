@@ -44,6 +44,15 @@ func _ready() -> void:
 	floor_snap_length = 0.4
 
 
+## Neues Hemd anziehen (nach dem Kleiderladen)
+func refresh_look() -> void:
+	var old := _visual
+	_visual = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
+	_visual.transform = old.transform
+	add_child(_visual)
+	old.queue_free()
+
+
 func _physics_process(delta: float) -> void:
 	if riding != null and is_instance_valid(riding):
 		global_position = riding.global_position

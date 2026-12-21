@@ -3,10 +3,16 @@ extends RefCounted
 ## Einstellungen des Spielers (Steuerung, Figur). Eigene Datei, unabhängig vom Spielstand.
 
 const PATH := "user://settings.cfg"
+## Hemden: Farbe, Name und Preis im Kleiderladen "Neon Threads" (das erste hat jeder)
 const SHIRTS: Array[Color] = [
 	Color(0.2, 0.45, 0.85), Color(0.85, 0.25, 0.25), Color(0.25, 0.7, 0.4),
 	Color(0.95, 0.75, 0.2), Color(0.7, 0.35, 0.85), Color(0.15, 0.15, 0.18),
+	Color(0.92, 0.92, 0.9), Color(1.0, 0.5, 0.12), Color(1.0, 0.4, 0.7),
+	Color(0.15, 0.8, 0.85), Color(0.45, 0.32, 0.2), Color(0.85, 0.68, 0.25),
 ]
+const SHIRT_NAMES := ["Vegas Blau", "Kasino Rot", "Kaktus Grün", "Wüstensonne", "Neon Lila", "Nachtschwarz",
+	"Schneeweiß", "Sonnenuntergang", "Flamingo Pink", "Türkis Oase", "Canyon Braun", "Jackpot Gold"]
+const SHIRT_PRICES := [0, 120, 120, 150, 250, 300, 180, 350, 400, 450, 220, 2500]
 
 static var steer_mode := "buttons"     ## "buttons" (Pfeile / Tasten) oder "wheel" (Lenkrad)
 static var steer_sens := 1.0           ## Empfindlichkeit der Lenkung 0.5 .. 2.0

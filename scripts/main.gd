@@ -407,15 +407,15 @@ func _process(_delta: float) -> void:
 	if _zone == "fuel":
 		var ppl := FuelStations.price_per_liter(market)
 		var need := car.fuel_capacity - car.fuel
-		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken")
+		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
-		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false))
+		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
 	elif _zone == "race":
-		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten")
+		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten", "", "race")
 	elif not _near_building.is_empty():
 		var b := _near_building
-		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""))
+		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""), _zone)
 	else:
 		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":
@@ -1322,7 +1322,7 @@ func _update_interior() -> void:
 	if sp.is_empty():
 		hud.set_banner("")
 		return
-	hud.set_banner(sp.title, sp.sub, sp.color, true, sp.action)
+	hud.set_banner(sp.title, sp.sub, sp.color, true, sp.action, "", String(sp.kind))
 	if not Input.is_action_just_pressed("interact"):
 		return
 	match String(sp.kind):

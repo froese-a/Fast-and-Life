@@ -10,6 +10,9 @@ signal play_practice
 static var force := false     ## Tests: Menü trotzdem zeigen
 
 var save: SaveGame
+var orbit_cam: Camera3D
+var orbit_center: Callable
+var _orbit_t := 0.0
 
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
@@ -24,6 +27,7 @@ var _on_shirt_changed: Callable
 
 func _ready() -> void:
 	layer = 6
+	process_mode = Node.PROCESS_MODE_ALWAYS     # läuft auch, wenn das Spiel angehalten ist
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.03, 0.08, 0.82)
@@ -206,3 +210,13 @@ func _hide_settings() -> void:
 	_settings_box.visible = false
 	_main_box.visible = true
 	refresh()
+
+
+func _process(delta: float) -> void:
+	if orbit_cam == null or not orbit_center.is_valid():
+		return
+	_orbit_t += delta
+	var center: Vector3 = orbit_center.call()
+	var a := _orbit_t * 0.25 + 0.6
+	orbit_cam.global_position = center + Vector3(cos(a) * 7.0, 2.2, sin(a) * 7.0)
+	orbit_cam.look_at(center, Vector3.UP)

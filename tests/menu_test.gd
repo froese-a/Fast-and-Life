@@ -12,6 +12,8 @@ func _process(_d: float) -> bool:
 	frame += 1
 	match frame:
 		30:
+			if not paused:
+				fails.append("Menü hält das Spiel nicht an")
 			if main.start_menu == null or not main.ui_blocked():
 				fails.append("Menü fehlt")
 			if main.track.is_on_road(main.car.global_position) and main.track.distance_to_center(main.car.global_position) < 40.0:
@@ -23,6 +25,8 @@ func _process(_d: float) -> bool:
 		40:
 			if main.start_menu != null or not main.car.controls_enabled:
 				fails.append("Spielen geht nicht")
+			if paused:
+				fails.append("Spiel bleibt angehalten")
 			GameSettings.steer_mode = "wheel"
 			main.hud.apply_steer_mode()
 			main.hud.wheel._touch = -1
@@ -36,6 +40,8 @@ func _process(_d: float) -> bool:
 		110:
 			if main.start_menu == null:
 				fails.append("Pause öffnet das Menü nicht")
+			if not paused:
+				fails.append("Spiel ist nicht angehalten")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()
 	return false

@@ -388,8 +388,6 @@ func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
 # ---------------------------------------------------------------- Spielablauf
 
 func _process(_delta: float) -> void:
-	if menu_cam:
-		_update_menu_cam(_delta)
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
@@ -844,6 +842,9 @@ func _open_start_menu() -> void:
 	menu_cam = Camera3D.new()
 	add_child(menu_cam)
 	menu_cam.current = true
+	start_menu.orbit_cam = menu_cam
+	start_menu.orbit_center = _menu_center
+	get_tree().paused = true      # Spiel anhalten: Polizei, Verkehr und Uhr stehen still
 	_rebuild_menu_person()
 
 
@@ -860,12 +861,8 @@ func _rebuild_menu_person() -> void:
 	menu_person.global_rotation.y = atan2(side.x, side.z) + PI * 0.75
 
 
-func _update_menu_cam(delta: float) -> void:
-	_menu_t += delta
-	var center: Vector3 = avatar.global_position + (avatar.global_basis.x * 1.0 if not on_foot else Vector3.ZERO) + Vector3(0, 0.9, 0)
-	var a := _menu_t * 0.25 + 0.6
-	menu_cam.global_position = center + Vector3(cos(a) * 7.0, 2.2, sin(a) * 7.0)
-	menu_cam.look_at(center, Vector3.UP)
+func _menu_center() -> Vector3:
+	return avatar.global_position + (avatar.global_basis.x * 1.0 if not on_foot else Vector3.ZERO) + Vector3(0, 0.9, 0)
 
 
 func _start_practice() -> void:
@@ -876,6 +873,7 @@ func _start_practice() -> void:
 
 
 func _close_start_menu(show_help: bool) -> void:
+	get_tree().paused = false
 	GameSettings.save_settings()
 	if start_menu:
 		start_menu.queue_free()

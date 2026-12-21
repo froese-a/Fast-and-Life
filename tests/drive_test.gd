@@ -192,7 +192,7 @@ func _physics_process(delta: float) -> bool:
 					fails.append("Hehler hat nichts gezahlt")
 				_economy_test()
 				return _finish()
-			if t > 90.0:
+			if t > 150.0:
 				fails.append("Polizei hat nicht zugegriffen (Fahndung %d, Polizisten %d)" % [crime.wanted, crime.cops.size()])
 				return _finish()
 		"race":

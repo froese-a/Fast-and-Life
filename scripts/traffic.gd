@@ -66,6 +66,12 @@ func free_distance(me: Node3D, fwd: Vector3) -> float:
 			continue
 		var lateral := (rel - fwd * ahead).length()
 		if lateral < 2.6:
+			# Querverkehr in der Kreuzung blockiert nicht gegenseitig (sonst Stillstand)
+			var oh: Vector3 = o.global_basis.z
+			oh.y = 0.0
+			var same := oh.normalized().dot(fwd)
+			if absf(same) < 0.6 and ahead > 4.5 and o != player:
+				continue
 			best = minf(best, ahead)
 	return best
 
@@ -85,6 +91,8 @@ class TrafficCar extends AnimatableBody3D:
 	var _rng: RandomNumberGenerator
 	var model_id := "t_sedan"
 	var paint := Color(0, 0, 0, 0)
+	var _stuck := 0.0         ## Sekunden, die das Auto ohne Grund stillsteht
+	var _ghost := 0.0         ## Sekunden, in denen es andere Autos ignoriert (löst Staus)
 
 	func setup(rng: RandomNumberGenerator, i: int, j: int, d: Vector3) -> void:
 		_rng = rng
@@ -184,11 +192,21 @@ class TrafficCar extends AnimatableBody3D:
 		if not green and to_end < 45.0:
 			target = minf(target, sqrt(maxf(to_end - 0.5, 0.0) * 2.0 * 4.0))
 		# Abstand zum Vordermann
-		var free := traffic.free_distance(self, fwd)
+		var free := traffic.free_distance(self, fwd) if _ghost <= 0.0 else INF
+		_ghost = maxf(_ghost - delta, 0.0)
 		if free < INF:
 			target = minf(target, maxf((free - 7.0) * 1.2, 0.0))
 		var acc := 3.0 if target > speed else 7.0
 		speed = move_toward(speed, target, acc * delta)
+		# Steht das Auto bei Grün oder mitten auf der Kreuzung still? Dann nach 3 s durchfahren lassen.
+		var at_red := not green and to_end < 45.0
+		if speed < 0.4 and not at_red and (free < INF):
+			_stuck += delta
+			if _stuck > 3.0 and traffic.player != null and global_position.distance_to(traffic.player.global_position) > 6.0:
+				_ghost = 4.0
+				_stuck = 0.0
+		else:
+			_stuck = 0.0
 		s += speed * delta
 		if s >= path_len:
 			if green:

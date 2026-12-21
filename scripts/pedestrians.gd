@@ -15,7 +15,14 @@ const PANTS := [Color(0.15, 0.15, 0.2), Color(0.25, 0.3, 0.45), Color(0.4, 0.35,
 var city: City
 var player: Node3D
 var main: Node
-var people: Array = []       # {node, edge, s, side, dir, lat, pos, speed, flee, flee_dir}
+var people: Array = []       # {node, edge, s, side, dir, lat, pos, speed, flee, flee_dir, alert, down ...}
+var hits := 0                ## angefahrene Fußgänger (für Aufgaben)
+
+## Ein Fußgänger wurde angefahren (fliegt weg, bleibt kurz liegen, steht auf und rennt weg)
+signal knocked(pos: Vector3, speed_kmh: float)
+
+const DOWN_TIME := 3.5       ## so lange bleibt jemand liegen
+const RUN_TIME := 5.0        ## danach rennt er weg und taucht woanders wieder auf
 var _rng := RandomNumberGenerator.new()
 
 
@@ -52,6 +59,11 @@ func _place(p: Dictionary, anywhere := false) -> void:
 		p.lat = 0.0
 		p.pos = pos
 		p.flee = 0.0
+		p.alert = _rng.randf() < 0.5     # nur jeder Zweite springt rechtzeitig zur Seite
+		p.down = 0.0
+		p.run = 0.0
+		var nn: Node3D = p.node
+		nn.rotation = Vector3(0, nn.rotation.y, 0)
 		(p.node as Node3D).global_position = pos
 		return
 	(p.node as Node3D).visible = false
@@ -83,6 +95,13 @@ func _process(delta: float) -> void:
 			_place(p)
 			continue
 		n.visible = true
+		# Angefahren: fliegt, liegt, rennt weg
+		if p.get("down", 0.0) > 0.0 or p.get("run", 0.0) > 0.0:
+			_update_knocked(p, delta)
+			continue
+		if main and main.car and not main.on_foot and main.riding == null and _hit_by(main.car, pos):
+			_knock(p, main.car)
+			continue
 		# Außerhalb des Bildes (und nicht direkt neben dir) bleibt der Fußgänger stehen,
 		# auch die Animation ruht. Spart Rechenzeit auf dem Handy.
 		var near := Vector2(pos.x - center.x, pos.z - center.z).length() < ALWAYS_NEAR
@@ -94,7 +113,7 @@ func _process(delta: float) -> void:
 			continue
 		var speed: float = p.speed
 		# Ausweichen: Auto kommt schnell näher
-		if p.flee <= 0.0:
+		if p.flee <= 0.0 and p.get("alert", true):
 			for t in threats:
 				var tv: Vector3 = t.linear_velocity
 				var rel: Vector3 = pos - t.global_position
@@ -140,3 +159,66 @@ func _process(delta: float) -> void:
 		var look := move if move.length() > 0.1 else fwd
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(look.x, look.z), 1.0 - exp(-delta * 8.0))
 		PersonModel.animate(n, 0.0, 1.0 if p.flee > 0.0 else 0.3)
+
+
+# ---------------------------------------------------------------- Anfahren
+
+## Steht der Fußgänger dort, wo das fahrende Auto gerade ist?
+func _hit_by(car: Car, pos: Vector3) -> bool:
+	if car.linear_velocity.length() < 3.5:      # unter etwa 12 km/h: nur anstupsen
+		return false
+	var local := car.global_transform.affine_inverse() * (pos + Vector3.UP * 0.9)
+	return absf(local.x) < car._hw + 0.35 and absf(local.z) < car._hl + 0.35 and absf(local.y) < 2.0
+
+
+func _knock(p: Dictionary, car: Car) -> void:
+	var v: Vector3 = car.linear_velocity
+	var spd := v.length()
+	p.vel = v * 0.75 + Vector3.UP * (2.5 + spd * 0.22)
+	p.spin = v.cross(Vector3.UP).normalized()
+	p.ground = (p.pos as Vector3).y
+	p.flying = true
+	p.down = DOWN_TIME
+	p.run = 0.0
+	p.flee = 0.0
+	hits += 1
+	car.linear_velocity = v * 0.93
+	knocked.emit(p.pos, spd * 3.6)
+
+
+func _update_knocked(p: Dictionary, delta: float) -> void:
+	var n: Node3D = p.node
+	var pos: Vector3 = p.pos
+	if p.get("flying", false):
+		var vel: Vector3 = p.vel
+		vel.y -= 18.0 * delta
+		pos += vel * delta
+		if (p.spin as Vector3).length() > 0.1:
+			n.global_rotate(p.spin, -delta * 7.0)
+		if pos.y <= p.ground and vel.y < 0.0:
+			# Landung: flach auf dem Rücken liegen
+			pos.y = p.ground
+			p.flying = false
+			var yaw := atan2(vel.x, vel.z)
+			n.rotation = Vector3(-PI / 2.0, yaw, 0)
+			PersonModel.animate(n, 0.0, 0.0)
+		p.vel = vel
+	elif p.down > 0.0:
+		p.down -= delta
+		if p.down <= 0.0:
+			# Aufstehen und wegrennen
+			n.rotation = Vector3(0, n.rotation.y + PI, 0)
+			p.run = RUN_TIME
+			var away := Vector3(sin(n.rotation.y), 0, cos(n.rotation.y))
+			p.run_dir = away
+	else:
+		p.run -= delta
+		var dir: Vector3 = p.run_dir
+		pos += dir * 5.0 * delta
+		n.rotation.y = atan2(dir.x, dir.z)
+		PersonModel.animate(n, 0.0, 1.0)
+		if p.run <= 0.0:
+			_place(p)
+			return
+	p.pos = pos
+	n.global_position = pos

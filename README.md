@@ -50,7 +50,10 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Missionen und Tagesaufgaben (neu):**
 - **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Aktien mit Gewinn verkaufen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
-- **Missionen:** Auftraggeber stehen als goldene Lichtsäule mit Stern in der Stadt und auf der Karte. 10 Missionen nacheinander: Eilpaket, Taxi zum Kasino, Fahrschule im StVO-Modus, seltenes Auto für Rusty Joe, Lieferung ins Bergwerk, die große Flucht, Bootsrennen durch Bojen, VIP ohne Kratzer zur Rennstrecke, Glückssträhne im Kasino und der Große Preis von Vegas.
+- **Missionen:** Auftraggeber stehen als goldene Lichtsäule mit Stern in der Stadt und auf der Karte. 12 Missionen nacheinander: Eilpaket, Taxi zum Kasino, Fahrschule im StVO-Modus, seltenes Auto für Rusty Joe, Lieferung ins Bergwerk, die große Flucht, Bootsrennen durch Bojen, VIP ohne Kratzer zur Rennstrecke, Glückssträhne im Kasino und der Große Preis von Vegas.
+- **Sprungweite:** Nach jedem Sprung mit dem Auto steht kurz die Weite in Metern neben dem Stern. Der weiteste Sprung wird gemerkt.
+- **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Die Polizei sucht dich danach (1 Stern). Nur jeder Zweite springt noch rechtzeitig zur Seite.
+- Dazu passende Tagesaufgaben (Sprungweite, weitester Sprung, Fußgänger anfahren) und zwei neue Missionen: **Stunt-Show** (Sprung über 20 m) und **Chaos auf dem Strip** (4 Fußgänger in 90 Sekunden).
 - **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
 - **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.

@@ -28,8 +28,8 @@ func _ready() -> void:
 	_timer.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_timer.add_theme_constant_override("outline_size", 5)
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer.position = Vector2(-20, SIZE + 2)
-	_timer.size = Vector2(SIZE + 40, 26)
+	_timer.position = Vector2(-40, SIZE + 2)
+	_timer.size = Vector2(SIZE + 80, 26)
 	_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_timer)
 	# Ebene für die fliegenden Münzen (über allem im HUD)
@@ -49,6 +49,7 @@ func _ready() -> void:
 	missions.rewarded.connect(_on_reward)
 	missions.failed.connect(func(): _flash = 1.0; _flash_col = Color(1, 0.3, 0.25))
 	missions.changed.connect(queue_redraw)
+	missions.jumped.connect(_on_jump)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -63,6 +64,8 @@ func _process(delta: float) -> void:
 	_timer.visible = left >= 0.0
 	if left >= 0.0:
 		_timer.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
+		if missions.active.has("count"):
+			_timer.text = "%d/%d  " % [int(missions.active.get("hits", 0)), int(missions.active.count)] + _timer.text
 		_timer.add_theme_color_override("font_color", Color(1, 0.4, 0.3) if left < 15.0 else Color(1, 1, 1))
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 1.2)
@@ -102,6 +105,16 @@ func _on_reward(r: Dictionary) -> void:
 	_popup.visible = true
 	_popup.modulate.a = 1.0
 	_popup_t = 2.6
+
+
+## Sprungweite kurz neben dem Stern zeigen
+func _on_jump(meters: float) -> void:
+	_popup.text = "%d m" % int(round(meters))
+	_popup.reset_size()
+	_popup.position = global_position + Vector2(SIZE + 12, SIZE * 0.5 - _popup.size.y * 0.5)
+	_popup.visible = true
+	_popup.modulate.a = 1.0
+	_popup_t = 2.0
 
 
 func _draw_fx() -> void:

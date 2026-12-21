@@ -13,6 +13,9 @@ var linear_velocity := Vector3.ZERO
 var touch_gas := 0.0
 var touch_brake := 0.0
 var _visual: Node3D
+var _swim: SwimPose
+var _swim_amt := 0.0     ## 0..1 Überblendung zur Schwimmhaltung
+var _crawl := 0.0        ## 0 = Wassertreten, 1 = Kraulen
 var _phase := 0.0
 var stamina := 1.0           ## Ausdauer 0..1, sinkt beim Rennen
 var _tired := false          ## leer: erst bei 30 % wieder rennen
@@ -41,6 +44,7 @@ func _ready() -> void:
 	add_child(cs)
 	_visual = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
 	add_child(_visual)
+	_swim = SwimPose.attach(_visual)
 	floor_snap_length = 0.4
 
 
@@ -50,6 +54,7 @@ func refresh_look() -> void:
 	_visual = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
 	_visual.transform = old.transform
 	add_child(_visual)
+	_swim = SwimPose.attach(_visual)
 	old.queue_free()
 
 
@@ -126,15 +131,29 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = -1.0
 	move_and_slide()
-	var tilt := 1.25 if swimming else 0.0
-	_visual.rotation.x = lerpf(_visual.rotation.x, tilt, 1.0 - exp(-delta * 8.0))
-	_visual.position.z = lerpf(_visual.position.z, -0.75 if swimming else 0.0, 1.0 - exp(-delta * 8.0))
-	_visual.position.y = lerpf(_visual.position.y, 0.0, 1.0 - exp(-delta * 8.0))
 	linear_velocity = velocity
 	var flat := Vector3(velocity.x, 0, velocity.z).length()
 	speed_kmh = flat * 3.6
-	_phase += flat * delta * (3.4 if swimming else 2.6)
-	PersonModel.animate(_visual, _phase, clampf(flat / (SWIM_FAST if swimming else RUN), 0.0, 1.0))
+	# Schwimmen: im Stand Wassertreten (aufrecht, Schultern im Wasser), in Fahrt Kraulen
+	# (waagerecht, Rücken an der Oberfläche). Dazwischen weich überblenden.
+	var k := 1.0 - exp(-delta * 6.0)
+	_swim_amt = lerpf(_swim_amt, 1.0 if swimming else 0.0, k)
+	_crawl = lerpf(_crawl, clampf((flat - 0.4) / 1.2, 0.0, 1.0) if swimming else 0.0, k)
+	var tilt := lerpf(0.15, 1.42, _crawl) * _swim_amt
+	_visual.rotation.x = tilt
+	_visual.position.z = -0.8 * _crawl * _swim_amt
+	_visual.position.y = lerpf(-1.1, 0.22, _crawl) * _swim_amt
+	if swimming:
+		# Armzug: langsam beim Treten, schneller beim Kraulen
+		_phase += delta * lerpf(0.45, 0.25 + flat * 0.22, _crawl)
+		PersonModel.animate(_visual, _phase, 0.0)
+	else:
+		_phase += flat * delta * 2.6
+		PersonModel.animate_speed(_visual, flat)
+	if _swim:
+		_swim.amount = _swim_amt
+		_swim.crawl = _crawl
+		_swim.phase = _phase
 	# Klettern: Hindernis vor uns, das niedrig genug ist
 	var spot: Variant = null if swimming else _find_climb_spot()
 	can_climb = spot != null

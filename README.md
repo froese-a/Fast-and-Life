@@ -96,6 +96,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
+| `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |

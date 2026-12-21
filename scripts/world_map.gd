@@ -38,6 +38,7 @@ const KIND_TEXT := {
 
 
 func _ready() -> void:
+	_opened_ms = Time.get_ticks_msec()
 	layer = 6
 	var n := 200
 	for k in n + 1:
@@ -176,6 +177,9 @@ var _roads: Array = []
 var boats: Boats
 var _center := WORLD.get_center()
 var _centered := false
+var _opened_ms := 0
+var _last_touch_ms := -100000
+const OPEN_GRACE_MS := 450
 var _touches := {}          ## Finger-Index -> Position
 var _pinch_dist := 0.0
 var _press_pos := Vector2.INF
@@ -233,6 +237,18 @@ func _pan(screen_delta: Vector2) -> void:
 func _on_input(event: InputEvent) -> void:
 	# Vom Finger nachgemachte Mausereignisse ignorieren (sonst doppelt)
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var now := Time.get_ticks_msec()
+	# Der Tipp, der die Karte geöffnet hat, darf hier keinen Punkt wählen:
+	# kurz nach dem Öffnen zählt nichts, und ein Tipp muss auf der Karte beginnen.
+	if now - _opened_ms < OPEN_GRACE_MS:
+		_press_pos = Vector2.INF
+		_touches.clear()
+		return
+	# Browser schicken nach einem Fingertipp oft noch Maus-Klicks hinterher: ignorieren
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_last_touch_ms = now
+	elif event is InputEventMouse and now - _last_touch_ms < 800:
 		return
 	# Mausrad: zoomen
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:

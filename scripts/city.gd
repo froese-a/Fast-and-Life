@@ -470,6 +470,26 @@ func _build_park(c0: Vector3, size: float) -> void:
 	col.position = Vector3(cx, 0.5, cz)
 	col.add_child(cs)
 	add_child(col)
+	# Niedrige Steinmauern zum Draufklettern (1,1 m hoch)
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			var wall := MeshInstance3D.new()
+			var bm2 := BoxMesh.new()
+			bm2.size = Vector3(10.0, 1.1, 1.2)
+			var wmt := StandardMaterial3D.new()
+			wmt.albedo_color = Color(0.62, 0.58, 0.52)
+			bm2.material = wmt
+			wall.mesh = bm2
+			wall.position = Vector3(cx + sx * 22.0, 0.55, cz + sz * 22.0 + sz * 5.0)
+			add_child(wall)
+			var wcol := StaticBody3D.new()
+			var wcs := CollisionShape3D.new()
+			var wsh := BoxShape3D.new()
+			wsh.size = bm2.size
+			wcs.shape = wsh
+			wcol.position = wall.position
+			wcol.add_child(wcs)
+			add_child(wcol)
 	# Palmen in den vier Ecken des Parks
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:

@@ -1,7 +1,7 @@
 class_name Walker
 extends CharacterBody3D
-## Der Spieler zu Fuß. Gas = vorwärts, Bremse = rückwärts, Lenken = drehen,
-## Handbremse (Leertaste / P) = rennen.
+## Der Spieler zu Fuß. Touch: Joystick links, Lauf-Knopf (Ausdauer) und Klettern-Knopf rechts.
+## Tastatur: W/S vorwärts/rückwärts, A/D drehen, Leertaste = rennen, B = klettern.
 
 const WALK := 3.6        ## m/s
 const RUN := 7.0
@@ -14,6 +14,16 @@ var touch_gas := 0.0
 var touch_brake := 0.0
 var _visual: Node3D
 var _phase := 0.0
+var stamina := 1.0           ## Ausdauer 0..1, sinkt beim Rennen
+var _tired := false          ## leer: erst bei 30 % wieder rennen
+var can_climb := false
+var _climb_t := -1.0         ## >= 0: Kletter-Animation läuft
+var _climb_from := Vector3.ZERO
+var _climb_to := Vector3.ZERO
+var _push_time := 0.0
+const STAMINA_DRAIN := 0.2
+const STAMINA_REGEN := 0.14
+const CLIMB_TIME := 0.65
 
 
 func _ready() -> void:
@@ -30,21 +40,44 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _climb_t >= 0.0:
+		_climb_step(delta)
+		return
 	var blocked: bool = main != null and main.ui_blocked()
 	var gas := 0.0
 	var brk := 0.0
 	var steer := 0.0
 	var run := false
+	var climb_pressed := false
 	if not blocked:
 		gas = maxf(Input.get_action_strength("gas"), touch_gas)
 		brk = maxf(Input.get_action_strength("brake"), touch_brake)
 		steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 		run = Input.is_action_pressed("handbrake")
-		if GameSettings.steer_mode == "wheel" and main != null and main.hud != null:
-			steer = clampf(steer + main.hud.wheel.value, -1.0, 1.0)
+		climb_pressed = Input.is_action_just_pressed("climb")
+		if main != null and main.hud != null and main.hud.joystick != null:
+			var js: Vector2 = main.hud.joystick.value
+			if js.length() > 0.08:
+				# Joystick: seitlich = drehen, nach oben = laufen
+				steer = -js.x
+				gas = clampf(js.y, 0.0, 1.0)
+				brk = clampf(-js.y, 0.0, 1.0)
+				gas = minf(gas + absf(js.x) * 0.35, 1.0)
+	var moving := gas > 0.05 or brk > 0.05
+	var running := run and moving and not _tired and stamina > 0.0
+	if running:
+		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		if stamina <= 0.0:
+			_tired = true
+	else:
+		stamina = minf(stamina + STAMINA_REGEN * (1.0 if moving else 1.8) * delta, 1.0)
+		if _tired and stamina > 0.3:
+			_tired = false
+	if main != null and main.hud != null:
+		main.hud.set_stamina(stamina)
 	rotation.y += steer * TURN * delta
 	var fwd := global_basis.z
-	var v := (gas - brk * 0.6) * (RUN if run else WALK)
+	var v := (gas - brk * 0.6) * (RUN if running else WALK)
 	var target := fwd * v
 	velocity.x = lerpf(velocity.x, target.x, 1.0 - exp(-delta * 12.0))
 	velocity.z = lerpf(velocity.z, target.z, 1.0 - exp(-delta * 12.0))
@@ -58,3 +91,73 @@ func _physics_process(delta: float) -> void:
 	speed_kmh = flat * 3.6
 	_phase += flat * delta * 2.6
 	PersonModel.animate(_visual, _phase, clampf(flat / RUN, 0.0, 1.0))
+	# Klettern: Hindernis vor uns, das niedrig genug ist
+	var spot: Variant = _find_climb_spot()
+	can_climb = spot != null
+	if gas > 0.3 and can_climb and is_on_wall():
+		_push_time += delta
+	else:
+		_push_time = 0.0
+	if can_climb and (climb_pressed or _push_time > 0.5):
+		start_climb(spot)
+
+
+func start_climb(spot: Vector3) -> void:
+	_climb_t = 0.0
+	_climb_from = global_position
+	_climb_to = spot
+	velocity = Vector3.ZERO
+	can_climb = false
+	_push_time = 0.0
+
+
+func _climb_step(delta: float) -> void:
+	_climb_t += delta / CLIMB_TIME
+	var t := clampf(_climb_t, 0.0, 1.0)
+	# erst hoch, dann nach vorn auf die Kante
+	var up := smoothstep(0.0, 0.6, t)
+	var fw := smoothstep(0.4, 1.0, t)
+	var p := _climb_from
+	p.y = lerpf(_climb_from.y, _climb_to.y, up)
+	p.x = lerpf(_climb_from.x, _climb_to.x, fw)
+	p.z = lerpf(_climb_from.z, _climb_to.z, fw)
+	global_position = p
+	linear_velocity = Vector3.ZERO
+	speed_kmh = 0.0
+	_phase += delta * 9.0
+	PersonModel.animate(_visual, _phase, 0.6)
+	if _climb_t >= 1.0:
+		_climb_t = -1.0
+		velocity = Vector3.ZERO
+
+
+## Sucht eine Kante direkt vor der Figur, auf die man klettern kann (0,4 bis 1,5 m hoch).
+## Gibt die Zielposition oben zurück oder null.
+func _find_climb_spot() -> Variant:
+	if not is_inside_tree():
+		return null
+	var space := get_world_3d().direct_space_state
+	var f := global_basis.z
+	var o := global_position
+	var q := PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.35, 0), o + Vector3(0, 0.35, 0) + f * 0.85)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return null
+	# Kopffreiheit: auf 1,9 m Höhe darf nichts im Weg sein
+	var qh := PhysicsRayQueryParameters3D.create(o + Vector3(0, 1.9, 0), o + Vector3(0, 1.9, 0) + f * 1.2)
+	qh.exclude = [get_rid()]
+	if not space.intersect_ray(qh).is_empty():
+		return null
+	var hp: Vector3 = hit.position
+	var from := hp + f * 0.45 + Vector3(0, 1.8, 0)
+	var qt := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 2.4, 0))
+	qt.exclude = [get_rid()]
+	var top := space.intersect_ray(qt)
+	if top.is_empty():
+		return null
+	var tp: Vector3 = top.position
+	var h := tp.y - o.y
+	if h < 0.45 or h > 1.5 or top.normal.y < 0.7:
+		return null
+	return Vector3(tp.x, tp.y + 0.05, tp.z)

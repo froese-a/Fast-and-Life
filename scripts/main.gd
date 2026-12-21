@@ -1004,6 +1004,7 @@ func _door_candidate() -> Dictionary:
 
 
 func _update_door() -> void:
+	hud.set_climb(on_foot and walker != null and walker.can_climb)
 	if race.is_active() or ui_blocked():
 		hud.set_door(false)
 		return
@@ -1054,7 +1055,7 @@ func _exit_car() -> void:
 		car.global_position + side * (car._hw + 0.9) + Vector3.UP * 0.3)
 	car.is_player = false
 	car.ai_gas = 0.0
-	car.ai_brake = 1.0
+	car.ai_brake = 0.0   # Bremse im Stand würde den Rückwärtsgang auslösen
 	car.ai_handbrake = true
 	on_foot = true
 	cam.distance = 4.2

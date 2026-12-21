@@ -95,6 +95,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
+| `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |

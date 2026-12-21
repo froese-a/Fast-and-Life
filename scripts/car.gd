@@ -418,7 +418,7 @@ func _physics_process(delta: float) -> void:
 		w.brake = handbrake_force if handbrake else braking
 		w.wheel_friction_slip = lerpf(w.wheel_friction_slip, grip_rear_handbrake if handbrake else grip_rear, 1.0 - exp(-delta * 10.0))
 	for w in front_wheels:
-		w.brake = handbrake_force if (is_player and not controls_enabled) else braking
+		w.brake = handbrake_force if ((is_player and not controls_enabled) or (not is_player and handbrake)) else braking
 
 	# --- Lenkung: bei hohem Tempo weniger Einschlag ---
 	var t := clampf(absf(v_fwd) / (top_speed_kmh / 3.6), 0.0, 1.0)
@@ -481,6 +481,10 @@ func _update_reverse_logic(gas: float, brake_in: float, abs_speed: float) -> voi
 	# nach kurzer Pause fährt das Auto von selbst rückwärts.
 	var stopped := abs_speed < STOP_SPEED
 	var dt := get_physics_process_delta_time()
+	if not is_player and ai_handbrake:
+		reverse_mode = false
+		_stop_hold_time = 0.0
+		return
 	if not reverse_mode:
 		if stopped and brake_in > 0.1 and gas < 0.1:
 			_stop_hold_time += dt

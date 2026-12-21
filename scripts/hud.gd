@@ -129,6 +129,9 @@ func is_on_touch_control(pos: Vector2) -> bool:
 
 ## StVO-Anzeige: Tempolimit-Schild (0 = keins) und Punktestand
 func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
+	var show_blink := GameSettings.show_blinker or on
+	for k in ["bl", "hz", "br"]:
+		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
 	_limit_label.text = str(limit)
 	if not on:
@@ -637,11 +640,16 @@ func _build_touch() -> void:
 	hb.texture_normal = _make_handbrake_icon(140, false)
 	hb.texture_pressed = _make_handbrake_icon(140, true)
 	_add_touch_tex("handbrake", "handbrake", hb, Vector2i(140, 140), "P", 40, Color(0.78, 0.78, 0.8, 0.75))
-	_add_touch("bl", "blinker_left", Vector2i(70, 56), "< Blink", glass)
-	_add_touch("hz", "hazard", Vector2i(70, 56), "Warn", glass)
-	_add_touch("br", "blinker_right", Vector2i(70, 56), "Blink >", glass)
+	for entry in [["bl", "blinker_left", "left"], ["hz", "hazard", "hazard"], ["br", "blinker_right", "right"]]:
+		var ib := TouchScreenButton.new()
+		ib.texture_normal = _make_icon(entry[2], 84, false)
+		ib.texture_pressed = _make_icon(entry[2], 84, true)
+		_add_touch_tex(entry[0], entry[1], ib, Vector2i(84, 84), "", 0)
 	_add_touch("lights", "lights", Vector2i(70, 56), "Licht", glass)
-	_add_touch("cam", "camera", Vector2i(70, 56), "Kamera", glass)
+	var camb := TouchScreenButton.new()
+	camb.texture_normal = _make_icon("camera", 70, false)
+	camb.texture_pressed = _make_icon("camera", 70, true)
+	_add_touch_tex("cam", "camera", camb, Vector2i(70, 70), "", 0)
 	_add_touch("reset", "reset_car", Vector2i(70, 56), "Reset", glass)
 	_add_touch("stvo", "stvo_toggle", Vector2i(70, 56), "StVO", glass)
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
@@ -667,7 +675,12 @@ func _layout_touch() -> void:
 	_touch_buttons["gas"].position = Vector2(s.x - 105 - m, s.y - 230 - m)
 	_touch_buttons["brake"].position = Vector2(s.x - 105 - 150 - m - 30, s.y - 170 - m)
 	_touch_buttons["handbrake"].position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155)
-	var top := ["bl", "hz", "br", "lights", "cam", "reset", "stvo"]
+	# Blinker: über dem Lenkrad bzw. den Pfeiltasten
+	var by := s.y - 230 - m - 96
+	_touch_buttons["bl"].position = Vector2(m, by)
+	_touch_buttons["hz"].position = Vector2(m + 98, by)
+	_touch_buttons["br"].position = Vector2(m + 196, by)
+	var top := ["lights", "cam", "reset", "stvo"]
 	var x0 := s.x * 0.5 - (top.size() * 80.0) * 0.5
 	for i in top.size():
 		_touch_buttons[top[i]].position = Vector2(x0 + i * 80.0, 12)
@@ -732,6 +745,57 @@ func set_on_foot(on: bool) -> void:
 	_gear.visible = not on
 	if on:
 		_fuel_gauge.visible = false
+
+
+func _tri_inside(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var d1 := (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y)
+	var d2 := (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y)
+	var d3 := (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y)
+	return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
+
+
+## Runde Symbole: "left", "right" (Blinker), "hazard" (Warnblinker), "camera"
+func _make_icon(kind: String, size: int, pressed: bool) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var a := 0.75 if pressed else 0.5
+	var f := float(size)
+	var c := Vector2(f, f) * 0.5
+	var rad := f * 0.47
+	var glyph := Color(1, 0.72, 0.15, 0.95) if kind != "camera" else Color(0.92, 0.92, 0.96, 0.95)
+	if kind == "hazard":
+		glyph = Color(1, 0.3, 0.25, 0.95)
+	for y in size:
+		for x in size:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(c)
+			if d > rad:
+				continue
+			var col := Color(0.55, 0.55, 0.58, a)
+			if d > rad - 2.5:
+				col = Color(0.9, 0.9, 0.95, a + 0.25)
+			var on := false
+			match kind:
+				"left", "right":
+					var q := p
+					if kind == "right":
+						q = Vector2(f - p.x, p.y)
+					# Pfeil nach links: Spitze links, Schaft rechts
+					on = _tri_inside(q, Vector2(f * 0.18, f * 0.5), Vector2(f * 0.5, f * 0.22), Vector2(f * 0.5, f * 0.78)) \
+						or Rect2(f * 0.46, f * 0.4, f * 0.36, f * 0.2).has_point(q)
+				"hazard":
+					var outer := _tri_inside(p, Vector2(f * 0.5, f * 0.16), Vector2(f * 0.86, f * 0.78), Vector2(f * 0.14, f * 0.78))
+					var inner := _tri_inside(p, Vector2(f * 0.5, f * 0.34), Vector2(f * 0.7, f * 0.7), Vector2(f * 0.3, f * 0.7))
+					on = outer and not inner
+				"camera":
+					var body := Rect2(f * 0.2, f * 0.34, f * 0.6, f * 0.4).has_point(p)
+					var bump := Rect2(f * 0.38, f * 0.27, f * 0.24, f * 0.08).has_point(p)
+					var lens := p.distance_to(Vector2(f * 0.5, f * 0.54)) < f * 0.12
+					on = (body or bump) and not lens
+			if on:
+				col = glyph if not pressed else glyph.lightened(0.3)
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
 
 
 func _make_door_icon(size: int, pressed: bool) -> ImageTexture:

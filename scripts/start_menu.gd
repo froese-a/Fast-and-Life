@@ -15,6 +15,7 @@ var _settings_box: VBoxContainer
 var _car_label: Label
 var _sens_label: Label
 var _range_label: Label
+var _blink_button: Button
 var _mode_buttons := {}
 var _shirt_buttons: Array[Button] = []
 var _on_shirt_changed: Callable
@@ -131,6 +132,13 @@ func _build_settings() -> void:
 		_update_labels())
 	_settings_box.add_child(rng)
 
+	_settings_box.add_child(_heading("Blinker-Tasten auf dem Bildschirm"))
+	_blink_button = _button("", func():
+		GameSettings.show_blinker = not GameSettings.show_blinker
+		_update_labels(), 18)
+	_blink_button.toggle_mode = false
+	_settings_box.add_child(_blink_button)
+
 	_settings_box.add_child(_heading("Figur: Farbe des Hemds"))
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 6)
@@ -166,6 +174,7 @@ func _set_mode(mode: String) -> void:
 
 
 func _update_labels() -> void:
+	_blink_button.text = "Angezeigt (im StVO-Modus immer)" if GameSettings.show_blinker else "Aus (im StVO-Modus automatisch da)"
 	for m in _mode_buttons:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
 	_sens_label.text = "Empfindlichkeit:  %d %%" % int(round(GameSettings.steer_sens * 100.0))

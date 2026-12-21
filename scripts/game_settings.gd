@@ -11,6 +11,7 @@ const SHIRTS: Array[Color] = [
 static var steer_mode := "buttons"     ## "buttons" (Pfeile / Tasten) oder "wheel" (Lenkrad)
 static var steer_sens := 1.0           ## Empfindlichkeit der Lenkung 0.5 .. 2.0
 static var wheel_range := 360.0        ## Lenkrad: Grad für Vollausschlag (links bis rechts)
+static var show_blinker := true        ## Blinker-Tasten auf dem Bildschirm (im StVO-Modus immer da)
 static var shirt := 0                  ## Farbe der Figur
 
 
@@ -24,6 +25,7 @@ static func load_settings() -> void:
 	steer_sens = clampf(cfg.get_value("steer", "sens", 1.0), 0.5, 2.0)
 	wheel_range = clampf(cfg.get_value("steer", "wheel_range", 360.0), 180.0, 720.0)
 	shirt = clampi(cfg.get_value("figure", "shirt", 0), 0, SHIRTS.size() - 1)
+	show_blinker = cfg.get_value("ui", "show_blinker", true)
 
 
 static func save_settings() -> void:
@@ -34,6 +36,7 @@ static func save_settings() -> void:
 	cfg.set_value("steer", "sens", steer_sens)
 	cfg.set_value("steer", "wheel_range", wheel_range)
 	cfg.set_value("figure", "shirt", shirt)
+	cfg.set_value("ui", "show_blinker", show_blinker)
 	cfg.save(PATH)
 
 

@@ -51,6 +51,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = 77
+	Terrain.PARKS = []
 	_make_light_materials()
 	_build_roads()
 	_build_blocks()
@@ -480,7 +481,7 @@ func _build_park(c0: Vector3, size: float) -> void:
 			wmt.albedo_color = Color(0.62, 0.58, 0.52)
 			bm2.material = wmt
 			wall.mesh = bm2
-			wall.position = Vector3(cx + sx * 22.0, 0.55, cz + sz * 22.0 + sz * 5.0)
+			wall.position = Vector3(cx + sx * 22.0, Terrain.height(cx + sx * 22.0, cz + sz * 27.0) + 0.55, cz + sz * 22.0 + sz * 5.0)
 			add_child(wall)
 			var wcol := StaticBody3D.new()
 			var wcs := CollisionShape3D.new()
@@ -495,7 +496,9 @@ func _build_park(c0: Vector3, size: float) -> void:
 		for sz in [-1, 1]:
 			for k in 2:
 				park_palm_spots.append(Vector3(cx + sx * (14.0 + k * 9.0), 0, cz + sz * (14.0 + (1 - k) * 9.0)))
+				park_palm_spots[-1].y = Terrain.height(park_palm_spots[-1].x, park_palm_spots[-1].z)
 	var rect := Rect2(x0, z0, size, size)
+	Terrain.PARKS.append(rect)
 	buildings.append({"name": "Mirage Park", "kind": "park", "color": Color(0.4, 0.9, 0.5), "model": "", "rect": rect})
 
 

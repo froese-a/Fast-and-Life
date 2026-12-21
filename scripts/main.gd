@@ -60,7 +60,6 @@ func _ready() -> void:
 	InputSetup.setup()
 	save.load_game()
 	_build_environment()
-	_build_ground()
 
 	track = Track.new()
 	track.name = "Track"
@@ -70,6 +69,10 @@ func _ready() -> void:
 	city.name = "City"
 	add_child(city)
 
+	_build_ground()
+	var mine := Mine.new()
+	mine.name = "Mine"
+	add_child(mine)
 	var deco := Decoration.new()
 	deco.track = track
 	deco.city = city
@@ -169,6 +172,7 @@ func _ready() -> void:
 		if b.kind in ["exchange", "garage", "police", "casino", "fence", "home"] and City.LANDMARKS.any(func(l): return l[2] == b.name):
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name})
+	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk"})
 	for st in fuel.stations:
 		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME})
 	hud.add_minimap(track, city, car, markers, nav, race)
@@ -302,6 +306,22 @@ func _build_ground() -> void:
 	var t := Terrain.new()
 	t.name = "Terrain"
 	add_child(t)
+	# Unsichtbare Wände am Rand der Welt, damit niemand ins Leere fällt
+	var wall := StaticBody3D.new()
+	wall.name = "WeltRand"
+	var ex := Terrain.X1 - Terrain.X0
+	var ez := Terrain.Z1 - Terrain.Z0
+	var cx := (Terrain.X0 + Terrain.X1) * 0.5
+	var cz := (Terrain.Z0 + Terrain.Z1) * 0.5
+	for e in [[Vector3(ex + 40, 600, 4), Vector3(cx, 150, Terrain.Z0 + 2)], [Vector3(ex + 40, 600, 4), Vector3(cx, 150, Terrain.Z1 - 2)],
+			[Vector3(4, 600, ez + 40), Vector3(Terrain.X0 + 2, 150, cz)], [Vector3(4, 600, ez + 40), Vector3(Terrain.X1 - 2, 150, cz)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = e[0]
+		cs.shape = bs
+		cs.position = e[1]
+		wall.add_child(cs)
+	add_child(wall)
 
 
 func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
@@ -328,6 +348,7 @@ func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
 # ---------------------------------------------------------------- Spielablauf
 
 func _process(_delta: float) -> void:
+	_rescue_from_void()
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
@@ -1002,6 +1023,23 @@ func _door_candidate() -> Dictionary:
 			if pc and pc.global_position.distance_to(p) < 5.0:
 				return {"type": "parked", "node": pc}
 	return {}
+
+
+## Falls jemand doch durch die Welt fällt: zurück auf die nächste Straße
+func _rescue_from_void() -> void:
+	if avatar == null or not avatar.global_position.is_finite():
+		return
+	if avatar.global_position.y > -25.0:
+		return
+	var pose := nearest_road_pose(Vector3(clampf(avatar.global_position.x, Terrain.X0, Terrain.X1), 0, clampf(avatar.global_position.z, Terrain.Z0, Terrain.Z1)))
+	if riding:
+		_exit_boat(true)
+	if on_foot and walker:
+		walker.global_position = pose.pos + Vector3(2, 0.6, 0)
+		walker.velocity = Vector3.ZERO
+	elif car:
+		car.place_at(pose.pos, pose.dir)
+	hud.show_toast("Zurück auf die Straße gesetzt.", 2.5)
 
 
 func _update_car_water(delta: float) -> void:

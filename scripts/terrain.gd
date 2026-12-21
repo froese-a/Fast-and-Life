@@ -27,10 +27,20 @@ const RIVERS := [
 ]
 ## Flache Zonen (Stadt, Rennstrecke, Zubringer): Rect2 mit Rand
 const FLAT := [
-	Rect2(-410, -970, 740, 640),
-	Rect2(-280, -240, 580, 520),
-	Rect2(0, -340, 160, 120),
+	Rect2(-365, -925, 650, 550),
+	Rect2(-245, -205, 510, 450),
+	Rect2(20, -380, 120, 200),
+	# Bergwerk: Plateau und Zufahrt von der Stadt
+	Rect2(-780, -700, 260, 260),
+	Rect2(-540, -600, 200, 80),
 ]
+## Bergwerk: Mitte des Plateaus und der Grube
+const MINE_C := Vector2(-650, -570)
+const PIT_C := Vector2(-650, -870)
+const PIT_R := 170.0
+const PIT_DEPTH := 48.0
+## Parks der Stadt (Rect2), von City eingetragen: bekommen sanfte Hügel
+static var PARKS: Array = []
 
 static var _noise: FastNoiseLite
 static var _warp: FastNoiseLite
@@ -51,6 +61,29 @@ static func _init_noise() -> void:
 	_warp = FastNoiseLite.new()
 	_warp.seed = 5
 	_warp.frequency = 0.011
+
+
+## Sanfte Hügel im Ring um den Brunnen eines Parks (Wege bleiben eben)
+static func _park_h(x: float, z: float) -> float:
+	var out := 0.0
+	for r: Rect2 in PARKS:
+		if not r.has_point(Vector2(x, z)):
+			continue
+		var c := r.get_center()
+		var half := r.size.x * 0.5
+		var q := maxf(absf(x - c.x), absf(z - c.y)) / half
+		var m := smoothstep(0.3, 0.55, q) * (1.0 - smoothstep(0.78, 1.0, q))
+		var path := minf(absf(x - c.x), absf(z - c.y))
+		m *= smoothstep(2.6, 7.0, path)
+		out = maxf(out, 7.0 * m)
+	return out
+
+
+## Tagebau: stufenförmige Grube (flache Rampen, damit man hineinfahren kann)
+static func _pit_h(pr: float) -> float:
+	var s := (1.0 - pr) * 5.0
+	var stair := floorf(s) + smoothstep(0.25, 1.0, s - floorf(s))
+	return -PIT_DEPTH * stair / 5.0
 
 
 static func _flat_dist(x: float, z: float) -> float:
@@ -90,11 +123,17 @@ static func _compute(x: float, z: float) -> float:
 	var d := _flat_dist(x, z)
 	var h := 0.0
 	if d > 0.0:
-		var amp := smoothstep(30.0, 240.0, d)
+		var amp := smoothstep(10.0, 200.0, d)
 		var val := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 		h = amp * (6.0 + 95.0 * pow(clampf(val, 0.0, 1.0), 2.2))
 		var e := minf(minf(x - X0, X1 - x), minf(z - Z0, Z1 - z))
 		h += smoothstep(260.0, 40.0, e) * 140.0
+	h += _park_h(x, z)
+	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
+	if pr < 1.35:
+		h *= smoothstep(1.0, 1.35, pr)
+		if pr < 1.0:
+			h += _pit_h(pr)
 	var dw := water_dist(x, z)
 	if dw < 80.0:
 		h *= smoothstep(8.0, 80.0, dw)
@@ -122,11 +161,17 @@ static func height(x: float, z: float) -> float:
 
 ## Wassertiefe an einer Stelle (0 = trocken)
 static func depth(x: float, z: float) -> float:
+	if in_pit(x, z):
+		return 0.0
 	return maxf(WATER_Y - height(x, z), 0.0)
 
 
+static func in_pit(x: float, z: float) -> bool:
+	return Vector2(x, z).distance_to(PIT_C) < PIT_R * 1.4
+
+
 static func is_water(x: float, z: float) -> bool:
-	return height(x, z) < WATER_Y
+	return height(x, z) < WATER_Y and not in_pit(x, z)
 
 
 func _ready() -> void:
@@ -188,6 +233,19 @@ func _build_mesh() -> void:
 
 func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 	var sand := Color(0.74, 0.58, 0.42)
+	for k in range(3, 5):
+		var fr: Rect2 = FLAT[k]
+		if fr.has_point(Vector2(x, z)):
+			return Color(0.52, 0.49, 0.46) if k == 3 else Color(0.5, 0.42, 0.34)
+	for pk: Rect2 in PARKS:
+		if pk.has_point(Vector2(x, z)):
+			return Color(0.48, 0.6, 0.36).lerp(Color(0.62, 0.55, 0.42), clampf(_park_h(x, z) / 14.0, 0.0, 0.4))
+	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
+	if pr < 1.0:
+		var sb := (1.0 - pr) * 5.0
+		var band := floorf(sb)
+		var cc := Color(0.62, 0.36, 0.22).lerp(Color(0.2, 0.15, 0.14), band / 5.0)
+		return cc.lerp(Color(0.75, 0.6, 0.45), 0.55 * (1.0 - smoothstep(0.0, 0.3, sb - band)))
 	if h == 0.0 and _flat_dist(x, z) == 0.0:
 		return sand
 	var c := sand
@@ -200,7 +258,7 @@ func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 		var dw := water_dist(x, z)
 		if dw < 45.0:
 			c = c.lerp(Color(0.46, 0.55, 0.30), clampf((45.0 - dw) / 30.0, 0.0, 0.8) * (1.0 - slope * 2.0))   # Grün am Ufer
-	if h < WATER_Y:
+	if h < WATER_Y and not in_pit(x, z):
 		c = c.lerp(Color(0.4, 0.36, 0.28), 0.8)
 	return c
 
@@ -244,7 +302,7 @@ func _build_water() -> void:
 			var b := _grid[iz * _nx + ix + 1]
 			var c := _grid[(iz + 1) * _nx + ix]
 			var d := _grid[(iz + 1) * _nx + ix + 1]
-			if minf(minf(a, b), minf(c, d)) >= WATER_Y:
+			if minf(minf(a, b), minf(c, d)) >= WATER_Y or in_pit(X0 + (ix + 0.5) * STEP, Z0 + (iz + 0.5) * STEP):
 				continue
 			any = true
 			var x := X0 + ix * STEP
@@ -270,7 +328,7 @@ static func overview_texture() -> ImageTexture:
 		for ix in _nx:
 			var h := _grid[iz * _nx + ix]
 			var col: Color
-			if h < WATER_Y:
+			if h < WATER_Y and not in_pit(X0 + ix * STEP, Z0 + iz * STEP):
 				col = Color(0.14, 0.38, 0.6, 0.9) if h > -3.0 else Color(0.1, 0.3, 0.5, 0.9)
 			else:
 				var hl := _grid[iz * _nx + maxi(ix - 1, 0)]
@@ -296,6 +354,6 @@ static func water_cells(center: Vector2, radius: float) -> PackedVector2Array:
 	for iz in range(iz0, iz1 + 1):
 		for ix in range(ix0, ix1 + 1):
 			var i := iz * _nx + ix
-			if _grid[i] < WATER_Y and _grid[i + 1] < WATER_Y and _grid[i + _nx] < WATER_Y and _grid[i + _nx + 1] < WATER_Y:
+			if _grid[i] < WATER_Y and _grid[i + 1] < WATER_Y and _grid[i + _nx] < WATER_Y and _grid[i + _nx + 1] < WATER_Y and not in_pit(X0 + ix * STEP, Z0 + iz * STEP):
 				out.append(Vector2(X0 + ix * STEP, Z0 + iz * STEP))
 	return out

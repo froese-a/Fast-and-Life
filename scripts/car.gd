@@ -166,6 +166,18 @@ func set_idle(on: bool) -> void:
 	set_process(not on)
 
 
+var _simple: CarLod
+
+## In der Ferne nur das einfache Ersatzmodell zeigen (geparkte Autos)
+func set_simple(on: bool) -> void:
+	if _simple == null:
+		if not on:
+			return
+		var m := CarData.get_model(model_id)
+		_simple = CarLod.create(self, _model, m.mesh, m.color if paint_override.a == 0.0 else paint_override)
+	_simple.use_simple(on)
+
+
 ## Wie weit das Auto im Stand höher steht (für Ausstellung im Autohaus)
 func show_lift() -> float:
 	return _lift

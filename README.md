@@ -6,7 +6,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Normale Grafik:** wie bisher.
-- **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 400 m. Spielinhalt und Spielstand sind gleich.
+- **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben
 

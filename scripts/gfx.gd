@@ -23,7 +23,7 @@ const TIME_NAMES := ["Morgens", "Mittags", "Nachts"]
 ## Einfache Grafik für schwächere Geräte. Gewählt wird sie auf der Startseite (web/index.html):
 ## spiel.html?grafik=einfach. Ohne Browser: godot -- --grafik=einfach
 static var low := _read_low()
-const LOW_VIEW_DIST := 420.0      ## Sichtweite in Metern bei einfacher Grafik
+const LOW_VIEW_DIST := 320.0      ## Sichtweite in Metern bei einfacher Grafik
 
 
 static func _read_low() -> bool:

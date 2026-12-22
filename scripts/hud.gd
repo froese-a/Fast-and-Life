@@ -215,8 +215,8 @@ func _draw_wanted() -> void:
 	var txt := "FAHNDUNG" if _wanted_level > 0 else "POLIZEI"
 	_wanted.draw_string_outline(font, Vector2(0, 26), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0))
 	_wanted.draw_string(font, Vector2(0, 26), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.35, 0.3) if _wanted_level > 0 else Color(0.85, 0.85, 0.85))
-	for k in 4:
-		var c := Vector2(140 + k * 28, 18)
+	for k in Crime.MAX_STARS:
+		var c := Vector2(148 + k * 28, 18)
 		var pts := PackedVector2Array()
 		for q in 10:
 			var r := 12.0 if q % 2 == 0 else 5.0
@@ -436,7 +436,7 @@ func _build_labels() -> void:
 	top.add_child(_race)
 
 	_wanted = Control.new()
-	_wanted.custom_minimum_size = Vector2(240, 50)
+	_wanted.custom_minimum_size = Vector2(276, 50)
 	_wanted.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_wanted.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wanted.draw.connect(_draw_wanted)

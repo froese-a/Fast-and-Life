@@ -3,7 +3,7 @@ extends Node3D
 ## Autodiebstahl, Polizei und Hehler.
 ## - Geparkte Autos in der Stadt lassen sich knacken (Minispiel).
 ## - Teure Autos haben eine Alarmanlage, manchmal sieht ein Zeuge zu: Fahndung!
-## - Fahndungsstufe 1 bis 4: mehr Streifenwagen, je länger die Flucht dauert.
+## - Fahndungsstufe 1 bis 5: mehr Streifenwagen, je länger die Flucht dauert, bei 5 der Polizei-Heli.
 ## - Abhängen: eine Weile außer Reichweite bleiben. Erwischt: Auto weg, Strafe.
 ## - Beim Hehler (Schrottplatz) gibt es Geld für das geklaute Auto.
 ## Comic-haft: keine Gewalt gegen Personen.
@@ -21,7 +21,10 @@ var nav: Navigation
 
 var parked: Array = []          # geparkte Autos (Car, eingefroren)
 var cops: Array = []            # Streifenwagen
-var wanted := 0                 # Fahndungsstufe 0..4
+const MAX_STARS := 5
+const MAX_COPS := 4
+var wanted := 0                 # Fahndungsstufe 0..5
+var heli: PoliceHeli
 var stolen_car: Car             # aktuell gefahrenes geklautes Auto
 var own_car: Car                # eigenes Auto, steht solange geparkt
 
@@ -51,6 +54,10 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	heli = PoliceHeli.new()
+	heli.main = main
+	heli.crime = self
+	add_child(heli)
 	# Parkplätze gut gefüllt: zufällige Stellplätze belegen
 	var slots := city.parking_slots.duplicate()
 	for k in range(slots.size() - 1, 0, -1):
@@ -202,7 +209,7 @@ func add_attention(amount: float) -> void:
 	_calm_time = 0.0
 	attention += amount * _police_factor()
 	if attention >= 0.999:
-		if wanted >= 4:
+		if wanted >= MAX_STARS:
 			attention = 0.0
 			return
 		var rest := maxf(attention - 1.0, 0.0)
@@ -229,7 +236,7 @@ func on_car_rammed(body: Node, kmh: float) -> void:
 
 
 func set_wanted(level: int) -> void:
-	level = clampi(level, 0, 4)
+	level = clampi(level, 0, MAX_STARS)
 	if level == 0:
 		attention = 0.0
 	if level == wanted:
@@ -247,7 +254,7 @@ func set_wanted(level: int) -> void:
 		cops.clear()
 		_cop_routes.clear()
 	else:
-		while cops.size() < wanted:
+		while cops.size() < mini(wanted, MAX_COPS):
 			_spawn_cop()
 
 
@@ -291,8 +298,8 @@ func _physics_process(delta: float) -> void:
 	_wanted_time += delta
 	# Je länger die Flucht, desto höher die Stufe
 	var level_by_time := 1 + int(_wanted_time * _police_factor() / 40.0)
-	if level_by_time > wanted and wanted < 4:
-		set_wanted(mini(level_by_time, 4))
+	if level_by_time > wanted and wanted < MAX_STARS:
+		set_wanted(mini(level_by_time, MAX_STARS))
 	# Abhängen: kein Streifenwagen in der Nähe
 	var nearest := INF
 	for c in cops:
@@ -302,6 +309,9 @@ func _physics_process(delta: float) -> void:
 	if main.boats != null:
 		boat_d = main.boats.nearest_police(player.global_position)
 		nearest = minf(nearest, boat_d)
+	# Der Heli hält dich im Blick, festnehmen kann er dich nicht
+	if heli.sees_player():
+		nearest = minf(nearest, maxf(heli.global_position.distance_to(player.global_position), 20.0))
 	if nearest <= LOSE_DIST:
 		_seen = true
 	# Abhängen geht erst, wenn dich die Polizei einmal gesehen hat (oder nach 30 s)
@@ -335,6 +345,13 @@ func _update_siege(player: Node3D, delta: float) -> void:
 			if is_instance_valid(c) and absf(c.speed_kmh) < 5.0 and c.global_position.distance_to(player.global_position) < SIEGE_DIST:
 				siege = true
 	_siege_time = _siege_time + delta if siege else maxf(_siege_time - delta * 2.0, 0.0)
+
+
+## Der Heli kommt bei 5 Sternen, und bei jeder Fahndung, wenn du selbst im Hubschrauber fliegst
+func needs_heli() -> bool:
+	if wanted >= MAX_STARS:
+		return true
+	return wanted > 0 and main.riding is Aircraft and main.riding.is_heli() and main.riding.airborne
 
 
 func busted_progress() -> float:

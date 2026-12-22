@@ -34,7 +34,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit und Tank in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
 - **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Der Literpreis hängt am Kurs der Dune-Oil-Aktie. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
-- **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 4 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
+- **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
 
@@ -61,6 +61,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
+- **Polizei-Heli:** Bei 5 Sternen (oder bei jeder Fahndung, wenn du selbst Hubschrauber fliegst) verfolgt er dich und versucht dich zu rammen. Blinkt er schnell rot, weich aus. Lockst du ihn gegen ein Haus, zerschellt er. Nach gut einer Minute muss er zum Tanken weg, dann kannst du die Polizei abhängen.
 - **Polizeiaufmerksamkeit:** Wer Menschen oder Autos anfährt, füllt den nächsten Stern. Autos zählen fast doppelt so viel wie Menschen, ein harter Aufprall (ab 70 km/h) bringt sofort einen Stern. Fährst du eine Weile brav, sinkt sie wieder. Im Rennen zählt Rempeln nicht. In einem schwachen Auto verfolgt dich die Polizei auch langsamer.
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
 
@@ -120,6 +121,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/car.gd` | Auto und Fahrphysik (Werte oben in der Datei zum Feintunen) |
 | `scripts/ride.gd` | Grundlage für alles, was kein Auto ist (Boot, Jetski, Flugzeug) |
 | `scripts/boat.gd`, `scripts/jetski.gd`, `scripts/boats.gd` | Boote, Jetskis und ihre Plätze |
+| `scripts/police_heli.gd` | Polizei-Heli: verfolgen, zielen, rammen, abdrehen |
 | `scripts/aircraft.gd`, `scripts/air_fleet.gd` | Flugzeuge und Hubschrauber: Flugverhalten und Standplätze |
 | `scripts/airport.gd`, `scripts/harbor.gd`, `scripts/site_builder.gd` | Flughafen, Hafen und ihre Bauteile |
 | `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
@@ -152,6 +154,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
+| `tests/police_heli_test.gd` | Test: fünfter Stern, Polizei-Heli rammt Auto, Figur und Hubschrauber, zerschellt an Häusern |
 | `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |

@@ -10,7 +10,9 @@ static func setup() -> void:
 	_add("brake", [KEY_S, KEY_DOWN], [], [JOY_AXIS_TRIGGER_LEFT, 1.0])
 	_add("steer_left", [KEY_A, KEY_LEFT], [], [JOY_AXIS_LEFT_X, -1.0])
 	_add("steer_right", [KEY_D, KEY_RIGHT], [], [JOY_AXIS_LEFT_X, 1.0])
-	_add("handbrake", [KEY_SPACE], [JOY_BUTTON_A], [])
+	# Shift zusätzlich: viele Tastaturen melden Leertaste + Pfeil hoch + Pfeil links nicht
+	# gleichzeitig (Rennen und nach links drehen ging dann nicht), Shift schon
+	_add("handbrake", [KEY_SPACE, KEY_SHIFT], [JOY_BUTTON_A], [])
 	_add("blinker_left", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], [])
 	_add("blinker_right", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], [])
 	_add("hazard", [KEY_X], [JOY_BUTTON_X], [])

@@ -1547,7 +1547,18 @@ func _show_door_marker(cand: Dictionary) -> void:
 	_door_marker.rotation = Vector3(0.0, _marker_t * 2.0, 0.0)
 
 
+var _other_tab_warned := false
+
+
+## Im Browser in einem neueren Tab geöffnet: hier wird nicht mehr gespeichert, Bescheid sagen
+func _check_other_tab() -> void:
+	if SaveGame.other_tab and not _other_tab_warned:
+		_other_tab_warned = true
+		hud.show_toast("Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter.", 10.0, Color(1, 0.5, 0.4))
+
+
 func _update_door() -> void:
+	_check_other_tab()
 	if riding:
 		if _door_marker:
 			_door_marker.visible = false

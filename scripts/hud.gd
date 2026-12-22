@@ -97,7 +97,7 @@ func _process(delta: float) -> void:
 		car.touch_steer = wheel.value
 	elif car:
 		car.touch_steer = 0.0
-	if Input.is_action_just_pressed("help"):
+	if visible and Input.is_action_just_pressed("help"):
 		_help.visible = not _help.visible
 	if _help.visible and (Input.is_action_pressed("gas") or (car and car.touch_gas > 0.0)):
 		_help.visible = false

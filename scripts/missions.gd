@@ -103,8 +103,8 @@ const STORY := [
 		"desc": "Gewinne 1.500 $ im Kasino. Verluste zählen dagegen.",
 		"at": ["node", 4, 5], "amount": 1500, "reward": {"money": 4000, "paint": "lime"}},
 	{"id": "s_final", "title": "Großer Preis von Vegas", "giver": "Rennleitung", "type": "race", "icon": "race",
-		"desc": "Gewinne ein Rennen auf der Rennstrecke.",
-		"at": ["race"], "reward": {"money": 10000, "glow": "rainbow", "coupon": {"kind": "dealer", "pct": 25}}},
+		"desc": "Gewinne ein Rennen mit mindestens 3 Sternen auf der Rennstrecke.",
+		"at": ["race"], "min_stars": 3, "reward": {"money": 10000, "glow": "rainbow", "coupon": {"kind": "dealer", "pct": 25}}},
 ]
 ## Aufträge, die es immer gibt (zufälliges Ziel)
 const JOBS := [
@@ -742,7 +742,8 @@ func _on_race_finished(place: int, _prize: int) -> void:
 		_add("race_podium", 1)
 	if place == 1:
 		_add("race_win", 1)
-	if active.get("type", "") == "race":
+	# Leichtere Rennen als verlangt zählen für die Mission nicht (weder gewonnen noch verloren)
+	if active.get("type", "") == "race" and main.race.stars >= int(active.get("min_stars", 1)):
 		if place == 1:
 			_complete()
 		else:

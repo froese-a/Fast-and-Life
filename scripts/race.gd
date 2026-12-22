@@ -1,20 +1,42 @@
 class_name Race
 extends Node
 ## Rundstrecken-Rennen gegen Bots: 3 Runden, 5 Gegner, Preisgeld nach Platz.
-## Die Bots fahren dasselbe Automodell wie der Spieler, damit es fair bleibt.
+## Vor dem Start wählt man 1 bis 5 Sterne (siehe LEVELS): mehr Sterne = schnellere Bots,
+## mehr Startgeld und mehr Preisgeld.
+## Die Bots fahren dasselbe Automodell wie der Spieler, ab 4 Sternen mit Tuning.
 
 signal finished(place: int, prize: int)
 
 const LAPS := 3
 const BOTS := 5
-const ENTRY_FEE := 200
-const PRIZES := [5000, 2500, 1200, 600, 300, 150]
+## Schwierigkeit nach Sternen (LEVELS[0] = 1 Stern).
+## skill: wie schnell die Bots durch Kurven fahren, speed: Anteil der Höchstgeschwindigkeit,
+## tune: Tuning der Bots (wie in der Turbo Garage), prizes: Preisgeld für Platz 1 bis 6
+const LEVELS := [
+	{"name": "Anfänger", "info": "Langsame Gegner", "fee": 50,
+		"prizes": [1500, 750, 350, 150, 80, 40],
+		"skill": [0.6, 0.7], "speed": [0.7, 0.78], "tune": {}},
+	{"name": "Hobby", "info": "Gemütliche Gegner", "fee": 100,
+		"prizes": [3000, 1500, 700, 300, 150, 80],
+		"skill": [0.76, 0.87], "speed": [0.82, 0.91], "tune": {}},
+	{"name": "Profi", "info": "Schnelle Gegner", "fee": 200,
+		"prizes": [5000, 2500, 1200, 600, 300, 150],
+		"skill": [0.86, 0.98], "speed": [0.9, 1.0], "tune": {}},
+	{"name": "Elite", "info": "Getunte Gegner", "fee": 500,
+		"prizes": [10000, 5000, 2400, 1200, 600, 300],
+		"skill": [0.94, 1.0], "speed": [0.97, 1.0], "tune": {"power": 2, "speed": 1, "tires": "grip"}},
+	{"name": "Legende", "info": "Voll getunte Gegner", "fee": 1000,
+		"prizes": [20000, 10000, 5000, 2500, 1200, 600],
+		"skill": [0.98, 1.04], "speed": [0.98, 1.0], "tune": {"power": 4, "speed": 3, "tires": "grip"}},
+]
+const DEFAULT_STARS := 3
 const BOT_NAMES := ["Rico", "Mara", "Jax", "Lena", "Tyson"]
 const BOT_COLORS := [Color(0.1, 0.4, 0.9), Color(0.1, 0.7, 0.3), Color(0.95, 0.45, 0.1), Color(0.6, 0.2, 0.8), Color(0.9, 0.9, 0.92)]
 
 enum State { IDLE, COUNTDOWN, RUNNING, DONE }
 
 var state := State.IDLE
+var stars := DEFAULT_STARS   ## Schwierigkeit des laufenden oder letzten Rennens (1 bis 5)
 var track: Track
 var player: Car
 var hud: Hud
@@ -30,8 +52,18 @@ func is_active() -> bool:
 	return state != State.IDLE
 
 
-## Startet ein Rennen. Spieler steht auf Startplatz 4.
-func start() -> void:
+static func level(star_count: int) -> Dictionary:
+	return LEVELS[clampi(star_count, 1, LEVELS.size()) - 1]
+
+
+static func stars_text(star_count: int) -> String:
+	return "%d %s" % [star_count, "Stern" if star_count == 1 else "Sterne"]
+
+
+## Startet ein Rennen mit 1 bis 5 Sternen. Spieler steht auf Startplatz 4.
+func start(star_count := DEFAULT_STARS) -> void:
+	stars = clampi(star_count, 1, LEVELS.size())
+	var lv := level(stars)
 	racers.clear()
 	_finish_order.clear()
 	var slots := []
@@ -54,7 +86,8 @@ func start() -> void:
 			car = Car.new()
 			car.is_player = false
 			car.model_id = player.model_id
-			car.top_speed_scale = randf_range(0.9, 1.0)
+			car.top_speed_scale = randf_range(lv.speed[0], lv.speed[1])
+			car.tune = lv.tune.duplicate()
 			car.paint_override = BOT_COLORS[bot_k]
 			car.roads = player.roads
 			world.add_child(car)
@@ -62,7 +95,7 @@ func start() -> void:
 			bot = RaceBot.new()
 			bot.car = car
 			bot.track = track
-			bot.skill = randf_range(0.86, 0.98)
+			bot.skill = randf_range(lv.skill[0], lv.skill[1])
 			bot.side_offset = slots[k][1] * 0.3
 			name = BOT_NAMES[bot_k]
 			bot_k += 1
@@ -148,7 +181,7 @@ func _track_progress(r: Dictionary) -> void:
 
 func _player_finished() -> void:
 	var place := _finish_order.size()
-	var prize: int = PRIZES[place - 1]
+	var prize: int = level(stars).prizes[place - 1]
 	state = State.DONE
 	_t = 0.0
 	hud.show_toast("Platz %d!  +%s" % [place, SaveGame.fmt_money(prize)], 4.0)
@@ -174,7 +207,7 @@ func _update_hud() -> void:
 			me = k
 	var pl: Dictionary = list[me]
 	var lap := clampi(pl.lap, 1, LAPS)
-	var t := "RENNEN  ·  Runde %d/%d  ·  Platz %d/%d" % [lap, LAPS, me + 1, list.size()]
+	var t := "RENNEN  ·  %s  ·  Runde %d/%d  ·  Platz %d/%d" % [stars_text(stars), lap, LAPS, me + 1, list.size()]
 	hud.set_race_text(t)
 
 

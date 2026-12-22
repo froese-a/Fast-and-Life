@@ -15,7 +15,7 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 **Phase 2 (neu):**
 - **Downtown Las Vegas** (erfundene Version) nördlich der Rennstrecke: Straßenraster mit Hochhäusern, Neon, Kasino-Schriftzügen und Palmen. Eine Zubringerstraße verbindet Stadt und Rennstrecke.
 - **Verkehr und Ampeln:** KI-Autos, Taxis und Stretch-Limos fahren auf ihrer Spur, halten an roten Ampeln, biegen ab und halten Abstand.
-- **Rennen gegen Bots:** am grünen Ring vor der Ziellinie starten. 3 Runden gegen 5 Bots, Startgeld 200 $, Preisgeld nach Platz (5.000 $ für den Sieg).
+- **Rennen gegen Bots:** am grünen Ring vor der Ziellinie starten. 3 Runden gegen 5 Bots, vorher wählst du **1 bis 5 Sterne**. Mehr Sterne heißt schnellere Gegner (ab 4 Sternen mit Tuning), mehr Startgeld (50 bis 1.000 $) und mehr Preisgeld (1.500 bis 20.000 $ für den Sieg).
 - **Geld und Autokauf:** Startkapital 3.000 $ mit einem Pico Città (Kleinwagen). Im Autohaus „Sunset Motors“ (blauer Ring in der Stadt) gibt es 4 erfundene Autos bis zum Vortex Apex für 140.000 $. Neue Bestzeit auf der Strecke bringt 250 $.
 - **Minikarte** mit Strecke, Stadt, Zielen und deinem Auto. Der Spielstand wird im Browser gespeichert.
 
@@ -121,7 +121,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/clothes_ui.gd` | Laden Neon Threads: Hemden und Fähigkeiten |
 | `scripts/skills.gd` | Fähigkeiten der Figur: Gesundheit, Ausdauer, Polizeiaufmerksamkeit |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |
-| `scripts/race.gd` | Rennen gegen Bots |
+| `scripts/race.gd` | Rennen gegen Bots, Schwierigkeit und Preisgeld für 1 bis 5 Sterne |
+| `scripts/race_ui.gd` | Auswahl der Sterne vor dem Rennen |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
@@ -153,6 +154,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/bridge_test.gd` | Test: auf einer Brücke kein Rauswurf aus dem Auto und kein Schwimmen |
+| `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |
 | `tests/face_cam_test.gd` | Test: zu Fuß dreht sich die Figur beim Loslaufen in Kamerarichtung |

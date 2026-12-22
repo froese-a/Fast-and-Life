@@ -18,6 +18,7 @@ var owned: Array = ["pico"]
 var current := "pico"
 var best_lap := -1.0
 var races_won := 0
+var race_stars := Race.DEFAULT_STARS   ## zuletzt gewählte Sterne im Rennen
 # Phase 3
 var stvo_on := false            ## Regelfahren nach StVO an/aus
 var points := 0                 ## Punkte in "Flensburg"
@@ -46,6 +47,7 @@ func load_game() -> void:
 	owned = cfg.get_value("player", "owned", ["pico"])
 	current = cfg.get_value("player", "current", "pico")
 	races_won = cfg.get_value("player", "races_won", 0)
+	race_stars = clampi(cfg.get_value("player", "race_stars", Race.DEFAULT_STARS), 1, Race.LEVELS.size())
 	best_lap = cfg.get_value("laps", "best", -1.0)
 	stvo_on = cfg.get_value("stvo", "on", false)
 	points = cfg.get_value("stvo", "points", 0)
@@ -76,6 +78,7 @@ func save_game() -> void:
 	cfg.set_value("player", "owned", owned)
 	cfg.set_value("player", "current", current)
 	cfg.set_value("player", "races_won", races_won)
+	cfg.set_value("player", "race_stars", race_stars)
 	cfg.set_value("laps", "best", best_lap)
 	cfg.set_value("stvo", "on", stvo_on)
 	cfg.set_value("stvo", "points", points)

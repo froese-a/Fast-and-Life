@@ -472,7 +472,7 @@ func _process(_delta: float) -> void:
 			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
 			_steal_target = null
 			if not busy and (on_foot or absf(car.speed_kmh) < 4.0):
-				_steal_target = crime.parked_near(p)
+				_steal_target = _best_parked(p, 7.5)
 				if _steal_target:
 					_zone = "steal"
 			if fuel.near(p) and car.fuel_enabled and not on_foot:
@@ -1208,23 +1208,64 @@ func ui_blocked() -> bool:
 func _door_candidate() -> Dictionary:
 	var p := avatar.global_position
 	var busy := crime.wanted > 0
-	# Fahrendes Auto mit Fahrer (Stadtverkehr)
+	# Alle Autos in Reichweite sammeln und das beste nehmen: das, dessen Karosserie am
+	# nächsten ist und vor dem man steht (nicht einfach das erste in der Liste)
+	var cands: Array = []
 	if traffic and not busy:
 		for tc in traffic.cars:
 			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
-				return {"type": "traffic", "node": tc}
+				cands.append({"type": "traffic", "node": tc})
 	if on_foot:
 		if boats:
 			var rb := boats.rental_near(p, 6.5)
 			if rb:
 				return {"type": "boat", "node": rb}
 		if car.global_position.distance_to(p) < 5.0:
-			return {"type": "own", "node": car}
+			cands.append({"type": "own", "node": car})
 		if not busy:
-			var pc := crime.parked_near(p)
-			if pc and pc.global_position.distance_to(p) < 5.0:
-				return {"type": "parked", "node": pc}
-	return {}
+			var pc := _best_parked(p, 5.0)
+			if pc:
+				cands.append({"type": "parked", "node": pc})
+	var best := {}
+	var best_score := INF
+	for c: Dictionary in cands:
+		var sc := _door_score(c.node, p)
+		if c.type == "own":
+			sc -= 0.3   # bei Gleichstand lieber ins eigene Auto
+		if sc < best_score:
+			best_score = sc
+			best = c
+	return best
+
+
+## Das geparkte Auto (bis max_d Meter), vor dem man am ehesten steht
+func _best_parked(p: Vector3, max_d: float) -> Car:
+	var best: Car = null
+	var best_score := INF
+	for pc: Car in crime.parked:
+		if is_instance_valid(pc) and pc.global_position.distance_to(p) < max_d:
+			var sc := _door_score(pc, p)
+			if sc < best_score:
+				best_score = sc
+				best = pc
+	return best
+
+
+## Wie gut passt ein Auto zum Einsteigen: Abstand zur Karosserie (nicht zur Mitte, die bei
+## langen Autos weit weg ist) plus ein Aufschlag, wenn es nicht vor der Figur steht
+func _door_score(n: Node3D, p: Vector3) -> float:
+	var l := n.global_transform.affine_inverse() * p
+	var dx := maxf(absf(l.x) - 0.95, 0.0)
+	var dz := maxf(absf(l.z) - 2.2, 0.0)
+	var d := sqrt(dx * dx + dz * dz)
+	if on_foot and walker != null:
+		var to := n.global_position - p
+		to.y = 0.0
+		var fwd := walker.global_basis.z
+		fwd.y = 0.0
+		if to.length() > 0.01 and fwd.length() > 0.01:
+			d += (1.0 - to.normalized().dot(fwd.normalized())) * 0.9
+	return d
 
 
 var _flashlight_on := false
@@ -1304,8 +1345,44 @@ func _update_car_water(delta: float) -> void:
 		car.linear_damp = 0.0
 
 
+var _door_marker: MeshInstance3D
+var _marker_t := 0.0
+
+
+## Zu Fuß: kleiner Pfeil über dem Auto, in das man mit dem Knopf einsteigt
+func _show_door_marker(cand: Dictionary) -> void:
+	var n: Node3D = cand.get("node") if on_foot else null
+	if n == null or not is_instance_valid(n):
+		if _door_marker:
+			_door_marker.visible = false
+		return
+	if _door_marker == null:
+		_door_marker = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.32
+		cm.bottom_radius = 0.0
+		cm.height = 0.55
+		cm.radial_segments = 4
+		cm.rings = 1
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.85, 0.2)
+		m.no_depth_test = true
+		m.render_priority = 2
+		cm.material = m
+		_door_marker.mesh = cm
+		_door_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_door_marker)
+	_marker_t += get_process_delta_time()
+	_door_marker.visible = true
+	_door_marker.global_position = n.global_position + Vector3.UP * (2.5 + sin(_marker_t * 4.0) * 0.12)
+	_door_marker.rotation = Vector3(0.0, _marker_t * 2.0, 0.0)
+
+
 func _update_door() -> void:
 	if riding:
+		if _door_marker:
+			_door_marker.visible = false
 		hud.set_door(true, "Aus dem Boot springen")
 		if Input.is_action_just_pressed("door"):
 			_exit_boat()
@@ -1313,8 +1390,10 @@ func _update_door() -> void:
 	hud.set_climb(on_foot and walker != null and walker.can_climb)
 	if race.is_active() or ui_blocked() or interior != null:
 		hud.set_door(false)
+		_show_door_marker({})
 		return
 	var cand := _door_candidate()
+	_show_door_marker(cand)
 	if not cand.is_empty():
 		var label := "Einsteigen"
 		if cand.type == "traffic":

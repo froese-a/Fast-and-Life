@@ -1683,6 +1683,8 @@ func _update_person_health(delta: float) -> void:
 		person_health = minf(person_health + PERSON_REGEN * delta, 100.0)
 	if hud.minimap:
 		hud.minimap.car_health = 1.0 - clampf(car.damage / 100.0, 0.0, 1.0) if car else 1.0
+		if riding is Aircraft:
+			hud.minimap.car_health = clampf(riding.hull / 100.0, 0.0, 1.0)
 		hud.minimap.person_health = person_health / 100.0
 
 

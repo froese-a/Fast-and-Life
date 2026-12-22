@@ -28,6 +28,7 @@ var airborne := false
 var crashed := false
 var altitude := 0.0           ## Höhe über Boden oder Wasser
 var stall_kmh := 0.0
+var hull := 100.0             ## Zustand in Prozent, sinkt wenn der Polizei-Heli dich rammt
 var body: StaticBody3D
 
 var _hull: Node3D
@@ -130,6 +131,7 @@ func set_player(on: bool) -> void:
 func reset_home() -> void:
 	global_transform = home
 	crashed = false
+	hull = 100.0
 	visible = true
 	throttle = 0.0
 	speed = 0.0
@@ -413,6 +415,20 @@ func _fly_heli(stick: Vector2, up: float, delta: float) -> void:
 			airborne = false
 	else:
 		_warn(linear_velocity, delta)
+
+
+## Gerammt: wegstoßen und beschädigen, beim dritten Treffer stürzt man ab
+func take_hit(dir: Vector3) -> void:
+	hull -= 34.0
+	if hull <= 0.0:
+		_crash()
+		return
+	speed *= 0.6
+	linear_velocity += dir * 12.0
+	_vy = -4.0
+	_gamma -= 0.2
+	_side_tilt = signf(dir.dot(global_basis.x)) * 1.0
+	_roll = clampf(_roll + _side_tilt * 0.6, -1.3, 1.3)
 
 
 func _crash() -> void:

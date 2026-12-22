@@ -910,13 +910,16 @@ func _on_hit(_body: Node) -> void:
 		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel)
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
-		var add := minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune)
-		damage = minf(damage + add, 100.0)
-		_update_damage_look()
-		damaged.emit(add)
-		if damage >= 100.0 and not exploded:
-			exploded = true
-			explode.emit()
+		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune))
+
+
+func take_damage(add: float) -> void:
+	damage = minf(damage + add, 100.0)
+	_update_damage_look()
+	damaged.emit(add)
+	if damage >= 100.0 and not exploded:
+		exploded = true
+		explode.emit()
 
 
 func _update_damage_look() -> void:

@@ -258,6 +258,10 @@ func _draw_top() -> void:
 			if is_instance_valid(cop):
 				var cpos: Vector3 = cop.global_position
 				_edge_dot(c, Vector2(cpos.x, cpos.z), Color(0.2, 0.4, 1) if blue else Color(1, 0.2, 0.2), 5.0)
+		if crime.heli.active:
+			var hp: Vector3 = crime.heli.global_position
+			_edge_dot(c, Vector2(hp.x, hp.z), Color(1, 1, 1), 9.0)
+			_edge_dot(c, Vector2(hp.x, hp.z), Color(0.2, 0.4, 1) if blue else Color(1, 0.2, 0.2), 6.5)
 	# Leben: Ring um die Karte. Linke Hälfte = Auto (grün), rechte Hälfte = Figur (rot).
 	# Beide füllen sich von unten nach oben und werden mit Schaden leerer.
 	var rr := rad - 3.0

@@ -73,13 +73,17 @@ func _process(delta: float) -> void:
 	_show_timer -= delta
 	if _show_timer > 0.0 or main == null or main.avatar == null:
 		return
-	_show_timer = 0.5
+	_show_timer = 0.25
 	var p: Vector3 = main.avatar.global_position
+	var simple_from := CarLod.distance(18.0, 35.0, 60.0)
 	for c in parked:
 		if is_instance_valid(c):
-			var show: bool = c.global_position.distance_to(p) < PARKED_SHOW
+			var d: float = c.global_position.distance_to(p)
+			var show := d < PARKED_SHOW
 			if c.visible != show:
 				c.visible = show
+			if show:
+				c.set_simple(d > simple_from)
 
 
 # ---------------------------------------------------------------- Geparkte Autos
@@ -147,6 +151,7 @@ static func car_value(id: String) -> int:
 func steal(target: Car, alarm_triggered: bool) -> void:
 	parked.erase(target)
 	target.visible = true
+	target.set_simple(false)
 	target.set_idle(false)
 	own_car = main.car
 	stolen_car = target

@@ -20,3 +20,5 @@ Modelle von **Daniel Zhabotinsky** (https://sketchfab.com/DanielZhabotinsky).
   Meshes je Material zusammengefasst, Texturen verkleinert, Räder als eigene Teile. Skript: `tools/build_concept_car.gd`.
 
 Die übrigen Modelle in diesem Ordner sind aus dem Kenney Car Kit (CC0), siehe `License.txt`.
+
+Die Dateien in `simple/` sind vereinfachte Fassungen dieser Modelle (erzeugt mit `tools/bake_simple_cars.gd`) und stehen unter denselben Lizenzen wie ihre Vorlagen.

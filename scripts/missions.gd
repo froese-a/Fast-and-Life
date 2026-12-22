@@ -16,7 +16,7 @@ extends Node3D
 signal changed                      ## Fortschritt oder Mission hat sich geändert
 signal rewarded(r: Dictionary)      ## Belohnung bekommen (Münz-Effekt im HUD)
 signal failed                        ## Mission gescheitert
-signal jumped(meters: float)         ## Sprung mit dem Auto gelandet (Weite fürs HUD)
+signal jumped(meters: float, pay: int)   ## Sprung mit dem Auto gelandet (Weite und Geld fürs HUD)
 
 const STORY_COLOR := Color(1.0, 0.78, 0.2)
 const JOB_COLOR := Color(0.3, 0.85, 1.0)
@@ -56,6 +56,15 @@ const DAILY := [
 	["jump", "stunt", "Spring %s mal mit dem Auto durch die Luft", 2, 5, 1, 160, "jump"],
 	["jump_m", "stunt", "Spring mit dem Auto insgesamt %s m weit", 50, 150, 25, 9, "jump"],
 	["jump_far", "stunt", "Schaffe einen Sprung über %s m", 15, 35, 5, 35, "jump"],
+	["bike_km", "bike", "Fahre %s km Motorrad", 2, 6, 1, 200, "bike"],
+	["bike_jump", "bike", "Spring %s mal mit dem Motorrad", 2, 4, 1, 220, "bike"],
+	["jetski_km", "water", "Fahre %s km Jetski", 1, 3, 1, 400, "boat"],
+	["fly_km", "air", "Fliege %s km mit einem Flugzeug oder Hubschrauber", 3, 10, 1, 150, "plane"],
+	["heli_km", "air", "Fliege %s km mit dem Hubschrauber", 2, 5, 1, 260, "heli"],
+	["jet_speed", "air", "Fliege mit dem Kampfjet schneller als %s km/h", 300, 450, 50, 2.5, "plane"],
+	["landing", "air", "Lande %s mal ein Flugzeug oder einen Hubschrauber", 1, 3, 1, 450, "plane"],
+	["sea_landing", "air", "Lande mit dem Wasserflugzeug auf dem Wasser", 1, 1, 1, 900, "plane"],
+	["parachute", "air", "Spring %s mal mit dem Fallschirm ab", 1, 2, 1, 600, "parachute"],
 	["ped_hit", "chaos", "Fahr %s Fußgänger an", 2, 6, 1, 150, "ped"],
 	["ped_hit_fast", "chaos", "Fahr einen Fußgänger mit über %s km/h an", 40, 80, 10, 12, "ped"],
 	["top_speed", "stunt", "Erreiche %s km/h", 120, 180, 20, 4, "speed"],
@@ -65,7 +74,10 @@ const DAILY := [
 	["mission", "mission", "Schließe %s Aufträge ab (Kurier, Taxi oder Mission)", 1, 2, 1, 450, "mission"],
 ]
 ## Einheit der Tagesaufgaben, die in Metern zählen (Fortschritt wird in km angegeben)
-const KM_TASKS := ["drive_km", "clean_km", "stvo_km", "stolen_km", "boat_km", "sand_km"]
+const KM_TASKS := ["drive_km", "clean_km", "stvo_km", "stolen_km", "boat_km", "sand_km", "bike_km", "jetski_km", "fly_km", "heli_km"]
+## Geld für Sprünge mit Fahrzeugen: so viel pro Meter (ab 5 m), Motorrad gibt mehr
+const JUMP_PAY_PER_M := 10.0
+const JUMP_PAY_BIKE := 1.5
 
 ## Geschichte: Missionen nacheinander. at/to: ["node", i, j], ["building", kind], ["mine"], ["race"], ["lake", n]
 const STORY := [
@@ -96,9 +108,25 @@ const STORY := [
 	{"id": "s_boat", "title": "Bootsrennen am See", "giver": "Bootsverleih", "type": "boat", "icon": "boat",
 		"desc": "Steig in das Leihboot und fahr durch alle Bojen, bevor die Zeit abläuft.",
 		"at": ["lake", 1], "lake": 1, "reward": {"money": 2500, "coupon": {"kind": "dealer", "pct": 15}}},
+	{"id": "s_bike", "title": "Motorrad-Kurier", "giver": "Sunset Motors", "type": "courier", "icon": "bike",
+		"desc": "Eilige Ersatzteile quer durch die Stadt. Zählt nur, wenn du mit einem Motorrad ankommst.",
+		"at": ["building", "dealer"], "to": ["node", 12, 7], "bike": true, "time_bonus": 0.8,
+		"reward": {"money": 2400, "paint": "ice"}},
+	{"id": "s_jetski", "title": "Jetski-Slalom", "giver": "Hafen am Ostsee", "type": "boat", "icon": "boat",
+		"desc": "Schnapp dir am Hafen einen Jetski und fahr durch alle Bojen auf dem Ostsee.",
+		"at": ["site", "harbor"], "lake": 0, "craft": "jetski", "reward": {"money": 2600, "glow": "purple"}},
 	{"id": "s_vip", "title": "VIP zur Rennstrecke", "giver": "Royal Limousines", "type": "taxi", "icon": "taxi",
 		"desc": "Ein Star will zur Rennstrecke. Keine Kratzer, sonst steigt er aus.",
 		"at": ["node", 6, 7], "to": ["race"], "no_damage": true, "reward": {"money": 3000, "glow": "pink"}},
+	{"id": "s_heli", "title": "Rundflug über Vegas", "giver": "Flughafen Las Vegas", "type": "air", "icon": "heli",
+		"desc": "Nimm am Flughafen einen Hubschrauber und flieg durch alle Ringe über der Stadt.",
+		"at": ["site", "airport"], "craft": "heli", "limit": 240.0, "reward": {"money": 3500, "glow": "white"}},
+	{"id": "s_skydive", "title": "Fallschirmsprung", "giver": "Flughafen Las Vegas", "type": "skydive", "icon": "parachute",
+		"desc": "Flieg über 120 m hoch, spring ab und lande mit dem Fallschirm im gelben Kreis.",
+		"at": ["site", "airport"], "reward": {"money": 3800, "paint": "violet"}},
+	{"id": "s_seaplane", "title": "Wasserlandung", "giver": "Hafen am Ostsee", "type": "seaplane", "icon": "plane",
+		"desc": "Starte mit dem Wasserflugzeug am Hafen und lande auf dem Stadtsee.",
+		"at": ["site", "harbor"], "lake": 1, "reward": {"money": 4000, "coupon": {"kind": "dealer", "pct": 20}}},
 	{"id": "s_casino", "title": "Glückssträhne", "giver": "Golden Dune Casino", "type": "casino", "icon": "casino",
 		"desc": "Gewinne 1.500 $ im Kasino. Verluste zählen dagegen.",
 		"at": ["node", 4, 5], "amount": 1500, "reward": {"money": 4000, "paint": "lime"}},
@@ -153,6 +181,9 @@ var _prev_savings := 0.0
 var _driven := {}             ## Auto -> Meter heute (für "verschiedene Autos")
 var _off_ride := 0.0          ## Bootsrennen: Zeit außerhalb des Boots
 var _takeoff := Vector3.ZERO  ## Absprungstelle des Autos
+var _prev_craft: Aircraft
+var _prev_airborne := false
+var _prev_chute := false
 
 
 func _ready() -> void:
@@ -451,6 +482,11 @@ func _place(at: Array, road: bool) -> Vector3:
 			return p
 		"lake":
 			return _lake_shore(int(at[1]))
+		"site":
+			# Flughafen oder Hafen: direkt am Gelände, nicht auf der nächsten Straße
+			p = main._building_pos(at[1])
+			p.y = maxf(Terrain.height(p.x, p.z), 0.0) + (Harbor.TOP if at[1] == "harbor" else 0.0)
+			return p
 		"random":
 			p = _random_city_spot(main.avatar.global_position)
 	if road:
@@ -591,7 +627,7 @@ func _track(delta: float) -> void:
 	var av: Node3D = main.avatar
 	var p := av.global_position
 	var d := Vector2(p.x - _last_pos.x, p.z - _last_pos.z).length()
-	if av != _last_avatar or d > 120.0 * maxf(delta, 0.016) + 2.0:
+	if av != _last_avatar or d > 200.0 * maxf(delta, 0.016) + 2.0:
 		d = 0.0           # Umsteigen oder Versetzen zählt nicht
 	_last_avatar = av
 	_last_pos = p
@@ -610,6 +646,8 @@ func _track(delta: float) -> void:
 
 	if driving and d > 0.0:
 		_add("drive_km", d / 1000.0)
+		if car.is_bike:
+			_add("bike_km", d / 1000.0)
 		_clean_run += d
 		_set_max("clean_km", floorf(_clean_run / 100.0) / 10.0)
 		if save.stvo_on:
@@ -670,6 +708,27 @@ func _track(delta: float) -> void:
 	_climbing = climbing
 	if main.riding is Boat and d > 0.0:
 		_add("boat_km", d / 1000.0)
+		if main.riding is Jetski:
+			_add("jetski_km", d / 1000.0)
+	# Fliegen: Strecke in der Luft, Tempo, Landungen
+	var ac: Aircraft = main.riding as Aircraft
+	if ac and ac.airborne and d > 0.0:
+		_add("fly_km", d / 1000.0)
+		if ac.is_heli():
+			_add("heli_km", d / 1000.0)
+	if ac and ac.kind == "jet":
+		_set_max("jet_speed", absf(ac.speed_kmh))
+	if ac and ac == _prev_craft and _prev_airborne and not ac.airborne and not ac.crashed:
+		_add("landing", 1)
+		if ac.kind == "seaplane" and ac._on_water:
+			_add("sea_landing", 1)
+	_prev_craft = ac
+	_prev_airborne = ac != null and ac.airborne
+	# Fallschirm geht auf
+	var chute: bool = w != null and w.parachute
+	if chute and not _prev_chute:
+		_add("parachute", 1)
+	_prev_chute = chute
 
 	# Orte und Bergwerk
 	var nb: Dictionary = main._near_building
@@ -758,8 +817,15 @@ func _on_jump(meters: float) -> void:
 	if meters > float(q.get("best_jump", 0.0)):
 		q["best_jump"] = meters
 		_dirty = true
+	if main.car.is_bike:
+		_add("bike_jump", 1)
 	if meters >= 5.0:
-		jumped.emit(meters)
+		# Geld für den Sprung, je weiter desto mehr
+		var pay := int(round(meters * JUMP_PAY_PER_M * (JUMP_PAY_BIKE if main.car.is_bike else 1.0) / 10.0)) * 10
+		Rewards.grant(save, {"money": pay})
+		_dirty = true
+		main.hud.set_money(save.money)
+		jumped.emit(meters, pay)
 	if active.get("type", "") == "jump" and meters >= float(active.meters):
 		_complete()
 
@@ -837,9 +903,12 @@ func accept(g: Dictionary) -> void:
 			_prev_wanted = int(d.stars)
 		"boat":
 			active["limit"] = 110.0
-			var rb := _nearest_rental()
-			if rb:
-				_set_target(rb.global_position, false)
+			if d.get("craft", "") == "jetski":
+				_set_target(main.harbor.jetski_spots[0].pos, false)
+			else:
+				var rb := _nearest_rental()
+				if rb:
+					_set_target(rb.global_position, false)
 		"casino":
 			active["won"] = 0
 			_set_target(_place(["building", "casino"], true))
@@ -847,6 +916,11 @@ func accept(g: Dictionary) -> void:
 			_set_target(main.race_zone)
 		"jump":
 			_set_target(_place(["building", "stunt"], true))
+		"air":
+			# erst einsteigen (Hubschrauber am Flughafen), dann durch die Ringe
+			active["limit"] = float(d.get("limit", 240.0))
+		"skydive", "seaplane":
+			pass
 		"chaos":
 			active["hits"] = 0
 	changed.emit()
@@ -873,7 +947,8 @@ func _update_active(delta: float) -> void:
 	var car: Car = main.car
 	match String(active.type):
 		"courier", "stvo":
-			if _arrived(p, active.dest):
+			var ok_vehicle: bool = not active.get("bike", false) or (car.is_bike and not main.on_foot and main.riding == null)
+			if _arrived(p, active.dest) and ok_vehicle:
 				_complete()
 			elif active.has("limit") and active.t > active.limit:
 				_fail()
@@ -913,6 +988,71 @@ func _update_active(delta: float) -> void:
 				_fail()
 		"jump":
 			active.t = 0.0
+		"air":
+			var ac2: Aircraft = main.riding as Aircraft
+			var right: bool = ac2 != null and (active.get("craft", "") != "heli" or ac2.is_heli())
+			if active.phase == 0:
+				active.t = 0.0
+				if right and ac2.airborne:
+					active.phase = 1
+					active["gates"] = _air_gates()
+					active["gate"] = 0
+					_set_air_target(active.gates[0])
+					changed.emit()
+			else:
+				if not right:
+					_off_ride += delta
+					if _off_ride > 6.0:
+						_fail()
+						return
+				else:
+					_off_ride = 0.0
+				var ag: Array = active.gates
+				if p.distance_to(ag[active.gate]) < 16.0:
+					active.gate = int(active.gate) + 1
+					_add_coin_fx()
+					if active.gate >= ag.size():
+						_complete()
+						return
+					_set_air_target(ag[active.gate])
+				if active.t > active.limit:
+					_fail()
+		"skydive":
+			active.t = 0.0
+			var ac3: Aircraft = main.riding as Aircraft
+			var w2: Walker = main.walker
+			if active.phase == 0:
+				if ac3 and ac3.altitude > 120.0:
+					active.phase = 1
+					var spot := _place(["building", "stunt"], false)
+					active["dest"] = spot
+					_set_target(spot, false)
+					changed.emit()
+			elif active.phase == 1:
+				if w2 and w2.parachute:
+					active.phase = 2
+			elif active.phase == 2:
+				if w2 == null or not w2.parachute:
+					# gelandet: im Kreis?
+					if w2 and Vector2(p.x, p.z).distance_to(Vector2(active.dest.x, active.dest.z)) < 40.0:
+						_complete()
+					else:
+						_fail()
+		"seaplane":
+			active.t = 0.0
+			var ac4: Aircraft = main.riding as Aircraft
+			if active.phase == 0:
+				if ac4 and ac4.kind == "seaplane" and ac4.airborne:
+					active.phase = 1
+					var l: Array = Terrain.LAKES[int(active.lake)]
+					var c: Vector2 = l[0]
+					active["dest"] = Vector3(c.x, Terrain.WATER_Y, c.y)
+					_set_target(active.dest, false)
+					changed.emit()
+			elif ac4 and ac4.kind == "seaplane" and not ac4.airborne and ac4._on_water:
+				var l2: Array = Terrain.LAKES[int(active.lake)]
+				if Vector2(p.x, p.z).distance_to(l2[0]) < float(l2[1]) + 10.0:
+					_complete()
 		"theft":
 			active.t = 0.0
 			if main.crime.stolen_car == null and fmod(Time.get_ticks_msec() / 1000.0, 3.0) < delta:
@@ -922,7 +1062,7 @@ func _update_active(delta: float) -> void:
 		"boat":
 			if active.phase == 0:
 				active.t = 0.0
-				if main.riding is Boat:
+				if main.riding is Boat and (active.get("craft", "") != "jetski" or main.riding is Jetski):
 					active.phase = 1
 					active["gates"] = _boat_gates(int(active.lake), main.riding.global_position)
 					active["gate"] = 0
@@ -959,7 +1099,7 @@ func time_left() -> float:
 		return -1.0
 	if String(active.type) == "taxi" and active.phase == 0:
 		return -1.0
-	if String(active.type) == "boat" and active.phase == 0:
+	if String(active.type) in ["boat", "air"] and active.phase == 0:
 		return -1.0
 	return maxf(0.0, float(active.limit) - float(active.t))
 
@@ -1085,6 +1225,45 @@ func _boat_gates(n: int, from: Vector3) -> Array:
 	if out.is_empty():
 		out.append(Vector3(c.x, Terrain.WATER_Y, c.y))
 	return out
+
+
+## Ringe in der Luft über der Stadt (Rundflug)
+func _air_gates() -> Array:
+	var out := []
+	var pts := [[3, 2], [7, 1], [11, 3], [10, 6], [5, 6], [2, 4]]
+	for k in pts.size():
+		var q: Vector3 = main.city.node_pos(pts[k][0], pts[k][1])
+		out.append(Vector3(q.x, 55.0 + (k % 3) * 15.0, q.z))
+	return out
+
+
+## Ring in der Luft als Ziel (senkrecht, zum Durchfliegen)
+func _set_air_target(pos: Vector3) -> void:
+	_clear_target()
+	var root := Node3D.new()
+	var solid := StandardMaterial3D.new()
+	solid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	solid.albedo_color = TARGET_COLOR
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 11.0
+	tm.outer_radius = 12.5
+	tm.rings = 48
+	tm.material = solid
+	ring.mesh = tm
+	ring.rotation.x = PI / 2.0
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	add_child(root)
+	root.global_position = pos
+	# Ring schaut zum Spieler, damit man gut hindurchfliegen kann
+	var from: Vector3 = main.avatar.global_position
+	from.y = pos.y
+	if from.distance_to(pos) > 1.0:
+		root.look_at(from, Vector3.UP)
+	_target_node = root
+	_target_marker = {"pos": pos, "color": TARGET_COLOR, "name": "Auftragsziel"}
+	main.markers.append(_target_marker)
 
 
 func _add_coin_fx() -> void:

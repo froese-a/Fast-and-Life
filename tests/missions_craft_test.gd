@@ -7,6 +7,8 @@ var frame := 0
 var fails := []
 var heli: Aircraft
 var gate_i := 0
+var land_wait := 0
+var land_check := 0
 
 
 func _initialize() -> void:
@@ -24,6 +26,15 @@ func _story(id: String) -> Dictionary:
 
 func _process(_d: float) -> bool:
 	frame += 1
+	# Fallschirm: warten, bis die Figur gelandet ist (unabhängig von der Bildrate, höchstens 15 s)
+	if land_wait > 0 and (not main.walker.parachute or frame > land_wait):
+		land_wait = 0
+		land_check = frame + 10     # Missionen kurz rechnen lassen
+	if land_check > 0 and frame >= land_check:
+		land_check = 0
+		_check_landing()
+		frame = 600
+		return false
 	match frame:
 		10:
 			main.hud._help.visible = false
@@ -95,16 +106,19 @@ func _process(_d: float) -> bool:
 				fails.append("Fallschirm-Aufgabe zählt nicht")
 			var dest: Vector3 = m.active.get("dest", Vector3.ZERO)
 			main.walker.global_position = dest + Vector3(5, 3, 0)
-		530:
-			if not m.active.is_empty():
-				fails.append("Fallschirmsprung nicht geschafft: Fallschirm %s, Abstand %.0f" % [main.walker.parachute,
-					Vector2(main.walker.global_position.x, main.walker.global_position.z).distance_to(Vector2(m.active.dest.x, m.active.dest.z)) if m.active.has("dest") else -1.0])
-			if not Rewards.has_paint(main.save, "violet"):
-				fails.append("Sonderlack Nachtviolett fehlt")
-			# Landung zählt
-			m._prev_craft = heli
-			m._prev_airborne = true
-		540:
+			land_wait = frame + int(15.0 * Engine.physics_ticks_per_second)
+		610:
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()
 	return false
+
+
+func _check_landing() -> void:
+		if not m.active.is_empty():
+			fails.append("Fallschirmsprung nicht geschafft: Fallschirm %s, Abstand %.0f" % [main.walker.parachute,
+				Vector2(main.walker.global_position.x, main.walker.global_position.z).distance_to(Vector2(m.active.dest.x, m.active.dest.z)) if m.active.has("dest") else -1.0])
+		if not Rewards.has_paint(main.save, "violet"):
+			fails.append("Sonderlack Nachtviolett fehlt")
+		# Landung zählt
+		m._prev_craft = heli
+		m._prev_airborne = true

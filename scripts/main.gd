@@ -59,6 +59,7 @@ var world_map: WorldMap
 var markers: Array = []
 var missions: Missions
 var missions_ui: MissionsUI
+var race_ui: RaceUI
 var pause_question: PauseQuestion
 var _giver := {}
 
@@ -619,7 +620,7 @@ func _process(_delta: float) -> void:
 		var gcol := Missions.STORY_COLOR if String(gd.id).begins_with("s_") else Missions.JOB_COLOR
 		hud.set_banner(String(gd.title), missions.giver_subtitle(_giver), gcol, true, "Annehmen", "", String(gd.icon))
 	elif _zone == "race":
-		hud.set_banner("Rennstrecke", "3 Runden gegen 5 Bots  ·  Startgeld %s" % SaveGame.fmt_money(Race.ENTRY_FEE), Color(0.3, 1, 0.4), true, "Starten", "", "race")
+		hud.set_banner("Rennstrecke", "1 bis 5 Sterne  ·  Startgeld ab %s" % SaveGame.fmt_money(Race.level(1).fee), Color(0.3, 1, 0.4), true, "Auswählen", "", "race")
 	elif not _near_building.is_empty() and _near_building.get("on_map", false):
 		var b := _near_building
 		hud.set_banner(b.name, _building_subtitle(b), b.color, _zone != "", "Betreten", b.get("model", ""), _zone)
@@ -627,7 +628,7 @@ func _process(_delta: float) -> void:
 		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":
 		if _zone == "race":
-			_start_race()
+			_open_race()
 		elif _zone == "garage":
 			_open_garage()
 		elif _zone == "home":
@@ -809,18 +810,50 @@ func _close_map() -> void:
 	car.controls_enabled = true
 
 
-func _start_race() -> void:
+## Auswahl vor dem Rennen: 1 bis 5 Sterne
+func _open_race() -> void:
+	if ui_blocked() or not _race_allowed():
+		return
+	car.controls_enabled = false
+	hud.set_banner("")
+	race_ui = RaceUI.new()
+	race_ui.save = save
+	race_ui.start_requested.connect(func(stars: int):
+		_close_race()
+		_start_race(stars))
+	race_ui.closed.connect(_close_race)
+	add_child(race_ui)
+	hud.visible = false
+
+
+func _close_race() -> void:
+	if race_ui:
+		race_ui.queue_free()
+		race_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
+func _race_allowed() -> bool:
 	if crime.stolen_car != null or crime.wanted > 0:
 		hud.show_toast("Mit geklautem Auto oder Fahndung kein Rennen!", 2.5)
+		return false
+	return true
+
+
+func _start_race(stars := Race.DEFAULT_STARS) -> void:
+	if not _race_allowed():
 		return
-	if save.money < Race.ENTRY_FEE:
+	var fee: int = Race.level(stars).fee
+	if save.money < fee:
 		hud.show_toast("Zu wenig Geld für das Startgeld", 2.5)
 		return
-	save.money -= Race.ENTRY_FEE
+	save.money -= fee
+	save.race_stars = stars
 	save.save_game()
 	hud.set_money(save.money)
 	_lap_running = false
-	race.start()
+	race.start(stars)
 	hud.set_banner("")
 
 
@@ -1332,7 +1365,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

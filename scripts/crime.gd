@@ -10,7 +10,8 @@ extends Node3D
 
 signal message(text: String, col: Color)
 
-const PARKED_COUNT := 36
+const CURB_COUNT := 16          ## geparkte Autos am Straßenrand
+const LOT_FILL := 0.6           ## so voll sind die Parkplätze (Anteil der Stellplätze)
 const LOSE_DIST := 95.0
 const BUST_DIST := 7.5
 
@@ -37,8 +38,17 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	for k in PARKED_COUNT:
-		_spawn_parked()
+	# Parkplätze gut gefüllt: zufällige Stellplätze belegen
+	var slots := city.parking_slots.duplicate()
+	for k in range(slots.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, k)
+		var tmp = slots[k]
+		slots[k] = slots[j]
+		slots[j] = tmp
+	for k in roundi(slots.size() * LOT_FILL):
+		_place_parked(slots[k].pos, slots[k].dir)
+	for k in CURB_COUNT:
+		_spawn_curb()
 
 
 const PARKED_SHOW := 230.0      ## geparkte Autos weiter weg werden nicht gezeichnet
@@ -61,9 +71,9 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- Geparkte Autos
 
+## Ersatz für ein geklautes Auto: meist auf einen Parkplatz, sonst an den Straßenrand
 func _spawn_parked() -> void:
-	# Etwa die Hälfte der Autos steht auf den Parkplätzen der Stadt
-	if not city.parking_slots.is_empty() and _rng.randf() < 0.55:
+	if not city.parking_slots.is_empty() and _rng.randf() < 0.8:
 		for attempt in 12:
 			var slot: Dictionary = city.parking_slots[_rng.randi() % city.parking_slots.size()]
 			var free_slot := true
@@ -74,7 +84,11 @@ func _spawn_parked() -> void:
 				continue
 			_place_parked(slot.pos, slot.dir)
 			return
-	# Am Straßenrand zwischen zwei Kreuzungen
+	_spawn_curb()
+
+
+## Am Straßenrand zwischen zwei Kreuzungen
+func _spawn_curb() -> void:
 	for attempt in 20:
 		var spot: Dictionary = city.random_curb_spot(_rng)
 		if spot.is_empty():

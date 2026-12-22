@@ -188,6 +188,60 @@ static func _lamp_collect(n: Node, xf: Transform3D, tris: Dictionary, norms: Dic
 		_lamp_collect(c, t, tris, norms, boxes)
 
 
+static var _pickup_cache := {}
+
+## Macht aus einem realistischen Modell einen Pickup: alles hinter dem Fahrerhaus (z < cut)
+## oberhalb der Gürtellinie (y > belt) fällt weg, die Karosserie darunter wird zur Ladefläche.
+## Rückgabe: {"belt", "cut", "top"} in Modell-Koordinaten (top = Dachhöhe am Schnitt).
+static func make_pickup(scene: Node3D, path: String, belt: float, cut: float, depth: float) -> Dictionary:
+	var key := "%s#%s#%s#%s" % [path, belt, cut, depth]
+	if not _pickup_cache.has(key):
+		# Innenraum hinter dem Fahrerhaus (Sitze usw.) fällt auch weg, die Außenwände bleiben
+		var box := aabb(scene)
+		var cx := box.get_center().x
+		var inner := box.size.x * 0.5 - 0.2
+		var floor_y := belt - depth
+		var z_end := box.position.z + 0.2
+		var meshes := {}
+		var top := belt
+		for mi in scene.find_children("*", "MeshInstance3D", true, false):
+			if String(mi.name).begins_with("wheel") or String(mi.get_parent().name).begins_with("wheel"):
+				continue
+			var out := ArrayMesh.new()
+			for si in mi.mesh.get_surface_count():
+				var arr: Array = mi.mesh.surface_get_arrays(si)
+				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				if idx.is_empty():
+					idx = PackedInt32Array(range(verts.size()))
+				var keep := PackedInt32Array()
+				for i in range(0, idx.size() - 2, 3):
+					var a := verts[idx[i]]
+					var b := verts[idx[i + 1]]
+					var c := verts[idx[i + 2]]
+					var cen := (a + b + c) / 3.0
+					if cen.z < cut and maxf(a.y, maxf(b.y, c.y)) > belt:
+						continue
+					if cen.z < cut - 0.05 and cen.z > z_end and absf(cen.x - cx) < inner and cen.y > floor_y:
+						continue
+					if absf(cen.z - cut) < 0.25:
+						top = maxf(top, maxf(a.y, maxf(b.y, c.y)))
+					keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
+				if keep.is_empty():
+					continue
+				arr[Mesh.ARRAY_INDEX] = keep
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				out.surface_set_material(out.get_surface_count() - 1, mi.mesh.surface_get_material(si))
+			meshes[str(scene.get_path_to(mi))] = out
+		_pickup_cache[key] = {"meshes": meshes, "info": {"belt": belt, "cut": cut, "top": top}}
+	var e: Dictionary = _pickup_cache[key]
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var rel := str(scene.get_path_to(mi))
+		if e.meshes.has(rel):
+			mi.mesh = e.meshes[rel]
+	return e.info
+
+
 static var _profile_cache := {}
 
 ## Umriss der Karosserie ohne Räder (Modell-Koordinaten):

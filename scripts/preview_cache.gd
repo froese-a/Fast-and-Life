@@ -6,11 +6,11 @@ extends Node
 var _cache := {}
 
 
-## paint: Lackfarbe (Alpha 0 = Farbe aus dem Modell)
-func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0)) -> Texture2D:
+## paint: Lackfarbe (Alpha 0 = Farbe aus dem Modell). pickup: Werte aus CarData, um das Modell zum Pickup zu machen
+func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup := {}) -> Texture2D:
 	if path == "":
 		return null
-	var key := "%s@%s@%s" % [path, dist, paint.to_html()]
+	var key := "%s@%s@%s@%s" % [path, dist, paint.to_html(), str(pickup)]
 	if _cache.has(key):
 		return _cache[key]
 	var vp := SubViewport.new()
@@ -21,6 +21,8 @@ func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0)) -> Textu
 	add_child(vp)
 	var model: Node3D = load(path).instantiate()
 	vp.add_child(model)
+	if not pickup.is_empty() and CarModel.is_real(model):
+		CarModel.make_pickup(model, path, pickup.belt, pickup.cut, float(pickup.get("depth", 0.35)))
 	if paint.a > 0.0 and CarModel.is_real(model):
 		CarModel.real_paint(model, paint)
 	var box := CarModel.aabb(model)

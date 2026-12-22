@@ -1,17 +1,10 @@
 class_name Boat
-extends Node3D
+extends Ride
 ## Motorboot. Fährt nur auf Wasser (an flachem Ufer prallt es ab).
 ## kind: "rental" (Leihboot für den Spieler), "civil" (fährt allein), "police" (Polizeiboot).
 
 var kind := "rental"
 var color := Color(0.9, 0.9, 0.95)
-var is_player := false
-var speed := 0.0              ## m/s entlang der Fahrtrichtung
-var speed_kmh := 0.0
-var linear_velocity := Vector3.ZERO
-var reverse_mode := false
-var gear := 0
-var main: Node3D
 ## Steuerung für Boote ohne Spieler
 var ai_gas := 0.0
 var ai_steer := 0.0
@@ -24,10 +17,27 @@ var _light_r: MeshInstance3D
 var _light_b: MeshInstance3D
 var _person: Node3D
 
-const GAS := 11.0
+var steer_now := 0.0
+## Fahrwerte (Jetskis haben andere)
+var gas_force := 11.0
+var drag_lin := 0.35
+var drag_sq := 0.012
+var turn := 1.15
+var bow := 2.6               ## Abstand Mitte bis Bug
+var half_width := 0.9
+var lean := 0.03             ## Kurvenneigung
+var pitch_max := 0.09        ## Bug hoch bei Tempo
+var float_y := 0.12          ## Höhe über der Wasseroberfläche
 const BRAKE := 7.0
-const LENGTH := 2.6          ## Abstand Mitte bis Bug
 const SINK_MIN := 0.7        ## Wasser muss mindestens so tief sein
+
+
+func enter_label() -> String:
+	return "Boot nehmen"
+
+
+func exit_label() -> String:
+	return "Aus dem Boot springen"
 
 
 func _ready() -> void:
@@ -124,18 +134,22 @@ func _build() -> void:
 func set_player(on: bool) -> void:
 	is_player = on
 	if on and _person == null:
-		_person = PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
-		_person.position = Vector3(0.0, 0.42, -0.35)
+		_person = _make_person()
 		_hull.add_child(_person)
-		PersonModel.animate(_person, 0.0, 0.0)
 	if _person:
 		_person.visible = on
 	ai_gas = 0.0
 	ai_steer = 0.0
 
 
+func _make_person() -> Node3D:
+	var p := PersonModel.build(GameSettings.shirt_color(), Color(0.15, 0.15, 0.2))
+	p.position = Vector3(0.0, 0.42, -0.35)
+	return p
+
+
 func depth_at(p: Vector3) -> float:
-	return Terrain.depth(p.x, p.z)
+	return Terrain.boat_depth(p.x, p.z)
 
 
 func _physics_process(delta: float) -> void:
@@ -150,27 +164,26 @@ func _physics_process(delta: float) -> void:
 		if not blocked:
 			gas = Input.get_action_strength("gas")
 			brake = Input.get_action_strength("brake")
-			steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
-			if GameSettings.steer_mode == "wheel" and main != null and main.hud != null:
-				steer = clampf(steer + main.hud.wheel.value, -1.0, 1.0)
+			steer = steer_input()
 	elif gas < 0.0:
 		brake = -gas
 		gas = 0.0
-	var thrust := gas * GAS - brake * BRAKE
-	var drag := 0.35 * speed + 0.012 * speed * absf(speed)
+	var thrust := gas * gas_force - brake * BRAKE
+	var drag := drag_lin * speed + drag_sq * speed * absf(speed)
 	speed += (thrust - drag) * delta
 	reverse_mode = speed < -0.5
+	steer_now = lerpf(steer_now, steer, 1.0 - exp(-delta * 8.0))
 	var turn_f := clampf(speed / 5.0, -1.0, 1.0)
-	var yaw_rate := steer * 1.15 * turn_f
+	var yaw_rate := steer * turn * turn_f
 	rotation.y += yaw_rate * delta
 	var fwd := global_basis.z
 	# Seitlich rutscht das Boot ein bisschen (Drift)
 	var want := fwd * speed
 	_vel = _vel.lerp(want, 1.0 - exp(-delta * 2.2))
 	var next := global_position + _vel * delta
-	var bow := next + fwd * LENGTH
-	var side := global_basis.x * 0.9
-	if depth_at(next) < SINK_MIN or depth_at(bow) < SINK_MIN or depth_at(next + side) < SINK_MIN or depth_at(next - side) < SINK_MIN:
+	var tip := next + fwd * bow
+	var side := global_basis.x * half_width
+	if depth_at(next) < SINK_MIN or depth_at(tip) < SINK_MIN or depth_at(next + side) < SINK_MIN or depth_at(next - side) < SINK_MIN:
 		# Ufer: abprallen
 		speed = -speed * 0.35
 		_vel = -_vel * 0.3
@@ -181,9 +194,9 @@ func _physics_process(delta: float) -> void:
 	linear_velocity = _vel
 	# Schwimmen: auf der Wasseroberfläche wippen, bei Tempo Bug hoch und Kurvenneigung
 	var bob := sin(_t * 1.7) * 0.04 + sin(_t * 2.9 + 1.0) * 0.025
-	global_position.y = Terrain.WATER_Y + 0.12 + bob
-	var pitch := -clampf(absf(speed) / 18.0, 0.0, 1.0) * 0.09 + sin(_t * 1.3) * 0.012
-	var roll := -yaw_rate * absf(speed) * 0.03 + sin(_t * 1.9) * 0.015
+	global_position.y = Terrain.WATER_Y + float_y + bob
+	var pitch := -clampf(absf(speed) / 18.0, 0.0, 1.0) * pitch_max + sin(_t * 1.3) * 0.012
+	var roll := -yaw_rate * absf(speed) * lean + sin(_t * 1.9) * 0.015
 	_hull.rotation = Vector3(pitch, 0.0, roll)
 	if _light_r:
 		var on := siren_on and fmod(_t, 0.5) < 0.25

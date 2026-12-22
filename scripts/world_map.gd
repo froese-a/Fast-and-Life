@@ -34,6 +34,7 @@ const KIND_TEXT := {
 	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Dein Autohaus",
 	"dealer": "Autohaus: Neuwagen", "hotel": "Hotel", "office": "Bürogebäude",
 	"parking": "Parkplatz", "park": "Park",
+	"airport": "Flughafen: Jets und Hubschrauber", "harbor": "Hafen: Jetskis, Boote, Wasserflugzeuge",
 }
 
 
@@ -483,7 +484,7 @@ func _draw_map() -> void:
 		_canvas.draw_arc(sp0, 14.0, 0, TAU, 24, Color(1, 1, 1), 3.0)
 	if boats:
 		for b in boats.list:
-			if is_instance_valid(b) and b.kind == "rental":
+			if is_instance_valid(b) and b.kind in ["rental", "jetski"]:
 				var bp := _to_screen(Vector2(b.global_position.x, b.global_position.z))
 				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0.4, 0.9, 1.0))
 				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.7), false, 2.0)

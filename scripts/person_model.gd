@@ -61,6 +61,26 @@ static func build_driver(size: Vector3, shirt: Color, variant := -1, seat := Vec
 	return p
 
 
+## Fahrer auf einem Motorrad oder Jetski. pose: {hip (Hüfte im Fahrzeug), lean (Oberkörper nach
+## vorn, rad), thigh, shin, arm, hand (Richtungen im Fahrzeug, vorn = +Z), spread, arm_in, hand_in}
+static func build_rider(pose: Dictionary, shirt: Color, variant := 0) -> Node3D:
+	var p := build(shirt, Color(0.12, 0.12, 0.16), Color(), variant)
+	var sc := 0.94
+	var tilt := Basis(Vector3.RIGHT, pose.lean)
+	p.transform = Transform3D(tilt.scaled(Vector3.ONE * sc), pose.hip - tilt * Vector3(0, 0.93 * sc, 0))
+	var sp := SitPose.attach(p)
+	var inv := tilt.inverse()
+	sp.thigh_dir = inv * (pose.thigh as Vector3)
+	sp.shin_dir = inv * (pose.shin as Vector3)
+	sp.upper_arm_dir = inv * (pose.arm as Vector3)
+	sp.lower_arm_dir = inv * (pose.hand as Vector3)
+	sp.arms_forward = 1.0
+	sp.leg_spread = pose.spread
+	sp.arm_in = pose.arm_in
+	sp.hand_in = pose.hand_in
+	return p
+
+
 ## phase wird nicht mehr gebraucht (die Animation läuft selbst), amount 0..1: Tempo
 static func animate(root: Node3D, _phase: float, amount: float) -> void:
 	var ap: AnimationPlayer = root.get_meta("anim", null)

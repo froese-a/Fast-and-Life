@@ -95,6 +95,16 @@ var _real_lamps := false        ## Blinker sind leuchtende Kopien der Modell-Leu
 var _mat_brake_on: StandardMaterial3D
 var _mat_brake_off: StandardMaterial3D
 var _upside_down_time := 0.0
+## Motorrad: vier unsichtbare Physik-Räder, sichtbar sind zwei. Das Modell hängt an _lean und legt
+## sich in die Kurve, der Lenker dreht sich mit.
+var is_bike := false
+var _lean: Node3D
+var _steer_node: Node3D
+var _steer_rest := Basis()
+var _bike_wheels: Array = []     ## [Radknoten, Radius]
+var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
+const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
+const KICKSTAND := 0.17          ## so schief steht es ohne Fahrer (rad, nach links)
 var _hl := 2.2
 var _hw := 0.93
 
@@ -116,6 +126,16 @@ func _ready() -> void:
 	grip_rear = m.grip_rear
 	grip_rear_handbrake = m.grip_rear * 0.52
 	mass = m.mass
+	is_bike = m.get("bike", false)
+	if is_bike:
+		_ms = mass / 1250.0
+		air_drag = 0.15 * engine_force_max / pow(top_speed_kmh / 3.6, 2.0)
+		offroad_drag *= _ms
+		linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE      # sonst bremst die Welt leichte Motorräder stark
+		handbrake_force *= _ms
+		reverse_top_kmh = 10.0
+		steer_max_slow = 0.55
+		steer_max_fast = 0.07
 	# Tuning anwenden
 	engine_force_max *= 1.0 + 0.12 * int(tune.get("power", 0))
 	top_speed_kmh *= 1.0 + 0.05 * int(tune.get("speed", 0))
@@ -242,11 +262,17 @@ func _build_body() -> void:
 	var scene: Node3D = load(CarModel.car_path(m.mesh, is_player or high_detail)).instantiate()
 	var real := CarModel.is_real(scene)
 	var box := CarModel.aabb(scene)
-	var sc: float = m.size.z / box.size.z
+	var sc: float = 1.0 if is_bike else m.size.z / box.size.z
 	_scale = sc
 	scene.scale = Vector3.ONE * sc
 	scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
-	add_child(scene)
+	if is_bike:
+		_lean = Node3D.new()
+		_lean.rotation.z = -KICKSTAND
+		add_child(_lean)
+		_lean.add_child(scene)
+	else:
+		add_child(scene)
 	_model = scene
 	_hl = box.size.z * sc * 0.5
 	_hw = box.size.x * sc * 0.5
@@ -490,7 +516,68 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	return mi
 
 
+## Motorrad: Physik-Räder links und rechts neben den sichtbaren Rädern
+func _build_bike_wheels() -> void:
+	_steer_node = _model.find_child("steer", true, false)
+	_steer_rest = _steer_node.basis
+	for n in ["wheel-front", "wheel-rear"]:
+		var wn := _model.find_child(n, true, false) as Node3D
+		var front: bool = n == "wheel-front"
+		var at: Vector3 = _model.position + ((_steer_node.transform * wn.position) if front else wn.position)
+		var r := at.y
+		_bike_wheels.append([wn, r, wn.basis])
+		for side in [1.0, -1.0]:
+			var w := VehicleWheel3D.new()
+			w.position = Vector3(side * BIKE_TRACK, at.y + 0.1, at.z)
+			w.wheel_radius = r
+			w.wheel_rest_length = 0.16 + _lift
+			w.suspension_travel = _susp.travel + 0.06
+			w.suspension_stiffness = _susp.stiff
+			w.suspension_max_force = 30000.0
+			w.damping_compression = _susp.comp
+			w.damping_relaxation = _susp.rel
+			w.wheel_roll_influence = 0.0
+			w.use_as_steering = front
+			w.use_as_traction = not front
+			w.wheel_friction_slip = grip_front if front else grip_rear
+			add_child(w)
+			(front_wheels if front else rear_wheels).append(w)
+
+
+## Motorrad aufrecht halten (der Fahrer balanciert), in der Luft auch die Nase
+func _balance() -> void:
+	var f := global_basis.z
+	var r := global_basis.x
+	var err := global_basis.y.cross(Vector3.UP)
+	var acc := f * (err.dot(f) * 160.0 - angular_velocity.dot(f) * 22.0)
+	if not rear_wheels[0].is_in_contact() and not front_wheels[0].is_in_contact():
+		acc += r * (err.dot(r) * 6.0 - angular_velocity.dot(r) * 3.0)
+	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
+
+
+## Schräglage, Lenker, drehende Räder und Federweg des sichtbaren Motorrads
+func _update_bike_look(delta: float) -> void:
+	var v := linear_velocity.dot(global_basis.z)
+	var tilt := KICKSTAND
+	if driver != null or absf(v) > 1.0:
+		tilt = clampf(atan(v * angular_velocity.y / 9.81), -0.85, 0.85)
+	_lean.rotation.z = lerp_angle(_lean.rotation.z, -tilt, 1.0 - exp(-delta * 7.0))
+	_steer_node.basis = _steer_rest * Basis(Vector3.UP, _steer * 0.9)
+	for e in _bike_wheels:
+		e[2] = e[2] * Basis(Vector3.RIGHT, v * delta / float(e[1]))
+		(e[0] as Node3D).basis = (e[2] as Basis).orthonormalized()
+	if freeze:
+		return
+	var yf: float = (front_wheels[0].position.y + front_wheels[1].position.y) * 0.5 - front_wheels[0].wheel_radius
+	var yr: float = (rear_wheels[0].position.y + rear_wheels[1].position.y) * 0.5 - rear_wheels[0].wheel_radius
+	_lean.position.y = lerpf(_lean.position.y, (yf + yr) * 0.5, 1.0 - exp(-delta * 25.0))
+	_lean.rotation.x = -atan((yf - yr) / 1.45)
+
+
 func _build_wheels() -> void:
+	if is_bike:
+		_build_bike_wheels()
+		return
 	var sc := _scale
 	var radius := 0.3 * sc
 	var real := CarModel.is_real(_model)
@@ -691,7 +778,7 @@ func _physics_process(delta: float) -> void:
 
 	# Rollwiderstand, damit das Auto ohne Gas ausrollt
 	if gas < 0.05 and brake_in < 0.05 and speed < 2.0:
-		braking = maxf(braking, 4.0)
+		braking = maxf(braking, 4.0 * _ms)
 
 	var awd := front_wheels.size() > 0 and front_wheels[0].use_as_traction
 	for w in front_wheels:
@@ -727,7 +814,7 @@ func _physics_process(delta: float) -> void:
 	apply_central_force(drag)
 
 	# --- Abtrieb: mehr Halt bei hohem Tempo ---
-	apply_central_force(-global_basis.y * speed * speed * 1.2)
+	apply_central_force(-global_basis.y * speed * speed * 1.2 * _ms)
 
 	# --- Stabilitätshilfe: sanft gegen Dreher, außer mit Handbremse ---
 	if stability_assist > 0.0 and not handbrake and speed > 8.0:
@@ -736,6 +823,8 @@ func _physics_process(delta: float) -> void:
 		if slip > deg_to_rad(12.0) and slip < deg_to_rad(120.0):
 			angular_velocity.y *= 1.0 - clampf(stability_assist * delta, 0.0, 0.5)
 
+	if is_bike:
+		_balance()
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
 	_prev_vel = linear_velocity
@@ -845,6 +934,8 @@ func _process(delta: float) -> void:
 		_set_glow_color(Rewards.glow_color("rainbow", Time.get_ticks_msec() / 1000.0))
 	_update_smoke()
 	_update_calipers()
+	if is_bike:
+		_update_bike_look(delta)
 	_blink_time += delta
 	var on := fmod(_blink_time, 0.8) < 0.4
 	var lit_l := on and (blinker == -1 or blinker == 2)
@@ -888,7 +979,10 @@ func set_driver(on: bool, shirt := Color(0.2, 0.3, 0.6), variant := -1) -> void:
 	if driver and is_instance_valid(driver):
 		driver.queue_free()
 	driver = null
-	if on:
+	if on and is_bike:
+		driver = PersonModel.build_rider(CarModel.rider_pose(CarData.get_model(model_id).mesh), shirt, variant)
+		_lean.add_child(driver)
+	elif on:
 		driver = PersonModel.build_driver(Vector3(_hw * 2.0, _height, _hl * 2.0), shirt, variant, CarModel.driver_seat(CarData.get_model(model_id).mesh))
 		add_child(driver)
 

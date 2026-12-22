@@ -10,6 +10,9 @@ var shin_dir := Vector3(0.0, -1.0, 0.12)     ## Richtung Knie -> Knöchel
 var arms_forward := 0.0                      ## 0 = Arme hängen, 1 = Hände nach vorn (Tisch, Lenkrad)
 var upper_arm_dir := Vector3(0.0, -0.55, 0.85)
 var lower_arm_dir := Vector3(0.0, 0.1, 1.0)
+var leg_spread := 0.06       ## Knie nach außen (Motorrad: mehr)
+var arm_in := 0.12           ## Ellbogen nach innen (negativ = nach außen, breiter Lenker)
+var hand_in := 0.25          ## Hände nach innen (negativ = nach außen)
 
 var _legs := []   # [Oberschenkel, Unterschenkel, Fuß, Länge Oberschenkel, Länge Unterschenkel]
 var _arms := []   # [Oberarm, Unterarm, Handgelenk, Länge Oberarm, Länge Unterarm]
@@ -47,7 +50,7 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	for e in _legs:
 		var side: float = signf(sk.get_bone_global_pose(e[0]).origin.x)
-		var td := Vector3(thigh_dir.x + side * 0.06, thigh_dir.y, thigh_dir.z).normalized()
+		var td := Vector3(thigh_dir.x + side * leg_spread, thigh_dir.y, thigh_dir.z).normalized()
 		var hip: Transform3D = sk.get_bone_global_pose(e[0])
 		var knee := hip.origin + td * float(e[3])
 		_aim(sk, e[0], hip, td, hip.origin)
@@ -64,12 +67,12 @@ func _process_modification() -> void:
 			var side: float = signf(sk.get_bone_global_pose(a[0]).origin.x)
 			var up: Transform3D = sk.get_bone_global_pose(a[0])
 			var hang: Vector3 = up.basis.y.normalized()
-			var ud := hang.lerp(Vector3(upper_arm_dir.x - side * 0.12, upper_arm_dir.y, upper_arm_dir.z).normalized(), arms_forward).normalized()
+			var ud := hang.lerp(Vector3(upper_arm_dir.x - side * arm_in, upper_arm_dir.y, upper_arm_dir.z).normalized(), arms_forward).normalized()
 			_aim(sk, a[0], up, ud, up.origin)
 			var elbow := up.origin + ud * float(a[3])
 			var lp2: Transform3D = sk.get_bone_global_pose(a[1])
 			var hang2: Vector3 = lp2.basis.y.normalized()
-			var ld := hang2.lerp(Vector3(lower_arm_dir.x - side * 0.25, lower_arm_dir.y, lower_arm_dir.z).normalized(), arms_forward).normalized()
+			var ld := hang2.lerp(Vector3(lower_arm_dir.x - side * hand_in, lower_arm_dir.y, lower_arm_dir.z).normalized(), arms_forward).normalized()
 			_aim(sk, a[1], lp2, ld, elbow)
 			var wp: Transform3D = sk.get_bone_global_pose(a[2])
 			wp.origin = elbow + ld * float(a[4])

@@ -668,7 +668,7 @@ func _track(delta: float) -> void:
 	if climbing and not _climbing:
 		_add("climb", 1)
 	_climbing = climbing
-	if main.riding != null and d > 0.0:
+	if main.riding is Boat and d > 0.0:
 		_add("boat_km", d / 1000.0)
 
 	# Orte und Bergwerk
@@ -921,14 +921,14 @@ func _update_active(delta: float) -> void:
 		"boat":
 			if active.phase == 0:
 				active.t = 0.0
-				if main.riding != null:
+				if main.riding is Boat:
 					active.phase = 1
 					active["gates"] = _boat_gates(int(active.lake), main.riding.global_position)
 					active["gate"] = 0
 					_set_target(active.gates[0], false)
 					changed.emit()
 			else:
-				if main.riding == null:
+				if not (main.riding is Boat):
 					_off_ride += delta
 					if _off_ride > 6.0:
 						_fail()

@@ -60,6 +60,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 16)
 	root.add_child(body)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(560, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)

@@ -103,6 +103,7 @@ func _ready() -> void:
 	_settings_box.add_theme_constant_override("separation", 10)
 	_settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_scroll = ScrollContainer.new()
+	DragScroll.attach(_settings_scroll)
 	_settings_scroll.custom_minimum_size = Vector2(0, 470)
 	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_settings_scroll.visible = false

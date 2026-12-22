@@ -67,6 +67,7 @@ func _ready() -> void:
 	close.pressed.connect(toggle)
 	head.add_child(close)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

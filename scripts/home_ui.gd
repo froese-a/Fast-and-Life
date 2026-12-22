@@ -83,6 +83,7 @@ func _ready() -> void:
 	left.add_theme_constant_override("separation", 8)
 	body.add_child(left)
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(scroll)

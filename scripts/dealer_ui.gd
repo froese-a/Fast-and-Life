@@ -71,6 +71,7 @@ func _ready() -> void:
 
 	# Links: Liste aller Autos
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.custom_minimum_size = Vector2(330, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

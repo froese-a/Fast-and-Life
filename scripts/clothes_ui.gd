@@ -119,6 +119,7 @@ func _ready() -> void:
 	left.add_child(_buy)
 	# Rechts: alle Hemden
 	var scroll := ScrollContainer.new()
+	DragScroll.attach(scroll)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
@@ -130,6 +131,7 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(_grid)
 	_skill_scroll = ScrollContainer.new()
+	DragScroll.attach(_skill_scroll)
 	_skill_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_skill_scroll.size_flags_stretch_ratio = 1.4
 	_skill_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

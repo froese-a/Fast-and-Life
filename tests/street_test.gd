@@ -35,7 +35,10 @@ func _process(_d: float) -> bool:
 			for p in peds.people:
 				if (p.node as Node3D).visible and (p.node as Node3D).global_position.distance_to(main.car.global_position) < Pedestrians.NEAR:
 					near += 1
-			_check(near >= Pedestrians.COUNT / 2, "Fußgänger laufen in deiner Nähe (%d)" % near)
+			var want := Pedestrians.wanted_count(main.car.global_position)
+			_check(near >= want / 2, "Fußgänger laufen in deiner Nähe (%d von %d)" % [near, want])
+			_check(Pedestrians.wanted_count(Vector3(City.DOWNTOWN.x, 0, City.DOWNTOWN.y)) > Pedestrians.wanted_count(Vector3(City.DOWNTOWN.x + 600, 0, City.DOWNTOWN.y)),
+				"In der Innenstadt mehr Fußgänger als am Rand")
 			var drivers := 0
 			for tc in main.traffic.cars:
 				if tc.driver != null:

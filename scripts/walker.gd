@@ -29,6 +29,7 @@ var _push_time := 0.0
 var swimming := false
 var riding: Node3D = null    ## sitzt in einem Boot
 var _swim_fast := false
+const FACE_CAM_SPEED := 7.0   ## rad/s: so schnell dreht sich die Figur zur Kamera
 const SWIM := 2.4
 const SWIM_FAST := 3.8
 const STAMINA_DRAIN := 0.2
@@ -66,6 +67,20 @@ func set_flashlight(on: bool) -> void:
 	flashlight_on = on
 	if _flashlight:
 		_flashlight.visible = on
+
+
+## Beim Loslaufen dreht sich die Figur dorthin, wohin die Kamera schaut (wenn man die
+## Kamera vorher gedreht hat). Die Kamera bleibt dabei stehen, nur die Figur dreht sich.
+func _face_camera(gas: float, delta: float) -> void:
+	var cam := get_viewport().get_camera_3d() as ChaseCamera
+	if cam == null or cam.target != self or cam.cockpit or gas < 0.05:
+		return
+	if absf(cam.look_yaw) < 0.03:
+		return
+	var turn := signf(cam.look_yaw) * minf(absf(cam.look_yaw), FACE_CAM_SPEED * delta)
+	rotation.y += turn
+	cam.look_yaw -= turn
+	cam.hold_view(turn)
 
 
 ## Neues Hemd anziehen (nach dem Kleiderladen)
@@ -133,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	if main != null and main.hud != null:
 		main.hud.set_stamina(stamina)
 	rotation.y += steer * TURN * delta
+	_face_camera(gas, delta)
 	var fwd := global_basis.z
 	var spd := WALK
 	if running:

@@ -23,6 +23,12 @@ var stamina := 1.0
 var _pause_btn: Button
 var phone: Phone      ## Handy mit Börsennachrichten
 signal pause_pressed
+signal flashlight_pressed     ## Aufklapp-Menü: Taschenlampe an/aus (zu Fuß)
+signal unstuck_pressed        ## Aufklapp-Menü: Auto wieder auf die Räder stellen
+var _menu_btn: Button
+var _menu_panel: PanelContainer
+var _menu_light: Button
+var _menu_unstuck: Button
 var _money: Label
 var _race: Label
 var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Tanken ...)
@@ -697,6 +703,7 @@ func _build_touch() -> void:
 	_pause_btn.add_theme_stylebox_override("pressed", psb)
 	_pause_btn.pressed.connect(func(): pause_pressed.emit())
 	add_child(_pause_btn)
+	_build_quick_menu(psb)
 	phone = Phone.new()
 	add_child(phone)
 	for entry in [["left", "steer_left"], ["right", "steer_right"]]:
@@ -802,6 +809,9 @@ func _layout_minimap() -> void:
 	phone.position = Vector2(16 + d + 10, 20 + 70)
 	if missions_badge:
 		missions_badge.position = phone.position + Vector2(0, 70)
+	if _menu_btn:
+		_menu_btn.position = _pause_btn.position + Vector2(70, 0)
+		_menu_panel.position = _menu_btn.position + Vector2(0, 70)
 	minimap.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	minimap.offset_left = 16
 	minimap.offset_right = 16 + d
@@ -882,6 +892,7 @@ func set_door(show: bool, text := "") -> void:
 ## Zu Fuß: Tacho, Gang und Tankanzeige ausblenden
 func set_on_foot(on: bool) -> void:
 	_on_foot = on
+	_update_quick_menu()
 	for k in ["gas", "brake"]:
 		_touch_buttons[k].visible = not on
 	for k in ["bl", "hz", "br", "lights"]:
@@ -986,3 +997,73 @@ func _make_door_icon(size: int, pressed: bool) -> ImageTexture:
 				col = Color(0.3, 0.3, 0.33, 0.95)
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
+
+
+# ---------------------------------------------------------------- Aufklapp-Menü
+
+## Runder Knopf neben der Pause: klappt ein kleines Menü auf
+## (zu Fuß: Taschenlampe, im Auto: Auto wieder auf die Räder stellen)
+func _build_quick_menu(style: StyleBoxFlat) -> void:
+	_menu_btn = Button.new()
+	_menu_btn.text = "☰"
+	_menu_btn.focus_mode = Control.FOCUS_NONE
+	_menu_btn.add_theme_font_size_override("font_size", 28)
+	_menu_btn.size = Vector2(60, 60)
+	for st in ["normal", "hover", "pressed"]:
+		_menu_btn.add_theme_stylebox_override(st, style)
+	_menu_btn.pressed.connect(func():
+		_menu_panel.visible = not _menu_panel.visible
+		_update_quick_menu())
+	add_child(_menu_btn)
+	_menu_panel = PanelContainer.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.08, 0.08, 0.12, 0.85)
+	ps.border_color = Color(1, 1, 1, 0.35)
+	ps.set_border_width_all(2)
+	ps.set_corner_radius_all(14)
+	ps.set_content_margin_all(10)
+	_menu_panel.add_theme_stylebox_override("panel", ps)
+	_menu_panel.visible = false
+	add_child(_menu_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_menu_panel.add_child(v)
+	_menu_light = _quick_button("Taschenlampe an", func():
+		flashlight_pressed.emit())
+	v.add_child(_menu_light)
+	_menu_unstuck = _quick_button("Auto aufstellen", func():
+		_menu_panel.visible = false
+		unstuck_pressed.emit())
+	v.add_child(_menu_unstuck)
+	_update_quick_menu()
+
+
+func _quick_button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(230, 54)
+	b.add_theme_font_size_override("font_size", 20)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1, 1, 1, 0.1)
+	st.set_corner_radius_all(10)
+	b.add_theme_stylebox_override("normal", st)
+	b.add_theme_stylebox_override("hover", st)
+	var stp := st.duplicate() as StyleBoxFlat
+	stp.bg_color = Color(1, 1, 1, 0.25)
+	b.add_theme_stylebox_override("pressed", stp)
+	b.pressed.connect(cb)
+	return b
+
+
+func _update_quick_menu() -> void:
+	if _menu_light == null:
+		return
+	_menu_light.visible = _on_foot
+	_menu_unstuck.visible = not _on_foot
+
+
+## Text des Taschenlampen-Knopfs an den Zustand anpassen
+func set_flashlight(on: bool) -> void:
+	if _menu_light:
+		_menu_light.text = "Taschenlampe aus" if on else "Taschenlampe an"

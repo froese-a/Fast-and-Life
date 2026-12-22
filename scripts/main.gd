@@ -238,6 +238,8 @@ func _ready() -> void:
 	_update_lap_text()
 	hud.apply_steer_mode()
 	hud.pause_pressed.connect(_open_start_menu)
+	hud.flashlight_pressed.connect(_toggle_flashlight)
+	hud.unstuck_pressed.connect(_unstuck_car)
 	if not SaveGame.disabled or StartMenu.force:
 		_open_start_menu()
 
@@ -963,6 +965,9 @@ func _open_start_menu() -> void:
 	start_menu.play_practice.connect(_start_practice)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
+	start_menu.set_headlight_callback(func():
+		if car:
+			car.apply_headlight_brightness())
 	add_child(start_menu)
 	# Läuft eine Mission oder ein Auftrag: fragen, ob pausieren oder abbrechen (Tagesaufgaben nicht)
 	if missions and PauseQuestion.needed(missions):
@@ -1214,6 +1219,49 @@ func _door_candidate() -> Dictionary:
 	return {}
 
 
+var _flashlight_on := false
+
+
+## Aufklapp-Menü: Taschenlampe der Figur an/aus (bleibt beim Ein- und Aussteigen gemerkt)
+func _toggle_flashlight() -> void:
+	_flashlight_on = not _flashlight_on
+	if walker:
+		walker.set_flashlight(_flashlight_on)
+	hud.set_flashlight(_flashlight_on)
+
+
+## Aufklapp-Menü: Auto hängt fest oder liegt schief. Es wird an Ort und Stelle aufrecht auf
+## den Boden gestellt (Blickrichtung bleibt). Steckt es in einem Haus oder ist dort kein
+## Boden, kommt es auf die nächste Straße.
+func _unstuck_car() -> void:
+	if on_foot or car == null or riding:
+		return
+	var p := car.global_position
+	var fwd := car.global_basis.z
+	fwd.y = 0.0
+	if fwd.length() < 0.1:
+		fwd = Vector3(0, 0, 1)
+	fwd = fwd.normalized()
+	var ground := Terrain.height(p.x, p.z)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, maxf(p.y, ground) + 6.0, p.z), Vector3(p.x, ground - 3.0, p.z))
+	q.exclude = [car.get_rid()]
+	var hit := car.get_world_3d().direct_space_state.intersect_ray(q)
+	var y := ground
+	if not hit.is_empty():
+		y = hit.position.y
+	# Auf einem Dach oder in einem Haus: lieber auf die Straße (Brücken zählen nicht als Dach)
+	var on_roof := y > maxf(ground, 0.0) + 3.5 and not city.building_near(p, 0.5).is_empty()
+	var in_water := Terrain.depth(p.x, p.z) > 0.4 and y < Terrain.WATER_Y + 1.0
+	if on_roof or in_water:
+		var pose := nearest_road_pose(p)
+		car.place_at(pose.pos, pose.dir)
+		hud.show_toast("Auto auf die Straße gestellt.", 2.0)
+		return
+	car.place_at(Vector3(p.x, y, p.z), fwd)
+	car.angular_velocity = Vector3.ZERO
+	hud.show_toast("Auto wieder aufgestellt.", 2.0)
+
+
 ## Falls jemand doch durch die Welt fällt: zurück auf die nächste Straße
 func _rescue_from_void() -> void:
 	if avatar == null or not avatar.global_position.is_finite():
@@ -1356,6 +1404,7 @@ func _spawn_walker_beside(c: Car) -> void:
 	walker = Walker.new()
 	walker.main = self
 	add_child(walker)
+	walker.set_flashlight(_flashlight_on)
 	var side := c.global_basis.x
 	walker.global_transform = Transform3D(Basis(Vector3.UP, atan2(c.global_basis.z.x, c.global_basis.z.z)),
 		c.global_position + side * (c._hw + 0.9) + Vector3.UP * 0.3)

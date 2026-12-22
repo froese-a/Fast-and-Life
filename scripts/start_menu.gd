@@ -20,6 +20,8 @@ var _settings_scroll: ScrollContainer
 var _back_btn: Button
 var _cam_angle_label: Label
 var _cam_dist_label: Label
+var _headlight_label: Label
+var _on_headlight_changed: Callable
 var _car_label: Label
 var _sens_label: Label
 var _range_label: Label
@@ -201,6 +203,21 @@ func _build_settings() -> void:
 		_update_labels())
 	_settings_box.add_child(cd)
 
+	_headlight_label = _heading("")
+	_settings_box.add_child(_headlight_label)
+	var hl := HSlider.new()
+	hl.min_value = 0.25
+	hl.max_value = 2.0
+	hl.step = 0.05
+	hl.value = GameSettings.headlight
+	hl.custom_minimum_size = Vector2(0, 36)
+	hl.value_changed.connect(func(v: float):
+		GameSettings.headlight = v
+		_update_labels()
+		if _on_headlight_changed.is_valid():
+			_on_headlight_changed.call())
+	_settings_box.add_child(hl)
+
 	_settings_box.add_child(_heading("StVO-Modus (Tempolimits, Ampeln, Blinker)"))
 	_stvo_button = _button("", func():
 		save.stvo_on = not save.stvo_on
@@ -230,6 +247,10 @@ func _build_settings() -> void:
 	_update_labels()
 
 
+func set_headlight_callback(cb: Callable) -> void:
+	_on_headlight_changed = cb
+
+
 func set_nav_line_callback(cb: Callable) -> void:
 	_on_nav_line_changed = cb
 
@@ -249,6 +270,7 @@ func _update_labels() -> void:
 	_cam_angle_label.text = "Kamerawinkel:  %s  (%d %%)" % [tilt, int(round(GameSettings.cam_angle * 100.0))]
 	_cam_dist_label.text = "Kameraabstand:  %d %%" % int(round(GameSettings.cam_dist * 100.0))
 	_blink_button.text = "Angezeigt (im StVO-Modus immer)" if GameSettings.show_blinker else "Aus (im StVO-Modus automatisch da)"
+	_headlight_label.text = "Helligkeit der Scheinwerfer:  %d %%" % int(round(GameSettings.headlight * 100.0))
 	_navline_button.text = "An" if GameSettings.show_nav_line else "Aus (Route nur auf Minikarte und Karte)"
 	for m in _mode_buttons:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)

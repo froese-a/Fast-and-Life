@@ -4,7 +4,9 @@ extends Node3D
 ## Kreuzungen ab und weichen aus, wenn ein Auto auf sie zukommt.
 ## Nur in der Nähe des Spielers unterwegs (spart Rechenzeit auf dem Handy).
 
-const COUNT := 16
+const COUNT := 10            ## höchstens so viele, und das nur mitten in der Innenstadt
+const MIN_COUNT := 2         ## am Stadtrand so wenige
+const DENSE_RADIUS := 500.0  ## ab dieser Entfernung zur Innenstadt sind nur noch wenige unterwegs
 const NEAR := 95.0           ## weiter weg: Fußgänger wird neu in der Nähe platziert
 const ALWAYS_NEAR := 22.0    ## so nah läuft ein Fußgänger immer, auch hinter der Kamera
 const WALK_OFFSET := 9.2     ## Abstand des Gehwegs von der Straßenmitte
@@ -38,6 +40,16 @@ func _ready() -> void:
 		_place(p, true)
 
 
+## Wie belebt ist es hier? 1 = Innenstadt, 0.2 = Stadtrand
+static func density(pos: Vector3) -> float:
+	return clampf(1.0 - Vector2(pos.x, pos.z).distance_to(City.DOWNTOWN) / DENSE_RADIUS, 0.2, 1.0)
+
+
+## So viele Fußgänger sind rund um diesen Ort unterwegs (Innenstadt mehr, außen weniger)
+static func wanted_count(pos: Vector3) -> int:
+	return clampi(roundi(COUNT * density(pos)), MIN_COUNT, COUNT)
+
+
 ## Setzt einen Fußgänger auf ein zufälliges Gehwegstück in der Nähe des Spielers
 func _place(p: Dictionary, anywhere := false) -> void:
 	var center := player.global_position if player else city.nodes[0]
@@ -51,6 +63,9 @@ func _place(p: Dictionary, anywhere := false) -> void:
 		var pos := _walk_pos(ei, s, side, 0.0)
 		var d := pos.distance_to(Vector3(center.x, pos.y, center.z))
 		if d > NEAR - 10.0 or (not anywhere and d < 30.0):
+			continue
+		# Zur Innenstadt hin dichter, außen seltener
+		if _rng.randf() > density(pos) and t < 25:
 			continue
 		p.edge = ei
 		p.s = s
@@ -84,8 +99,18 @@ func _process(delta: float) -> void:
 	var threats := []
 	if main and main.car and not main.on_foot:
 		threats.append(main.car)
-	for p in people:
+	var wanted := wanted_count(center)
+	for k in people.size():
+		var p: Dictionary = people[k]
 		var n: Node3D = p.node
+		# Am Stadtrand sind weniger Leute unterwegs: die überzähligen verschwinden außer Sicht
+		if k >= wanted:
+			if p.has("pos") and p.get("down", 0.0) <= 0.0 and p.get("run", 0.0) <= 0.0 \
+					and (cam == null or not cam.is_position_in_frustum(p.pos + Vector3.UP)):
+				p.erase("pos")
+				n.visible = false
+			if not p.has("pos"):
+				continue
 		if not p.has("pos"):
 			if Engine.get_process_frames() % 15 == 0:
 				_place(p, true)

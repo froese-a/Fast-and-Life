@@ -14,7 +14,7 @@ const REAL_LITE := "res://assets/models/cars/concept_lite.glb"
 ## Alle anderen sind erfundene Alltagsautos aus OpenX Assets (assets/models/cars/real/).
 static func car_path(mesh: String, detail := true) -> String:
 	if mesh == "concept":
-		return REAL if detail else REAL_LITE
+		return REAL if detail and not Gfx.low else REAL_LITE
 	return "res://assets/models/cars/%s.glb" % mesh
 
 

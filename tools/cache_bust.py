@@ -5,7 +5,7 @@ Update lädt das Spiel sonst noch die alte index.pck. Dieses Skript hängt an al
 Spieldateien (index.js, index.pck, index.wasm ...) "?v=<Version>" an. Die Dateinamen
 bleiben gleich, nur die Adresse ändert sich, also holt der Browser die neue Datei.
 
-Aufruf: python3 tools/cache_bust.py build/web/index.html <version>
+Aufruf: python3 tools/cache_bust.py build/web/spiel.html <version>
 """
 import re
 import sys

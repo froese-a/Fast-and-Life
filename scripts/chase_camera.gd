@@ -23,7 +23,7 @@ const RETURN_DELAY_STANDING := 3.0
 func _ready() -> void:
 	fov = 70.0
 	near = 0.1
-	far = 1500.0
+	far = Gfx.view_distance(1500.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

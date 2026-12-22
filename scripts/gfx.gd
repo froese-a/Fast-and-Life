@@ -6,6 +6,8 @@ extends RefCounted
 
 const SURFACE_SHADER := preload("res://scripts/gfx_surface.gdshader")
 const BUILDING_SHADER := preload("res://scripts/gfx_building.gdshader")
+const SURFACE_SHADER_LOW := preload("res://scripts/gfx_surface_low.gdshader")
+const BUILDING_SHADER_LOW := preload("res://scripts/gfx_building_low.gdshader")
 const CITY_COLORMAP := "res://assets/models/city/Textures/colormap.png"
 
 static var _noise: ImageTexture
@@ -17,6 +19,23 @@ static var sky_mat: ProceduralSkyMaterial
 static var night := false
 
 const TIME_NAMES := ["Morgens", "Mittags", "Nachts"]
+
+## Einfache Grafik für schwächere Geräte. Gewählt wird sie auf der Startseite (web/index.html):
+## spiel.html?grafik=einfach. Ohne Browser: godot -- --grafik=einfach
+static var low := _read_low()
+const LOW_VIEW_DIST := 420.0      ## Sichtweite in Metern bei einfacher Grafik
+
+
+static func _read_low() -> bool:
+	if OS.has_feature("web"):
+		var choice: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('grafik') || ''", true)
+		return str(choice) == "einfach"
+	return OS.get_cmdline_user_args().has("--grafik=einfach")
+
+
+## Sichtweite einer Kamera in der Spielwelt
+static func view_distance(normal: float) -> float:
+	return minf(normal, LOW_VIEW_DIST) if low else normal
 
 
 ## Rausch-Textur (kachelbar) und passende Normalen, einmal pro Spiel erzeugt
@@ -42,7 +61,7 @@ static func noise_textures() -> Array:
 static func surface_material(vertex_color: bool, col := Color.WHITE, sand := false) -> ShaderMaterial:
 	var tx := noise_textures()
 	var m := ShaderMaterial.new()
-	m.shader = SURFACE_SHADER
+	m.shader = SURFACE_SHADER_LOW if low else SURFACE_SHADER
 	m.set_shader_parameter("use_vertex_color", vertex_color)
 	m.set_shader_parameter("albedo", col)
 	m.set_shader_parameter("sand", sand)
@@ -54,7 +73,7 @@ static func surface_material(vertex_color: bool, col := Color.WHITE, sand := fal
 static func _building_material(tex: Texture2D) -> ShaderMaterial:
 	if not _building_mats.has(tex):
 		var m := ShaderMaterial.new()
-		m.shader = BUILDING_SHADER
+		m.shader = BUILDING_SHADER_LOW if low else BUILDING_SHADER
 		m.set_shader_parameter("tex", tex)
 		m.set_shader_parameter("noise_tex", noise_textures()[0])
 		m.set_shader_parameter("night", 1.0 if night else 0.0)
@@ -131,7 +150,9 @@ static func build_environment(parent: Node) -> void:
 	parent.add_child(sun)
 	Gfx.sun = sun
 	apply_time(GameSettings.time_of_day)
-	if is_mobile():
+	if low:
+		_low_quality(parent, env, sun)
+	elif is_mobile():
 		_mobile_quality(parent, env, sun)
 
 
@@ -152,6 +173,25 @@ static func _mobile_quality(parent: Node, env: Environment, sun: DirectionalLigh
 	sun.directional_shadow_max_distance = 70.0
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	env.glow_enabled = false
+
+
+## Einfache Grafik: halbe Auflösung für das 3D-Bild (Anzeigen bleiben scharf), keine Schatten,
+## kein Nachleuchten, gröbere Modelle in der Ferne und kürzere Sicht, die im Dunst endet.
+static func _low_quality(parent: Node, env: Environment, sun: DirectionalLight3D) -> void:
+	var vp := parent.get_viewport()
+	if vp:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = 0.5
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.mesh_lod_threshold = 4.0
+	sun.shadow_enabled = false
+	env.glow_enabled = false
+	env.adjustment_enabled = false
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_depth_begin = LOW_VIEW_DIST * 0.4
+	env.fog_depth_end = LOW_VIEW_DIST * 0.95
+	env.fog_depth_curve = 1.0
 
 
 ## Tageszeit: 0 = morgens (tief stehende Sonne, warmes Licht), 1 = mittags (hoch, hell),

@@ -17,6 +17,7 @@ var wheel: SteeringWheel
 var joystick: Joystick
 var boat: Ride            ## Boot, Jetski oder Flugzeug, in dem man gerade sitzt
 var _flying := false
+var _passenger := false     ## Fahrgast im Taxi: nur Tacho und Tür, keine Fahrtasten
 var _on_foot := false
 var _climb_visible := false
 var _stamina_bar: Control
@@ -823,7 +824,7 @@ func apply_steer_mode() -> void:
 		wheel.visible = false
 		_touch_buttons["left"].visible = false
 		_touch_buttons["right"].visible = false
-	joystick.visible = (_on_foot or _flying) and _show_touch
+	joystick.visible = (_on_foot or _flying) and _show_touch and not _passenger
 
 
 func _layout_minimap() -> void:
@@ -908,18 +909,30 @@ func set_boat(on: bool) -> void:
 		_touch_buttons["handbrake"].visible = true
 
 
+## Als Fahrgast im Taxi: alles zum Fahren und Laufen weg, der Tacho bleibt
+func set_passenger(on: bool) -> void:
+	_passenger = on
+	set_on_foot(true)
+	_stamina_bar.visible = not on
+	_menu_btn.visible = not on
+	if on:
+		_menu_panel.visible = false
+	_speed.visible = on
+	_unit.visible = on
+
+
 func set_climb(on: bool) -> void:
 	_climb_visible = on
 
 
 ## Zu Fuß: Laufen oder Klettern an der Stelle der Handbremse
 func _update_foot_buttons() -> void:
-	var climb := _climb_visible and _on_foot
+	var climb := _climb_visible and _on_foot and not _passenger
 	# Nicht umschalten, solange gerade gelaufen wird (Finger liegt noch auf dem Knopf)
 	if climb and _run_icon.visible and _run_icon.button.is_pressed():
 		climb = false
 	_climb_icon.visible = climb
-	_run_icon.visible = _on_foot and not climb
+	_run_icon.visible = _on_foot and not climb and not _passenger
 
 
 func set_stamina(v: float) -> void:

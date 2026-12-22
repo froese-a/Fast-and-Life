@@ -222,6 +222,35 @@ func find_path(p: Vector3, q: Vector3) -> PackedVector3Array:
 	return out
 
 
+## Straßenentfernung (m) von p zu mehreren Punkten im Netz (aus _snap) in einem Durchgang.
+## Nicht erreichbar = INF.
+func road_distances(p: Vector3, snaps: Array) -> Array:
+	var sp := _snap(p)
+	var se: Dictionary = _gedges[sp.e]
+	var dist := {se.a: float(sp.s)}
+	dist[se.b] = minf(dist.get(se.b, INF), se.len - sp.s)
+	var open := {se.a: true, se.b: true}
+	while not open.is_empty():
+		var u := -1
+		for o in open:
+			if u < 0 or dist[o] < dist[u]:
+				u = o
+		open.erase(u)
+		for e in _adj[u]:
+			var nd: float = dist[u] + e[1]
+			if nd < dist.get(e[0], INF):
+				dist[e[0]] = nd
+				open[e[0]] = true
+	var out := []
+	for tp in snaps:
+		var te: Dictionary = _gedges[tp.e]
+		var d := minf(dist.get(te.a, INF) + tp.s, dist.get(te.b, INF) + te.len - tp.s)
+		if tp.e == sp.e:
+			d = minf(d, absf(tp.s - sp.s))
+		out.append(d)
+	return out
+
+
 func set_target(p: Vector3, name := "", radius := ARRIVE_DIST) -> void:
 	arrive_radius = radius
 	target = Vector3(p.x, 0, p.z)

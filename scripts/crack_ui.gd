@@ -9,6 +9,7 @@ const NEEDED := 3
 var hits := 0
 var alarm := false
 var car_name := ""
+var backdrop: Texture2D       ## Standbild der Spielszene (die 3D-Welt ist angehalten)
 
 var _bar: Control
 var _pos := 0.0
@@ -23,6 +24,15 @@ func _ready() -> void:
 	layer = 5
 	_rng.randomize()
 	_new_zone()
+	if backdrop:
+		var bg := TextureRect.new()
+		bg.texture = backdrop
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
+		bg.modulate = Color(0.55, 0.55, 0.6)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -57,7 +67,7 @@ func _ready() -> void:
 	now.text = "JETZT!"
 	now.custom_minimum_size = Vector2(360, 70)
 	now.add_theme_font_size_override("font_size", 28)
-	now.pressed.connect(_press)
+	now.button_down.connect(_press)   # schon beim Antippen, nicht erst beim Loslassen
 	row.add_child(now)
 	var cancel := Button.new()
 	cancel.text = "Abbrechen"
@@ -87,7 +97,12 @@ func _process(delta: float) -> void:
 		_pos = 0.0
 		_dir = 1.0
 	_bar.queue_redraw()
-	if Input.is_action_just_pressed("interact"):
+
+
+func _input(ev: InputEvent) -> void:
+	# Gleich beim Tastendruck prüfen (nicht erst im nächsten Bild)
+	if ev.is_action_pressed("interact") and not ev.is_echo():
+		get_viewport().set_input_as_handled()
 		_press()
 
 

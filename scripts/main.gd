@@ -713,14 +713,22 @@ func _open_crack() -> void:
 	crack_ui.finished.connect(func(ok, alarm):
 		crack_ui.queue_free()
 		crack_ui = null
+		get_tree().paused = false
+		get_viewport().disable_3d = false
 		hud.visible = true
 		car.controls_enabled = true
 		if ok:
 			crime.steal(target, alarm)
 		elif alarm:
 			crime.set_wanted(1))
-	add_child(crack_ui)
+	# Damit der Balken auch auf Tablets flüssig läuft: Welt anhalten und die 3D-Szene nicht
+	# mehr jedes Bild neu zeichnen. Ein Standbild der Szene bleibt als Hintergrund stehen.
 	hud.visible = false
+	crack_ui.backdrop = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	crack_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(crack_ui)
+	get_tree().paused = true
+	get_viewport().disable_3d = true
 
 
 func _building_subtitle(b: Dictionary) -> String:

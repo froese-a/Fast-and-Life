@@ -15,7 +15,8 @@ var _offroad: Label
 var _packs: Label
 var wheel: SteeringWheel
 var joystick: Joystick
-var boat: Boat
+var boat: Ride            ## Boot, Jetski oder Flugzeug, in dem man gerade sitzt
+var _flying := false
 var _on_foot := false
 var _climb_visible := false
 var _stamina_bar: Control
@@ -102,7 +103,12 @@ func _process(delta: float) -> void:
 		_help.visible = false
 	if car == null:
 		return
-	if boat != null:
+	if boat is Aircraft:
+		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
+		_gear.text = "%d m" % roundi(boat.altitude)
+		_gear.modulate = Color(0.6, 0.9, 1.0)
+		_fuel_gauge.queue_redraw()
+	elif boat != null:
 		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
 		_gear.text = "R" if boat.reverse_mode else "B"
 		_gear.modulate = Color(1, 0.55, 0.2) if boat.reverse_mode else Color(0.5, 0.85, 1)
@@ -177,7 +183,7 @@ func is_on_touch_control(pos: Vector2) -> bool:
 
 ## StVO-Anzeige: Tempolimit-Schild (0 = keins) und Punktestand
 func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
-	var show_blink := (GameSettings.show_blinker or on) and not _on_foot
+	var show_blink := (GameSettings.show_blinker or on) and not _on_foot and boat == null
 	for k in ["bl", "hz", "br", "lights"]:
 		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
@@ -280,6 +286,8 @@ func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter :
 
 func show_toast(text: String, seconds := 2.5, col := Color(1, 0.85, 0.3)) -> void:
 	_toast.add_theme_color_override("font_color", col)
+	# Lange Hinweise kleiner und auf zwei Zeilen, damit sie nicht über den Rand laufen
+	_toast.add_theme_font_size_override("font_size", 40 if text.length() < 36 else 28)
 	_toast.text = text
 	_toast_time = seconds
 	_toast.modulate.a = 1.0
@@ -387,6 +395,7 @@ func _build_labels() -> void:
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.offset_left = -400
 	_toast.offset_right = 400
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.offset_top = 170
 	_toast.offset_bottom = 230
 	_toast.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
@@ -562,6 +571,8 @@ Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste = rennen
+Flugzeug: W/S = Schub, Pfeil hoch/runter = steigen/sinken, A/D = Kurve
+Hubschrauber: W/S = steigen/sinken, Pfeile = fliegen und drehen
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten, Tanken usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
@@ -808,7 +819,11 @@ func apply_steer_mode() -> void:
 	wheel.visible = use_wheel
 	_touch_buttons["left"].visible = not use_wheel and not _on_foot
 	_touch_buttons["right"].visible = not use_wheel and not _on_foot
-	joystick.visible = _on_foot and _show_touch
+	if _flying:
+		wheel.visible = false
+		_touch_buttons["left"].visible = false
+		_touch_buttons["right"].visible = false
+	joystick.visible = (_on_foot or _flying) and _show_touch
 
 
 func _layout_minimap() -> void:
@@ -832,11 +847,49 @@ func _layout_minimap() -> void:
 
 ## Tankfüllung 0..1 (negativ = keine Anzeige)
 func set_fuel(frac: float) -> void:
+	if boat != null:
+		return
 	if absf(frac - _fuel_frac) < 0.002:
 		return
 	_fuel_frac = frac
-	_fuel_gauge.visible = frac >= 0.0
+	_fuel_gauge.visible = frac >= 0.0 and not _on_foot
 	_fuel_gauge.queue_redraw()
+
+
+## Im Flugzeug: Joystick links, die Pedale regeln den Schub (Hubschrauber: steigen und sinken).
+## Unter dem Tempo steht die Höhe, daneben der Schub.
+func set_flying(on: bool, heli := false) -> void:
+	_flying = on
+	_set_button_action("gas", "fly_gas" if on else "gas")
+	_set_button_action("brake", "fly_brake" if on else "brake")
+	var texts := {"gas": "▲" if heli else "+", "brake": "▼" if heli else "−"}
+	for k in texts:
+		var b: TouchScreenButton = _touch_buttons[k]
+		var l: Label = b.get_node_or_null("Zeichen")
+		if l == null:
+			l = _label(54, HORIZONTAL_ALIGNMENT_CENTER)
+			l.name = "Zeichen"
+			l.size = b.texture_normal.get_size()
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			b.add_child(l)
+		l.text = texts[k]
+		l.visible = on
+	if on:
+		set_boat(true)
+		_gear.visible = true
+		_fuel_gauge.visible = true
+		_menu_unstuck.visible = false
+	apply_steer_mode()
+
+
+## Aktion eines Touch-Knopfs wechseln, ohne dass die alte gedrückt hängen bleibt
+func _set_button_action(button: String, action: String) -> void:
+	var b: TouchScreenButton = _touch_buttons[button]
+	if b.action == action:
+		return
+	if b.is_pressed():
+		Input.action_release(b.action)
+	b.action = action
 
 
 ## Im Boot: Tacho und Pedale wie beim Auto (Joystick und Lauf-Knopf weg)
@@ -883,6 +936,15 @@ func _draw_stamina() -> void:
 
 func _draw_fuel() -> void:
 	var font := ThemeDB.fallback_font
+	if boat is Aircraft:
+		var heli: bool = boat.is_heli()
+		var cap := "STEIG" if heli else "SCHUB"
+		_fuel_gauge.draw_string_outline(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
+		_fuel_gauge.draw_string(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
+		var bar := Rect2(50, 8, 76, 14)
+		_fuel_gauge.draw_rect(bar.grow(2), Color(0, 0, 0, 0.6))
+		_fuel_gauge.draw_rect(Rect2(bar.position, Vector2(bar.size.x * boat.throttle, bar.size.y)), Color(0.4, 0.85, 1.0))
+		return
 	var low := _fuel_frac < 0.15
 	var blink := low and fmod(Time.get_ticks_msec() / 400.0, 2.0) < 1.0
 	_fuel_gauge.draw_string_outline(font, Vector2(0, 21), "TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0))
@@ -912,6 +974,7 @@ func set_on_foot(on: bool) -> void:
 	_stamina_bar.visible = on
 	if not on:
 		_climb_visible = false
+		_fuel_frac = -9.0      # Tankanzeige beim nächsten Wert wieder einblenden
 	_update_foot_buttons()
 	apply_steer_mode()
 	_speed.visible = not on

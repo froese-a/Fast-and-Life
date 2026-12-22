@@ -24,6 +24,16 @@ func _ready() -> void:
 	for rv in Terrain.RIVERS:
 		var pts: Array = rv[0]
 		_spawn("rental", _water_spot(pts[pts.size() / 2]), _colour())
+	# Jetskis: am Hafen, dazu einer auf jedem anderen See
+	if main != null and main.harbor != null:
+		for s in main.harbor.jetski_spots:
+			_spawn("jetski", s.pos, _colour()).rotation.y = s.yaw
+		for s in main.harbor.boat_spots:
+			_spawn("rental", s.pos, _colour()).rotation.y = s.yaw
+	for k in range(1, Terrain.LAKES.size()):
+		var jl: Array = Terrain.LAKES[k]
+		var jc: Vector2 = jl[0]
+		_spawn("jetski", _water_spot(jc + Vector2(-jl[1] * 0.5, 15.0)), _colour())
 	# Ausflugsboote und Polizeiboote
 	for k in 6:
 		var l: Array = Terrain.LAKES[k % Terrain.LAKES.size()]
@@ -45,13 +55,13 @@ func _water_spot(p: Vector2) -> Vector3:
 	for r in range(0, 200, 8):
 		for a in 12:
 			var q := p + Vector2(r, 0).rotated(a * TAU / 12.0)
-			if Terrain.depth(q.x, q.y) > 2.5:
+			if Terrain.boat_depth(q.x, q.y) > 2.5:
 				return Vector3(q.x, Terrain.WATER_Y, q.y)
 	return Vector3(p.x, Terrain.WATER_Y, p.y)
 
 
 func _spawn(kind: String, pos: Vector3, col: Color, extra := false) -> Boat:
-	var b := Boat.new()
+	var b: Boat = Jetski.new() if kind == "jetski" else Boat.new()
 	b.kind = kind
 	b.color = col
 	b.main = main
@@ -64,12 +74,12 @@ func _spawn(kind: String, pos: Vector3, col: Color, extra := false) -> Boat:
 	return b
 
 
-## Nächstes Leihboot in der Nähe (oder null)
+## Nächstes Leihboot oder Jetski in der Nähe (oder null)
 func rental_near(p: Vector3, r: float) -> Boat:
 	var best: Boat = null
 	var bd := r
 	for b in list:
-		if is_instance_valid(b) and b.kind == "rental" and not b.is_player:
+		if is_instance_valid(b) and b.kind in ["rental", "jetski"] and not b.is_player:
 			var d := b.global_position.distance_to(p)
 			if d < bd:
 				bd = d
@@ -105,7 +115,7 @@ func _clear(from: Vector3, ang: float, dist: float) -> bool:
 	var dir := Vector3(sin(ang), 0, cos(ang))
 	for k in [8.0, 16.0, dist]:
 		var q: Vector3 = from + dir * float(k)
-		if Terrain.depth(q.x, q.z) < 1.5:
+		if Terrain.boat_depth(q.x, q.z) < 1.5:
 			return false
 	return true
 

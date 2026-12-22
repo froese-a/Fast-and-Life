@@ -105,7 +105,8 @@ func update_activity() -> void:
 				or cam.is_position_in_frustum(c.global_position - c.global_basis.z * 2.5)
 		c.set_active(on, d < HIDE_FAR)
 		if d < HIDE_FAR:
-			c.set_simple(d > simple_from)
+			# Motorräder später: ohne Fahrer sähen sie seltsam aus
+			c.set_simple(d > (maxf(simple_from, 90.0) if CarData.is_bike(c.model_id) else simple_from))
 
 
 ## Ein Verkehrsauto wird angefahren: es wird zum echten Physik-Körper und fliegt weg
@@ -260,15 +261,18 @@ class TrafficCar extends AnimatableBody3D:
 
 	## Verkehrsautos: Modell, Grundfarbe ("" = Originalfarbe), Länge in Metern
 	const KINDS := [
-		["taxi", "", 4.4, 0.2, "t_taxi"],
-		["sedan", "e86147", 4.3, 0.2, "t_sedan"],
+		["taxi", "", 4.4, 0.17, "t_taxi"],
+		["sedan", "e86147", 4.3, 0.17, "t_sedan"],
 		["sedan-sports", "e6e6ef", 4.4, 0.12, "t_sports"],
 		["hatchback-sports", "5ac487", 4.2, 0.1, "t_hatch"],
-		["suv", "82879d", 4.6, 0.12, "t_suv"],
+		["suv", "82879d", 4.6, 0.1, "t_suv"],
 		["suv-luxury", "ffcf60", 5.0, 0.1, "t_suvl"],
 		["van", "658ed6", 4.8, 0.08, "t_van"],
 		["delivery", "", 5.4, 0.04, "t_delivery"],
 		["truck", "", 5.0, 0.04, "t_truck"],
+		["bike", "", 0.0, 0.03, "b_wasp"],
+		["bike", "", 0.0, 0.03, "b_drifter"],
+		["bike", "", 0.0, 0.02, "b_dune"],
 	]
 
 	func _build_visual(rng: RandomNumberGenerator) -> void:
@@ -282,7 +286,7 @@ class TrafficCar extends AnimatableBody3D:
 		model_id = kind[4]
 		var scene: Node3D = load(CarModel.car_path(CarData.get_model(kind[4]).mesh, false)).instantiate()
 		var box := CarModel.aabb(scene)
-		var sc: float = kind[2] / box.size.z
+		var sc: float = kind[2] / box.size.z if kind[2] > 0.0 else 1.0
 		scene.scale = Vector3.ONE * sc
 		scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
 		add_child(scene)
@@ -316,7 +320,12 @@ class TrafficCar extends AnimatableBody3D:
 		driver = null
 		if on:
 			var shirts := [Color(0.85, 0.85, 0.82), Color(0.15, 0.2, 0.4), Color(0.6, 0.15, 0.15), Color(0.2, 0.4, 0.25), Color(0.3, 0.3, 0.32)]
-			driver = PersonModel.build_driver(size, shirts[_rng.randi() % shirts.size()], -1, CarModel.driver_seat(CarData.get_model(model_id).mesh))
+			var shirt: Color = shirts[_rng.randi() % shirts.size()]
+			var mesh: String = CarData.get_model(model_id).mesh
+			if CarData.is_bike(model_id):
+				driver = PersonModel.build_rider(CarModel.rider_pose(mesh), shirt, -1)
+			else:
+				driver = PersonModel.build_driver(size, shirt, -1, CarModel.driver_seat(mesh))
 			add_child(driver)
 			if _simple and _simple.visible:
 				_simple.hide_also(driver)

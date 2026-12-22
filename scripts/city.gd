@@ -16,6 +16,8 @@ const STOP_DIST := 10.0       # Haltelinie: Abstand von der Kreuzungsmitte
 const CONNECTOR_X := 80.0     # Zubringer zur Rennstrecke (Ende an der Strecke)
 const CONNECTOR_Z_END := -150.0
 const MINE_END := Vector2(-530, -560)
+const AIRPORT_GATE := Vector2(-300, -368)    # Ende der Zufahrt zum Flughafen
+const HARBOR_GATE := Vector2(352, -300)      # Ende der Zufahrt zum Hafen
 const BRIDGE_H := 2.6         # Höhe der Brückenfahrbahn über dem Boden
 const BRIDGE_RAMP := 16.0     # Länge der Auffahrt auf eine Brücke
 const DOWNTOWN := Vector2(150, -760)
@@ -38,12 +40,14 @@ var nodes: Array[Vector3] = []
 var node_edges: Array = []          ## pro Knoten: Nummern der Kanten
 var light_nodes: Array[int] = []    ## Kreuzungen mit Ampel
 ## Kanten: {a, b, pts (PackedVector3Array von a nach b, mit Höhe auf Brücken), cum (Bogenlänge),
-## len, kind ("street", "connector", "mine"), bridge (Vector2 Start/Ende der Brücke, x < 0: keine),
+## len, kind ("street", "connector", "mine", "site"), bridge (Vector2 Start/Ende der Brücke, x < 0: keine),
 ## lanes ([Spur a->b, Spur b->a] als PackedVector3Array), col (Gitterspalte oder -1)}
 var edges: Array = []
 var grid_node := {}                 ## Gitterposition (Vector2i) -> Knoten
 var connector_edge := -1
 var mine_edge := -1
+## Landebahn und Stege als Linien für die Karten (von Flughafen und Hafen eingetragen)
+var site_lines: Array = []
 ## Rampen zum Springen: {pos, dir}
 var ramps: Array = []
 ## Platz für die Tankstelle in der Stadt: {pos, dir}
@@ -362,6 +366,7 @@ func road_lines() -> Array:
 		if (pts.size() - 1) % 2 != 0:
 			line.append(Vector2(pts[pts.size() - 1].x, pts[pts.size() - 1].z))
 		out.append(line)
+	out.append_array(site_lines)
 	return out
 
 
@@ -565,9 +570,29 @@ func _build_network() -> void:
 		var pts := _bezier(p0, p0 + Vector2(-45, 0), MINE_END + Vector2(35, 0), MINE_END)
 		var end := _add_node(Vector3(MINE_END.x, 0, MINE_END.y))
 		mine_edge = _add_edge(best, end, pts, "mine", Vector2(-1, -1), -1)
+	_site_road(AIRPORT_GATE, Vector2(0, 40), Vector2(0, -30), "site")
+	_site_road(HARBOR_GATE, Vector2(10, 70), Vector2(-50, 0), "site")
 	for n in nodes.size():
 		if node_edges[n].size() >= 3:
 			light_nodes.append(n)
+
+
+## Zufahrt zu Flughafen oder Hafen vom nächsten Knoten am Südrand der Stadt
+func _site_road(gate: Vector2, t0: Vector2, t1: Vector2, kind: String) -> void:
+	var best := -1
+	var bd := INF
+	for n in nodes.size():
+		var v := Vector2(nodes[n].x, nodes[n].z)
+		if v.y < AREA.end.y - 75.0 or v.y > AREA.end.y or node_edges[n].size() > 3:
+			continue
+		if v.distance_to(gate) < bd:
+			bd = v.distance_to(gate)
+			best = n
+	if best < 0:
+		return
+	var p0 := Vector2(nodes[best].x, nodes[best].z)
+	var end := _add_node(Vector3(gate.x, 0, gate.y))
+	_add_edge(best, end, _bezier(p0, p0 + t0, gate + t1, gate), kind, Vector2(-1, -1), -1)
 
 
 func _connected(adj: Dictionary, a, b) -> bool:
@@ -1541,7 +1566,7 @@ func _build_frontage() -> void:
 func _frontage_row(setback: float) -> void:
 	for ei in edges.size():
 		var e: Dictionary = edges[ei]
-		if e.kind == "mine":
+		if e.kind in ["mine", "site"]:
 			continue
 		for side in [1.0, -1.0]:
 			var s := _rng.randf_range(2.0, 8.0)

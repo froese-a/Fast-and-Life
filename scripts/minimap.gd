@@ -15,6 +15,7 @@ var nav: Navigation
 var race: Race
 var crime: Crime
 var boats: Boats
+var fleet: AirFleet
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -53,6 +54,7 @@ func _gui_input(event: InputEvent) -> void:
 ## Alle Orts-Symbole liegen fertig gemalt in einem Bild. Jedes Symbol besteht aus vielen
 ## Einzelteilen; jedes Bild neu gemalt wären das über 400 Zeichenaufrufe.
 const ICON_PX := 54
+const CRAFT_ICONS := [{"kind": "airport", "color": Color(0.45, 0.8, 1.0)}, {"kind": "heli", "color": Color(0.45, 0.8, 1.0)}]
 var _icon_vp: SubViewport
 var _icon_canvas: Control
 var _icon_index := {}      ## "Symbol|Farbe" -> Platz im Bild
@@ -64,7 +66,7 @@ func _icon_key(m: Dictionary) -> String:
 
 func _update_icons() -> void:
 	var added := false
-	for m in markers:
+	for m in markers + CRAFT_ICONS:
 		var key := _icon_key(m)
 		if not _icon_index.has(key):
 			_icon_index[key] = _icon_index.size()
@@ -224,9 +226,14 @@ func _draw_top() -> void:
 			if is_instance_valid(b) and b.kind != "civil":
 				var bm := _to_map(Vector2(b.global_position.x, b.global_position.z))
 				if bm.length() < rad - 8.0:
-					var bc := Color(0.4, 0.9, 1.0) if b.kind == "rental" else Color(1.0, 0.35, 0.35)
+					var bc := Color(0.4, 0.9, 1.0) if b.kind != "police" else Color(1.0, 0.35, 0.35)
 					_top.draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), bc)
 					_top.draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7), false, 1.5)
+	if fleet:
+		for a in fleet.list:
+			var am := Vector2(a.global_position.x, a.global_position.z)
+			if not a.is_player and _to_map(am).length() < rad - 10.0:
+				_edge_icon(c, am, _icon_key(CRAFT_ICONS[1 if a.is_heli() else 0]), 18.0)
 	# Navi-Route
 	if nav and nav.has_target and nav.route.size() > 1:
 		for k in range(1, nav.route.size()):

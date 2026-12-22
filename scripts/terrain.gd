@@ -38,7 +38,13 @@ const FLAT := [
 	# Bergwerk: Plateau und Zufahrt von der Stadt
 	Rect2(-780, -700, 260, 260),
 	Rect2(-540, -620, 200, 120),
+	Rect2(-810, -405, 545, 195),       # Flughafen
+	Rect2(225, -430, 200, 250),        # Hafen
 ]
+const FLAT_AIRPORT := 5
+const FLAT_HARBOR := 6
+## Stege, Kai und Schiffe im Wasser (x, z), vom Hafen eingetragen: Boote prallen daran ab
+static var PIERS: Array[Rect2] = []
 ## Bergwerk: Mitte des Plateaus und der Grube
 const MINE_C := Vector2(-650, -570)
 const PIT_C := Vector2(-650, -870)
@@ -181,6 +187,21 @@ static func depth_at(p: Vector3) -> float:
 	if p.y > WATER_Y + 1.0:
 		return 0.0
 	return depth(p.x, p.z)
+
+
+## Wassertiefe für Boote: an Stegen und Schiffen ist kein Durchkommen
+static func boat_depth(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	for r in PIERS:
+		if r.has_point(p):
+			return 0.0
+	return depth(x, z)
+
+
+## Flughafen und Hafen haben eigene, ebene Flächen (keine Felsen, kein Sand)
+static func is_site(x: float, z: float, margin := 0.0) -> bool:
+	var p := Vector2(x, z)
+	return FLAT[FLAT_AIRPORT].grow(margin).has_point(p) or FLAT[FLAT_HARBOR].grow(margin).has_point(p)
 
 
 static func in_pit(x: float, z: float) -> bool:

@@ -34,6 +34,7 @@ const KIND_TEXT := {
 	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Dein Autohaus",
 	"dealer": "Autohaus: Neuwagen", "hotel": "Hotel", "office": "Bürogebäude",
 	"parking": "Parkplatz", "park": "Park",
+	"airport": "Flughafen: Jets und Hubschrauber", "harbor": "Hafen: Jetskis, Boote, Wasserflugzeuge",
 }
 
 
@@ -178,6 +179,7 @@ var _zoom := 1.0
 var _terrain_tex: ImageTexture
 var _roads: Array = []
 var boats: Boats
+var fleet: AirFleet
 var _center := WORLD.get_center()
 var _centered := false
 var _vel := Vector2.ZERO          ## Schwung beim Schieben (Pixel/s)
@@ -483,10 +485,15 @@ func _draw_map() -> void:
 		_canvas.draw_arc(sp0, 14.0, 0, TAU, 24, Color(1, 1, 1), 3.0)
 	if boats:
 		for b in boats.list:
-			if is_instance_valid(b) and b.kind == "rental":
+			if is_instance_valid(b) and b.kind in ["rental", "jetski"]:
 				var bp := _to_screen(Vector2(b.global_position.x, b.global_position.z))
 				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0.4, 0.9, 1.0))
 				_canvas.draw_rect(Rect2(bp - Vector2(6, 6), Vector2(12, 12)), Color(0, 0, 0, 0.7), false, 2.0)
+	if fleet and _zoom > 1.8:
+		for a in fleet.list:
+			if a.is_player:
+				continue
+			ActionIcon.paint(_canvas, _to_screen(Vector2(a.global_position.x, a.global_position.z)), 20.0, "heli" if a.is_heli() else "airport", Color(0.45, 0.8, 1.0))
 	# Orte mit Namen
 	var font := ThemeDB.fallback_font
 	for m in markers:

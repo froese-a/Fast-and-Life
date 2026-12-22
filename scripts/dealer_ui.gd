@@ -11,6 +11,8 @@ var save: SaveGame
 var selected := ""
 
 var _list: VBoxContainer
+var _tabs: Array[Button] = []
+var bikes := false          ## Liste zeigt Motorräder statt Autos
 var _money: Label
 var _title: Label
 var _rarity: Label
@@ -71,7 +73,27 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(330, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	body.add_child(left)
+	# Umschalter: Autos oder Motorräder
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	left.add_child(tabs)
+	for tab in [["Autos", false], ["Motorräder", true]]:
+		var tb := Button.new()
+		tb.text = tab[0]
+		tb.toggle_mode = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.custom_minimum_size = Vector2(0, 52)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.add_theme_font_size_override("font_size", 20)
+		tb.pressed.connect(func(): show_bikes(tab[1]))
+		tabs.add_child(tb)
+		_tabs.append(tb)
+	bikes = CarData.is_bike(selected)
+	left.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 8)
@@ -125,7 +147,9 @@ func refresh() -> void:
 	_money.text = SaveGame.fmt_money(save.money) + "   "
 	for c in _list.get_children():
 		c.queue_free()
-	for id in CarData.ORDER:
+	_tabs[0].button_pressed = not bikes
+	_tabs[1].button_pressed = bikes
+	for id in (CarData.BIKES if bikes else CarData.ORDER):
 		var m := CarData.get_model(id)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 78)
@@ -161,6 +185,14 @@ func refresh() -> void:
 		b.add_child(thumb)
 		_list.add_child(b)
 	_update_details()
+
+
+## Liste umschalten: true = Motorräder, false = Autos
+func show_bikes(on: bool) -> void:
+	if bikes != on:
+		bikes = on
+		selected = CarData.BIKES[0] if on else CarData.ORDER[0]
+	refresh()
 
 
 func _select(id: String) -> void:
@@ -199,7 +231,7 @@ func _update_details() -> void:
 		v.add_theme_font_size_override("font_size", 20)
 		_stats.add_child(v)
 	if save.current == id:
-		_action.text = "Dein Auto"
+		_action.text = "Dein Motorrad" if bikes else "Dein Auto"
 		_action.disabled = true
 	elif save.owned.has(id):
 		_action.text = "Fahren"

@@ -258,5 +258,20 @@ const DRIVER_SEAT := {
 }
 
 
+## Sitzhaltung auf den Motorrädern (siehe PersonModel.build_rider)
+const RIDER_POSE := {
+	"sport": {"hip": Vector3(0, 0.92, -0.33), "lean": 0.62, "thigh": Vector3(0, -0.35, 0.9), "shin": Vector3(0, -0.75, -0.65),
+		"arm": Vector3(0, -0.75, 0.65), "hand": Vector3(0, -0.35, 0.9), "spread": 0.32, "arm_in": -0.22, "hand_in": 0.05},
+	"cruiser": {"hip": Vector3(0, 0.80, -0.36), "lean": -0.06, "thigh": Vector3(0, -0.25, 0.95), "shin": Vector3(0, -0.8, 0.5),
+		"arm": Vector3(0, -0.85, 0.55), "hand": Vector3(0, 0.0, 0.98), "spread": 0.34, "arm_in": -0.2, "hand_in": -0.12},
+	"enduro": {"hip": Vector3(0, 1.05, -0.26), "lean": 0.24, "thigh": Vector3(0, -0.55, 0.85), "shin": Vector3(0, -0.95, -0.35),
+		"arm": Vector3(0, -0.85, 0.5), "hand": Vector3(0, -0.4, 0.9), "spread": 0.3, "arm_in": -0.35, "hand_in": -0.02},
+}
+
+
+static func rider_pose(mesh: String) -> Dictionary:
+	return RIDER_POSE[mesh.get_file()]
+
+
 static func driver_seat(mesh: String) -> Vector2:
 	return DRIVER_SEAT.get(mesh.get_file(), Vector2(0.04, 0.34))

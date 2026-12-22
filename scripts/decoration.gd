@@ -19,6 +19,8 @@ func _free_spot(min_dist: float, radius: float) -> Vector3:
 		var p := Vector3(_rng.randf_range(-radius, radius), 0, _rng.randf_range(-radius, radius))
 		if track.distance_to_center(p) <= min_dist:
 			continue
+		if Terrain.is_site(p.x, p.z, 12.0):
+			continue
 		p.y = Terrain.height(p.x, p.z)
 		if p.y < Terrain.WATER_Y + 0.4:
 			continue

@@ -84,10 +84,17 @@ func _physics_process(delta: float) -> void:
 	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0, 1.0 - exp(-delta * 3.0))
 
 	if cockpit:
+		if target is Ride:
+			near = 0.25
+			global_transform = target.cockpit_xf()
+			return
 		var seat := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 1.25, 0.8))
 		global_transform = target.global_transform * seat
 		return
 
+	var flying := target is Aircraft
+	# Aus der Luft sieht man sehr weit: eine größere Nahgrenze verhindert Flimmern der Straßen
+	near = 0.8 if flying else 0.1
 	var car_fwd := _flat(target.global_basis.z)
 	var vel: Vector3 = target.linear_velocity
 	vel.y = 0.0
@@ -100,9 +107,17 @@ func _physics_process(delta: float) -> void:
 	var dist := distance * GameSettings.cam_dist
 	var lift := height + GameSettings.cam_angle * 6.0 * GameSettings.cam_dist
 	var desired := target.global_position - view_dir * dist * cos(look_pitch) + Vector3.UP * (lift + sin(look_pitch) * dist)
+	if flying:
+		# Beim Steigen etwas tiefer, beim Sinken höher, und bei hohem Tempo nicht zurückfallen
+		var v3: Vector3 = target.linear_velocity
+		desired.y -= clampf(v3.y / maxf(v3.length(), 20.0), -0.7, 0.7) * dist * 0.6
+		global_position += v3 * delta * 0.94
 	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
-	if global_position.y < 0.5:
-		global_position.y = 0.5
+	var low := 0.5
+	if target is Ride:
+		low = maxf(Terrain.height(global_position.x, global_position.z), Terrain.WATER_Y) + 1.1
+	if global_position.y < low:
+		global_position.y = low
 	if room.size != Vector3.ZERO:
 		var inner := room.grow(-0.35)
 		global_position = global_position.clamp(inner.position, inner.end)

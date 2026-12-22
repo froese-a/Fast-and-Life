@@ -287,6 +287,12 @@ func _build_body() -> void:
 	else:
 		add_child(scene)
 	_model = scene
+	# Pickup: Fahrerhaus behalten, dahinter offene Ladefläche
+	var model_key: String = CarModel.car_path(m.mesh, is_player or high_detail)
+	var pickup_info := {}
+	if real and m.has("pickup"):
+		pickup_info = CarModel.make_pickup(scene, model_key, m.pickup.belt, m.pickup.cut, float(m.pickup.get("depth", 0.35)))
+		model_key += "#pickup"
 	_hl = box.size.z * sc * 0.5
 	_hw = box.size.x * sc * 0.5
 	_height = box.size.y * sc
@@ -327,9 +333,12 @@ func _build_body() -> void:
 	_mat_blink_on.emission = Color(1, 0.55, 0.05)
 	_mat_blink_on.emission_energy_multiplier = 4.0
 
+	if not pickup_info.is_empty():
+		_build_bed(pickup_info, box, float(m.pickup.get("depth", 0.35)))
+
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
 	if real:
-		_build_real_lamps(CarModel.car_path(m.mesh, is_player or high_detail))
+		_build_real_lamps(model_key)
 	else:
 		var ly := 0.3 * sc + (_height - 0.3 * sc) * 0.3
 		for side in [1, -1]:
@@ -344,7 +353,7 @@ func _build_body() -> void:
 			_add_spot(Vector3(side * _hw * 0.55, ly, _hl + 0.1))
 
 	if real and not m.get("kit", []).is_empty():
-		_build_kit(m.kit, CarModel.car_path(m.mesh, is_player or high_detail))
+		_build_kit(m.kit, model_key)
 
 	# Blaulicht auf dem Dach für Streifenwagen
 	if model_id == "police":
@@ -396,6 +405,46 @@ func _add_spot(pos: Vector3) -> void:
 
 ## Realistische Modelle: Blinker und Scheinwerferlicht genau dort, wo das Modell seine Leuchten hat.
 ## Der Blinker ist eine leuchtende Kopie der Blinker-Fläche des Modells (nur beim Blinken sichtbar).
+## Ladefläche des Pickups: Boden, Rückwand des Fahrerhauses mit Heckscheibe
+func _build_bed(info: Dictionary, box: AABB, depth: float) -> void:
+	var xf := _model.transform
+	var sc := _scale
+	var belt: float = info.belt
+	var cut: float = info.cut
+	var top: float = info.top
+	var floor_y := belt - depth
+	var half_w := box.size.x * 0.5 - 0.15
+	var z0 := box.position.z + 0.15
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.09, 0.09, 0.1)
+	dark.roughness = 0.85
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.05, 0.07, 0.09)
+	glass.metallic = 0.4
+	glass.roughness = 0.1
+	var cx := box.get_center().x
+	# Boden (Riffelblech dunkel)
+	_add_box(Vector3(half_w * 2.0, 0.04, cut - z0) * sc, xf * Vector3(cx, floor_y, (cut + z0) * 0.5), dark)
+	# Innenwände der Ladefläche (verdecken die Schnittkanten der Karosserie)
+	var inner := box.size.x * 0.5 - 0.17
+	var z_end := box.position.z + 0.17
+	var lh := belt + 0.02 - floor_y
+	for sx in [1.0, -1.0]:
+		_add_box(Vector3(0.04, lh, cut - z_end) * sc, xf * Vector3(cx + sx * inner, floor_y + lh * 0.5, (cut + z_end) * 0.5), dark)
+		_add_box(Vector3(0.1, 0.04, cut - z_end) * sc, xf * Vector3(cx + sx * (inner + 0.03), belt + 0.02, (cut + z_end) * 0.5), _paint)
+	_add_box(Vector3(inner * 2.0, lh, 0.04) * sc, xf * Vector3(cx, floor_y + lh * 0.5, z_end), dark)
+	_add_box(Vector3(inner * 2.0 + 0.16, 0.04, 0.1) * sc, xf * Vector3(cx, belt + 0.02, z_end - 0.03), _paint)
+	# Rückwand des Fahrerhauses in Wagenfarbe
+	var wall_h := top - 0.03 - floor_y
+	var wall := _add_box(Vector3(half_w * 2.0 + 0.1, wall_h, 0.06) * sc, xf * Vector3(cx, floor_y + wall_h * 0.5, cut - 0.02), _paint)
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Dach-Abschluss
+	_add_box(Vector3(half_w * 2.0 + 0.1, 0.05, 0.12) * sc, xf * Vector3(cx, top - 0.05, cut + 0.02), _paint)
+	# Heckscheibe
+	var gh := (top - belt) * 0.45
+	_add_box(Vector3(half_w * 1.3, gh, 0.02) * sc, xf * Vector3(cx, belt + (top - belt) * 0.5, cut - 0.06), glass)
+
+
 func _build_real_lamps(path: String) -> void:
 	_real_lamps = true
 	var lp := CarModel.lamps(path, _model)

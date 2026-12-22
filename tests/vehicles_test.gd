@@ -1,7 +1,7 @@
 extends SceneTree
 ## Test für Autohaus, Geländewagen und Federung (ohne Bildschirm):
 ##   godot --headless --fixed-fps 60 -s tests/vehicles_test.gd
-## Prüft: 40 Autos, jedes mit eigener Farbe, Geländewagen kommen im Sand besser voran
+## Prüft: 46 Autos, höhere Seltenheit = teurer und stärker, jedes mit eigener Farbe, Geländewagen kommen im Sand besser voran
 ## als Straßenautos, Federung hebt oder senkt das Auto.
 
 class Sand:
@@ -44,8 +44,8 @@ func _initialize() -> void:
 
 func _check_data() -> void:
 	var order: Array = CarData.ORDER
-	if order.size() != 40:
-		fails.append("Autohaus hat %d statt 40 Autos" % order.size())
+	if order.size() != 46:
+		fails.append("Autohaus hat %d statt 46 Autos" % order.size())
 	var seen := {}
 	for id in order:
 		if seen.has(id):
@@ -60,6 +60,26 @@ func _check_data() -> void:
 			var d := Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 			if d < 0.1:
 				fails.append("Farbe zu ähnlich: %s / %s" % [order[i], order[j]])
+	# Höhere Seltenheit ist immer teurer und stärker als jede niedrigere
+	for a in order:
+		for b in order:
+			var ma := CarData.get_model(a)
+			var mb := CarData.get_model(b)
+			if ma.rarity < mb.rarity and (ma.price >= mb.price or ma.ps >= mb.ps):
+				fails.append("%s (%s) ist nicht billiger/schwächer als %s (%s)" % [a, CarData.rarity_name(a), b, CarData.rarity_name(b)])
+	var pickups := 0
+	var legend_pickup := false
+	var legend_jeep := false
+	for id in order:
+		var m := CarData.get_model(id)
+		if m.has("pickup"):
+			pickups += 1
+			legend_pickup = legend_pickup or m.rarity == 4
+		elif float(m.get("offroad", 0.0)) >= 0.8 and m.rarity == 4 and m.mesh == "real/suv_1965":
+			legend_jeep = true
+	print("Pickups: %d, legendärer Pickup %s, legendärer Jeep %s" % [pickups, legend_pickup, legend_jeep])
+	if pickups < 4 or not legend_pickup or not legend_jeep:
+		fails.append("Pickups oder legendäre Gelände-Autos fehlen")
 	var jeeps := 0
 	for id in order:
 		if float(CarData.get_model(id).get("offroad", 0.0)) >= 0.8:

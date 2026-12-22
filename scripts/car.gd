@@ -335,16 +335,20 @@ func _build_body() -> void:
 	add_child(cs)
 
 
+const HEADLIGHT_ENERGY := 18.0
+const HEADLIGHT_RANGE := 80.0
+
+
 func _add_spot(pos: Vector3) -> void:
 	var spot := SpotLight3D.new()
 	spot.position = pos
 	# Kräftiges Abblendlicht: reicht weit und leuchtet die ganze Straßenbreite aus
 	spot.rotation = Vector3(deg_to_rad(-5), PI, 0)
-	spot.spot_range = 80.0
+	spot.spot_range = HEADLIGHT_RANGE * sqrt(GameSettings.headlight)
 	spot.spot_angle = 36.0
 	spot.spot_attenuation = 0.35
 	spot.spot_angle_attenuation = 0.6
-	spot.light_energy = 18.0
+	spot.light_energy = HEADLIGHT_ENERGY * GameSettings.headlight
 	spot.light_color = Color(1, 0.97, 0.88)
 	spot.visible = false
 	add_child(spot)
@@ -893,7 +897,16 @@ func set_lights(on: bool) -> void:
 	lights_on = on
 	for s in _head_lights:
 		s.visible = on
+	apply_headlight_brightness()
 	_update_kit_lamp()
+
+
+## Helligkeit aus den Einstellungen: heller leuchtet auch weiter
+func apply_headlight_brightness() -> void:
+	var b := GameSettings.headlight
+	for s in _head_lights:
+		s.light_energy = HEADLIGHT_ENERGY * b
+		s.spot_range = HEADLIGHT_RANGE * sqrt(b)
 
 
 func _update_kit_lamp() -> void:

@@ -22,6 +22,7 @@ static var cam_angle := 0.0            ## Kamerawinkel: 0 = flach hinter dem Aut
 static var cam_dist := 1.0             ## Kameraabstand (Faktor 0.7 .. 1.6)
 static var shirt := 0                  ## Farbe der Figur
 static var time_of_day := 1            ## Tageszeit: 0 = morgens, 1 = mittags, 2 = nachts
+static var headlight := 1.0            ## Helligkeit der Autoscheinwerfer (Faktor 0.25 .. 2.0)
 static var show_nav_line := true       ## Navi-Linie auf der Straße (Minikarte und Karte zeigen die Route immer)
 
 
@@ -37,6 +38,7 @@ static func load_settings() -> void:
 	shirt = clampi(cfg.get_value("figure", "shirt", 0), 0, SHIRTS.size() - 1)
 	show_blinker = cfg.get_value("ui", "show_blinker", true)
 	show_nav_line = cfg.get_value("ui", "show_nav_line", true)
+	headlight = clampf(cfg.get_value("car", "headlight", 1.0), 0.25, 2.0)
 	cam_angle = clampf(cfg.get_value("camera", "angle", 0.0), 0.0, 1.0)
 	cam_dist = clampf(cfg.get_value("camera", "dist", 1.0), 0.7, 1.6)
 	time_of_day = clampi(cfg.get_value("world", "time_of_day", 1), 0, 2)
@@ -52,6 +54,7 @@ static func save_settings() -> void:
 	cfg.set_value("figure", "shirt", shirt)
 	cfg.set_value("ui", "show_blinker", show_blinker)
 	cfg.set_value("ui", "show_nav_line", show_nav_line)
+	cfg.set_value("car", "headlight", headlight)
 	cfg.set_value("camera", "angle", cam_angle)
 	cfg.set_value("camera", "dist", cam_dist)
 	cfg.set_value("world", "time_of_day", time_of_day)

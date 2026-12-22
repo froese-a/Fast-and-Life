@@ -14,6 +14,8 @@ var touch_gas := 0.0
 var touch_brake := 0.0
 var _visual: Node3D
 var _swim: SwimPose
+var _flashlight: SpotLight3D
+var flashlight_on := false
 var _swim_amt := 0.0     ## 0..1 Überblendung zur Schwimmhaltung
 var _crawl := 0.0        ## 0 = Wassertreten, 1 = Kraulen
 var _phase := 0.0
@@ -46,6 +48,24 @@ func _ready() -> void:
 	add_child(_visual)
 	_swim = SwimPose.attach(_visual)
 	floor_snap_length = 0.4
+	# Taschenlampe: Lichtkegel aus Brusthöhe nach vorn (Figur schaut in +Z)
+	_flashlight = SpotLight3D.new()
+	_flashlight.position = Vector3(0.15, 1.3, 0.35)
+	_flashlight.rotation = Vector3(-0.12, PI, 0)
+	_flashlight.spot_range = 32.0
+	_flashlight.spot_angle = 26.0
+	_flashlight.spot_attenuation = 0.8
+	_flashlight.light_energy = 6.0
+	_flashlight.light_color = Color(1.0, 0.96, 0.88)
+	_flashlight.shadow_enabled = false
+	_flashlight.visible = false
+	add_child(_flashlight)
+
+
+func set_flashlight(on: bool) -> void:
+	flashlight_on = on
+	if _flashlight:
+		_flashlight.visible = on
 
 
 ## Neues Hemd anziehen (nach dem Kleiderladen)

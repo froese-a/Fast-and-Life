@@ -47,6 +47,12 @@ func _rotate_by(rel: Vector2) -> void:
 	_since_drag = 0.0
 
 
+## Das Ziel hat sich um turn (rad) gedreht und look_yaw wurde um turn verringert: die
+## Grundrichtung mitdrehen, damit die Ansicht stehen bleibt
+func hold_view(turn: float) -> void:
+	_dir = _dir.rotated(Vector3.UP, turn)
+
+
 func snap() -> void:
 	if target == null:
 		return
@@ -67,7 +73,9 @@ func _physics_process(delta: float) -> void:
 	# Loslassen-Ereignis verloren geht)
 	_since_drag += delta
 	var dragging := _since_drag < 0.25
-	if not dragging:
+	# Zu Fuß dreht sich die laufende Figur selbst zur Kamera (Walker._face_camera)
+	var walker_turns := target is Walker and kmh > 0.5
+	if not dragging and not walker_turns:
 		var wait := RETURN_DELAY_MOVING if kmh > 5.0 else RETURN_DELAY_STANDING
 		if _since_drag > wait:
 			var k := 1.0 - exp(-delta * 2.5)

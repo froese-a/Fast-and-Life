@@ -47,6 +47,7 @@ const PIT_DEPTH := 48.0
 ## Parks der Stadt, von City eingetragen: [Mitte (Vector2), halbe Seitenlänge, Drehung].
 ## Sie bekommen sanfte Hügel.
 static var PARKS: Array = []
+const PARK_HILL := 1.3   ## Höhe der Hügel im Park (m)
 
 static var _noise: FastNoiseLite
 static var _warp: FastNoiseLite
@@ -78,10 +79,12 @@ static func _park_h(x: float, z: float) -> float:
 		if absf(l.x) > half or absf(l.y) > half:
 			continue
 		var q := maxf(absf(l.x), absf(l.y)) / half
-		var m := smoothstep(0.3, 0.55, q) * (1.0 - smoothstep(0.78, 1.0, q))
+		# Flache Hügel (höchstens etwa 12° steil), damit Autos drüberfahren können;
+		# außen bleibt ein ebener Rand für die Mauern
+		var m := smoothstep(0.24, 0.5, q) * (1.0 - smoothstep(0.6, 0.86, q))
 		var path := minf(absf(l.x), absf(l.y))
-		m *= smoothstep(2.6, 7.0, path)
-		out = maxf(out, 7.0 * m)
+		m *= smoothstep(2.6, 9.0, path)
+		out = maxf(out, PARK_HILL * m)
 	return out
 
 

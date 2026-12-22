@@ -46,6 +46,22 @@ func _ready() -> void:
 		_spawn("police", _water_spot(c - Vector2(l[1] * 0.3, 0)), Color.WHITE)
 
 
+## Boot mit Besitzer hinzufügen (für BoatTheft und Hangar)
+func add_boat(kind: String, pos: Vector3, col: Color, owner_state: String) -> Boat:
+	var b := _spawn(kind, pos, col)
+	b.owner_state = owner_state
+	return b
+
+
+func remove(b: Boat) -> void:
+	list.erase(b)
+	b.queue_free()
+
+
+func water_spot(p: Vector2) -> Vector3:
+	return _water_spot(p)
+
+
 func _colour() -> Color:
 	return COLORS[_rng.randi() % COLORS.size()]
 
@@ -61,7 +77,14 @@ func _water_spot(p: Vector2) -> Vector3:
 
 
 func _spawn(kind: String, pos: Vector3, col: Color, extra := false) -> Boat:
-	var b: Boat = Jetski.new() if kind == "jetski" else Boat.new()
+	var b: Boat
+	match kind:
+		"jetski":
+			b = Jetski.new()
+		"speed", "yacht":
+			b = PowerBoat.new()
+		_:
+			b = Boat.new()
 	b.kind = kind
 	b.color = col
 	b.main = main
@@ -74,13 +97,17 @@ func _spawn(kind: String, pos: Vector3, col: Color, extra := false) -> Boat:
 	return b
 
 
-## Nächstes Leihboot oder Jetski in der Nähe (oder null)
-func rental_near(p: Vector3, r: float) -> Boat:
+## Nächstes Boot zum Einsteigen oder Knacken in der Nähe (oder null)
+func rental_near(p: Vector3, r: float, locked := true) -> Boat:
 	var best: Boat = null
 	var bd := r
 	for b in list:
-		if is_instance_valid(b) and b.kind in ["rental", "jetski"] and not b.is_player:
-			var d := b.global_position.distance_to(p)
+		if is_instance_valid(b) and not b.kind in ["civil", "police"] and not b.is_player:
+			if b.owner_state == "private" and not locked:
+				continue
+			# Abstand zur Bordwand, nicht zur Mitte (Yachten sind lang)
+			var l := b.global_transform.affine_inverse() * p
+			var d := Vector2(maxf(absf(l.x) - maxf(b.half_width - 0.9, 0.0), 0.0), maxf(absf(l.z) - maxf(b.bow - 2.6, 0.0), 0.0)).length()
 			if d < bd:
 				bd = d
 				best = b

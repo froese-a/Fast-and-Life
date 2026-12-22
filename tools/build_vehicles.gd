@@ -48,6 +48,8 @@ func _initialize() -> void:
 	_save(_cruiser(), BIKES + "cruiser.glb")
 	_save(_enduro(), BIKES + "enduro.glb")
 	_save(_jetski(), CRAFT + "jetski.glb")
+	_save(_speedboat(), CRAFT + "speedboat.glb")
+	_save(_yacht(), CRAFT + "yacht.glb")
 	_save(_jet(), CRAFT + "jet.glb")
 	_save(_bizjet(), CRAFT + "bizjet.glb")
 	_save(_heli(), CRAFT + "heli.glb")
@@ -305,6 +307,60 @@ func _jetski() -> Node3D:
 	root.add_child(chassis)
 	root.add_child(k.node("steer", Transform3D(Basis(Vector3.RIGHT, -0.45), top)))
 	return root
+
+
+## Sportboot: langer, flacher Rumpf mit offenem Cockpit und zwei Außenbordern (y = 0 Wasserlinie)
+func _speedboat() -> Node3D:
+	var k := Kit.new()
+	k.add(paint2, Kit.loft([[-3.6, 0.05, 1.05, 0.2, 0.4, 4.0], [-1.0, 0.05, 1.15, 0.2, 0.5, 3.4], [1.5, 0.1, 0.98, 0.2, 0.48, 2.6], [3.2, 0.25, 0.5, 0.2, 0.4, 2.2], [4.4, 0.55, 0.04, 0.06, 0.1]]))
+	k.add(paint, Kit.loft([[-3.62, 0.42, 1.08, 0.26, 0.2, 5.0], [-1.0, 0.45, 1.19, 0.27, 0.22, 4.4], [1.5, 0.52, 1.03, 0.28, 0.24, 3.2], [3.2, 0.62, 0.56, 0.24, 0.2, 2.6], [4.55, 0.76, 0.04, 0.05, 0.08]]))
+	k.add(black, Kit.loft([[-3.64, 0.5, 1.1, 0.03, 0.03, 6.0], [-1.0, 0.53, 1.215, 0.03, 0.03, 6.0], [1.5, 0.6, 1.055, 0.03, 0.03, 5.0], [3.2, 0.7, 0.585, 0.03, 0.03, 4.0], [4.56, 0.8, 0.05, 0.02, 0.02]]))
+	# Vordeck gewölbt, Cockpit mit Teppich und Sitzen
+	k.add(paint2, Kit.loft([[0.7, 0.74, 0.92, 0.16, 0.05, 2.8], [1.6, 0.76, 0.88, 0.2, 0.05, 2.5], [3.0, 0.8, 0.52, 0.14, 0.05, 2.2], [4.3, 0.8, 0.07, 0.03, 0.03]]))
+	k.add(rubber, Kit.box(Vector3(1.7, 0.03, 3.3), Vector3(0, 0.72, -1.2)))
+	for z in [-0.35, -2.2]:
+		k.add(seat, Kit.box(Vector3(0.62, 0.2, 0.55), Vector3(0.45, 0.86, z)), true)
+		k.add(seat, Kit.box(Vector3(0.62, 0.55, 0.14), Vector3(0.45, 1.15, z - 0.3), Vector3(-0.2, 0, 0), 0.9), true)
+	k.add(paint2, Kit.loft([[-3.5, 0.72, 1.0, 0.14, 0.05, 4.0], [-2.75, 0.72, 1.02, 0.16, 0.05, 4.0]]))
+	# Instrumente, Lenkrad, Frontscheibe
+	k.add(black, Kit.box(Vector3(1.75, 0.3, 0.4), Vector3(0, 0.92, 0.55), Vector3(0.35, 0, 0), 0.92))
+	k.add(rubber, Kit.tube([Vector3(0.3, 1.05, 0.2), Vector3(0.45, 1.2, 0.17), Vector3(0.6, 1.05, 0.2), Vector3(0.45, 0.92, 0.25), Vector3(0.3, 1.05, 0.2)], 0.022))
+	k.add(window, Kit.loft([[0.45, 1.05, 0.86, 0.36, 0.1, 4.0], [0.75, 1.02, 0.84, 0.2, 0.1, 3.4], [1.35, 0.95, 0.66, 0.02, 0.05, 2.8]]))
+	k.add(chrome, Kit.tube([Vector3(0.98, 0.78, 1.5), Vector3(0.9, 1.0, 1.9), Vector3(0.55, 1.05, 3.1), Vector3(0.2, 0.95, 4.0)], 0.022), true)
+	# Außenborder
+	k.add(black, Kit.loft([[-4.35, 1.0, 0.16, 0.18, 0.3, 3.0], [-4.05, 1.05, 0.24, 0.24, 0.35, 3.0], [-3.7, 1.0, 0.18, 0.18, 0.3, 3.0]], 0.45), true)
+	k.add(black, Kit.box(Vector3(0.12, 1.1, 0.3), Vector3(0.45, 0.2, -4.0)), true)
+	k.add(sig, Kit.ball(Vector3(0.35, 0.86, 3.6), Vector3(0.05, 0.05, 0.09)), true)
+	return _craft("Sportboot", [k.node("chassis")])
+
+
+## Yacht mit Kajüte, 12 m lang und so flach, dass sie unter den Brücken durchpasst
+func _yacht() -> Node3D:
+	var k := Kit.new()
+	k.add(paint, Kit.loft([[-5.9, 0.25, 1.75, 0.5, 0.75, 5.0], [-2.0, 0.28, 1.95, 0.55, 0.9, 4.2], [2.0, 0.36, 1.8, 0.6, 0.95, 3.0], [4.6, 0.55, 0.95, 0.6, 0.95, 2.4], [6.4, 1.0, 0.06, 0.2, 0.3]]))
+	k.add(paint2, Kit.loft([[-5.95, 0.78, 1.8, 0.12, 0.1, 6.0], [-2.0, 0.86, 2.0, 0.12, 0.1, 6.0], [2.0, 0.98, 1.86, 0.12, 0.1, 5.0], [4.6, 1.14, 1.0, 0.1, 0.1, 4.0], [6.5, 1.22, 0.07, 0.05, 0.06]]))
+	for z in [2.2, 0.8, -0.6, -2.0]:
+		k.add(window, Kit.ball(Vector3(1.8 if z > 2.0 else 1.93, 0.48, z), Vector3(0.06, 0.13, 0.42)), true)
+	# Aufbau: Kajüte mit dunklem Fensterband, Dach darüber
+	k.add(paint2, Kit.loft([[-2.6, 1.2, 1.35, 0.5, 0.3, 5.0], [1.2, 1.25, 1.32, 0.5, 0.3, 4.0], [2.6, 1.25, 1.05, 0.28, 0.3, 3.0], [4.4, 1.2, 0.5, 0.06, 0.2, 2.6]]))
+	k.add(window, Kit.loft([[-2.5, 1.85, 1.24, 0.42, 0.25, 5.0], [0.6, 1.85, 1.22, 0.42, 0.25, 4.0], [1.3, 1.75, 1.14, 0.2, 0.2, 3.4], [2.1, 1.55, 0.95, 0.03, 0.1, 3.0]]))
+	k.add(paint2, Kit.loft([[-4.2, 2.4, 1.2, 0.07, 0.07, 5.0], [-2.4, 2.4, 1.36, 0.09, 0.09, 5.0], [0.4, 2.36, 1.3, 0.09, 0.08, 4.0], [0.95, 2.28, 1.1, 0.04, 0.04, 3.0]]))
+	k.add(paint2, Kit.box(Vector3(0.12, 1.2, 0.5), Vector3(1.25, 1.75, -3.7), Vector3(0.35, 0, 0)), true)
+	# Achterdeck: Teak, Sofa, Badeplattform
+	var teak := _mat("Teak", Color(0.5, 0.32, 0.18), 0.7, 0.0)
+	k.add(teak, Kit.box(Vector3(3.3, 0.05, 3.2), Vector3(0, 0.93, -4.2)))
+	k.add(teak, Kit.box(Vector3(3.0, 0.1, 0.9), Vector3(0, 0.35, -6.25)))
+	k.add(paint2, Kit.box(Vector3(2.6, 0.35, 0.7), Vector3(0, 1.12, -5.3)))
+	k.add(seat, Kit.box(Vector3(2.5, 0.1, 0.65), Vector3(0, 1.33, -5.3)))
+	k.add(seat, Kit.box(Vector3(2.5, 0.4, 0.14), Vector3(0, 1.5, -5.62), Vector3(-0.15, 0, 0)))
+	k.add(seat, Kit.box(Vector3(1.3, 0.08, 1.5), Vector3(0, 1.45, 3.2), Vector3(0.05, 0, 0)))
+	# Reling, Radarbügel, Lichter
+	k.add(chrome, Kit.tube([Vector3(1.75, 1.05, 1.8), Vector3(1.72, 1.55, 2.0), Vector3(1.0, 1.72, 4.5), Vector3(0.12, 1.75, 6.2)], 0.025), true)
+	for q in [Vector3(1.35, 1.1, 3.5), Vector3(0.85, 1.15, 4.8), Vector3(0.4, 1.2, 5.7)]:
+		k.add(chrome, Kit.tube([q, q + Vector3(0, 0.52, 0)], 0.02), true)
+	k.add(paint2, Kit.loft([[-2.9, 2.62, 0.3, 0.08, 0.14], [-2.4, 2.65, 0.36, 0.1, 0.16], [-1.9, 2.6, 0.2, 0.05, 0.1]]))
+	k.add(tail, Kit.box(Vector3(0.3, 0.08, 0.04), Vector3(1.4, 0.62, -5.93)), true)
+	return _craft("Yacht", [k.node("chassis")])
 
 
 # ---------------------------------------------------------------- Flugzeuge

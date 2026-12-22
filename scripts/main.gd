@@ -23,6 +23,9 @@ var riding: Ride             ## Boot, Jetski, Flugzeug oder Hubschrauber
 var airport: Airport
 var harbor: Harbor
 var fleet: AirFleet
+var hangar: Hangar           ## eigener Hangar am Hafen
+var theft: BoatTheft         ## fremde Boote zum Klauen
+var hangar_ui: HangarUI
 var taxi: TaxiService          ## Taxi per Handy
 var _water_time := 0.0
 ## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
@@ -101,6 +104,9 @@ func _ready() -> void:
 	harbor = Harbor.new()
 	harbor.name = "Harbor"
 	add_child(harbor)
+	hangar = Hangar.new()
+	hangar.name = "Hangar"
+	add_child(hangar)
 	_register_sites()
 	var deco := Decoration.new()
 	deco.track = track
@@ -183,6 +189,10 @@ func _ready() -> void:
 	add_child(fleet)
 	fleet.add_spots(airport.spots)
 	fleet.add_spots(harbor.spots)
+	theft = BoatTheft.new()
+	add_child(theft)
+	theft.setup(self)
+	hangar.setup(self)
 	market = Market.new()
 	market.save = save
 	market.news.connect(_on_market_news)
@@ -227,11 +237,13 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor"]:
+		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
 	_build_beacons()
+	# Anleger im Wasser vor dem Hangar (für Boote)
+	_add_beacon(Vector2(Hangar.DOCK.x, Hangar.DOCK.z), Hangar.COLOR, "hangar", {})
 	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk", "kind": "mine"})
 	for st in fuel.stations:
 		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME, "kind": "fuel"})
@@ -436,7 +448,9 @@ func _build_beacons() -> void:
 		if b.kind == "dealer":
 			spot = Vector2(dealer_zone.x, dealer_zone.z)
 		else:
-			spot = city.entrance_spot(b)
+			spot = b.get("spot", Vector2.INF)
+			if spot == Vector2.INF:
+				spot = city.entrance_spot(b)
 		b["pillar"] = spot
 		_add_beacon(spot, b.color, BEACON_ICONS.get(b.kind, b.kind), b)
 
@@ -450,6 +464,8 @@ var _beacon_icons := {}         # "art|farbe" -> Textur
 func _add_beacon(pos: Vector2, col: Color, icon: String, b: Dictionary) -> void:
 	_beacons.append({"pos": pos, "b": b})
 	var y := Terrain.height(pos.x, pos.y)
+	if y < Terrain.WATER_Y:
+		y = Terrain.WATER_Y
 	var root := Node3D.new()
 	root.position = Vector3(pos.x, y, pos.y)
 	add_child(root)
@@ -594,6 +610,8 @@ func _process(_delta: float) -> void:
 		if Input.is_action_just_pressed("interact"):
 			taxi.skip()
 		return
+	if riding != null and _update_hangar_ride():
+		return
 	if riding is Aircraft:
 		hud.set_banner("")
 		return
@@ -605,7 +623,7 @@ func _process(_delta: float) -> void:
 			_near_building = _beacon_building(p)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"] and not busy:
+			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes", "hangar"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
@@ -653,6 +671,8 @@ func _process(_delta: float) -> void:
 			_open_clothes()
 		elif _zone == "casino":
 			_enter_interior("casino")
+		elif _zone == "hangar":
+			_open_hangar()
 		elif _zone == "steal":
 			_open_crack()
 		elif _zone == "fuel":
@@ -725,16 +745,16 @@ func _open_crack() -> void:
 	crack_ui.car_name = CarData.full_name(_steal_target.model_id)
 	var target := _steal_target
 	crack_ui.finished.connect(func(ok, alarm):
-		crack_ui.queue_free()
-		crack_ui = null
-		get_tree().paused = false
-		get_viewport().disable_3d = false
-		hud.visible = true
+		_hide_crack()
 		car.controls_enabled = true
 		if ok:
 			crime.steal(target, alarm)
 		elif alarm:
 			crime.set_wanted(1))
+	_show_crack()
+
+
+func _show_crack() -> void:
 	# Damit der Balken auch auf Tablets flüssig läuft: Welt anhalten und die 3D-Szene nicht
 	# mehr jedes Bild neu zeichnen. Ein Standbild der Szene bleibt als Hintergrund stehen.
 	hud.visible = false
@@ -743,6 +763,139 @@ func _open_crack() -> void:
 	add_child(crack_ui)
 	get_tree().paused = true
 	get_viewport().disable_3d = true
+
+
+func _hide_crack() -> void:
+	crack_ui.queue_free()
+	crack_ui = null
+	get_tree().paused = false
+	get_viewport().disable_3d = false
+	hud.visible = true
+
+
+## Fremdes Boot knacken, danach sitzt man am Steuer
+func _open_boat_crack(b: Boat) -> void:
+	hud.set_banner("")
+	crack_ui = CrackUI.new()
+	crack_ui.car_name = Hangar.boat_name(b.kind)
+	crack_ui.finished.connect(func(ok, alarm):
+		_hide_crack()
+		if ok and is_instance_valid(b):
+			var loud := theft.steal(b, alarm)
+			_enter_boat(b)
+			if loud:
+				hud.show_toast("Alarm! Polizei abhängen, dann zum Hangar.", 4.0, Color(1, 0.4, 0.3))
+				crime.set_wanted(maxi(crime.wanted, 1))
+			else:
+				hud.show_toast("Bring das Boot zu deinem Hangar am Hafen.", 4.0, Color(0.5, 1, 0.55))
+		elif alarm:
+			crime.set_wanted(maxi(crime.wanted, 1)))
+	_show_crack()
+
+
+## Mit Boot oder Fluggerät am eigenen Hangar: Banner und Knopf. true = hier passiert etwas
+func _update_hangar_ride() -> bool:
+	if race.is_active():
+		return false
+	var sub := ""
+	var action := ""
+	var boat_here: bool = riding is Boat and riding.owner_state in ["hot", "mine"] and hangar.at_dock(riding)
+	if boat_here and riding.owner_state == "hot":
+		sub = "%s behalten oder für %s verkaufen" % [Hangar.boat_name(riding.kind), SaveGame.fmt_money(Hangar.sell_price(riding.kind))]
+		action = "Anlegen"
+	elif boat_here:
+		sub = "%s zurück in den Hangar stellen" % Hangar.boat_name(riding.kind)
+		action = "Einstellen"
+	elif riding is Aircraft and hangar.can_park(riding):
+		sub = "%s hier abstellen  ·  gehört dann dir" % Aircraft.KINDS[riding.kind].name
+		action = "Abstellen"
+		if hangar.crafts.get(riding.kind) == riding:
+			if riding.global_position.distance_to(riding.home.origin) < 12.0:
+				return false
+			sub = "%s wieder auf seinen Platz stellen" % Aircraft.KINDS[riding.kind].name
+	if action == "":
+		return false
+	var closed := crime.wanted > 0
+	hud.set_banner("Mein Hangar", "Geschlossen, solange die Polizei dich sucht" if closed else sub, Hangar.COLOR, not closed, action, "", "hangar")
+	if closed or not Input.is_action_just_pressed("interact"):
+		return true
+	if riding is Aircraft:
+		var a := riding as Aircraft
+		_leave_at_hangar()
+		hangar.keep_craft(a)
+		hud.show_toast("%s steht jetzt an deinem Hangar." % Aircraft.KINDS[a.kind].name, 3.0, Hangar.COLOR)
+	elif riding.owner_state == "mine":
+		_leave_at_hangar()
+		hangar.put_back()
+	else:
+		_open_hangar()
+	return true
+
+
+## Aussteigen und vor dem Hangar stehen
+func _leave_at_hangar() -> void:
+	_exit_boat(true)
+	walker.global_position = Vector3(Hangar.LAND_SPOT.x - 4.5, 0.3, Hangar.LAND_SPOT.y)
+	walker.rotation.y = PI / 2
+	walker.velocity = Vector3.ZERO
+	cam.snap()
+
+
+func _open_hangar() -> void:
+	car.controls_enabled = false
+	hud.set_banner("")
+	hangar_ui = HangarUI.new()
+	hangar_ui.save = save
+	hangar_ui.hangar = hangar
+	if riding is Boat and riding.owner_state == "hot":
+		hangar_ui.hot = riding
+	hangar_ui.changed.connect(func(): hud.set_money(save.money))
+	hangar_ui.closed.connect(_close_hangar)
+	hangar_ui.keep_requested.connect(func():
+		var b := riding as Boat
+		if hangar.keep_boat(b):
+			hangar_ui.hot = null
+			_leave_at_hangar()
+			theft.drop_hot()
+			hangar_ui.selected = "b%d" % (save.hangar.boats.size() - 1)
+			hangar_ui.refresh())
+	hangar_ui.sell_hot_requested.connect(func():
+		var pay := Hangar.sell_price(riding.kind)
+		hangar_ui.hot = null
+		_leave_at_hangar()
+		theft.drop_hot()
+		save.money += pay
+		save.save_game()
+		hud.set_money(save.money)
+		hangar_ui.refresh())
+	hangar_ui.launch_requested.connect(func(i: int):
+		_close_hangar()
+		_to_foot()
+		_enter_boat(hangar.launch(i)))
+	hangar_ui.craft_requested.connect(func(kind: String):
+		_close_hangar()
+		_to_foot()
+		var a: Aircraft = hangar.crafts[kind]
+		a.reset_home()
+		_enter_boat(a))
+	add_child(hangar_ui)
+	hud.visible = false
+
+
+func _close_hangar() -> void:
+	if hangar_ui:
+		hangar_ui.queue_free()
+		hangar_ui = null
+	hud.visible = true
+	car.controls_enabled = true
+
+
+## Erst aus Auto oder Boot aussteigen, bevor man ins nächste Gefährt wechselt
+func _to_foot() -> void:
+	if riding:
+		_exit_boat(true)
+	elif not on_foot:
+		_exit_car()
 
 
 func _building_subtitle(b: Dictionary) -> String:
@@ -777,6 +930,8 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Jets, Privatjets und Hubschrauber  ·  zu Fuß einsteigen"
 		"harbor":
 			return "Jetskis, Boote und Wasserflugzeuge an den Stegen"
+		"hangar":
+			return "Geschlossen, solange die Polizei dich sucht" if crime.wanted > 0 else "Deine Boote und Fluggeräte  ·  geklaute Boote hier behalten oder verkaufen"
 		"stunt":
 			return "Rampen zum Springen  ·  Anlauf nehmen!"
 		"clothes":
@@ -1387,7 +1542,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
@@ -1410,7 +1565,7 @@ func _door_candidate() -> Dictionary:
 			if craft:
 				return {"type": "boat", "node": craft}
 		if boats:
-			var rb: Boat = boats.rental_near(p, 6.5)
+			var rb: Boat = boats.rental_near(p, 6.5, not busy)
 			if rb:
 				return {"type": "boat", "node": rb}
 		if car.global_position.distance_to(p) < 5.0:
@@ -1626,7 +1781,10 @@ func _door_pressed(cand: Dictionary) -> void:
 			"traffic":
 				_carjack(cand.node)
 			"boat":
-				_enter_boat(cand.node)
+				if cand.node is Boat and cand.node.owner_state == "private":
+					_open_boat_crack(cand.node)
+				else:
+					_enter_boat(cand.node)
 			"own":
 				_enter_own_car()
 			"parked":
@@ -1877,6 +2035,9 @@ func _register_sites() -> void:
 		"color": Color(0.45, 0.8, 1.0), "model": "", "on_map": true})
 	city.buildings.append({"name": "Hafen am Ostsee", "kind": "harbor", "rect": Rect2(381, -288, 8, 12), "rot": 0.0,
 		"color": Color(0.3, 0.75, 0.95), "model": "", "on_map": true})
+	var hc := Hangar.CENTER
+	city.buildings.append({"name": "Mein Hangar", "kind": "hangar", "rect": Rect2(hc.x - Hangar.SIZE.x * 0.5, hc.z - Hangar.SIZE.y * 0.5, Hangar.SIZE.x, Hangar.SIZE.y),
+		"rot": 0.0, "color": Hangar.COLOR, "model": "", "on_map": true, "spot": Hangar.LAND_SPOT})
 	var rw := Airport.RUNWAY
 	var mid := rw.get_center().y
 	city.site_lines.append(PackedVector2Array([Vector2(rw.position.x, mid), Vector2(rw.end.x, mid)]))
@@ -1886,8 +2047,10 @@ func _register_sites() -> void:
 		city.site_lines.append(PackedVector2Array([Vector2(d.position.x, d.get_center().y), Vector2(d.end.x, d.get_center().y)]))
 
 
+## Von der Polizei erwischt: ein geklautes Boot ist dann weg
 func force_exit_boat() -> void:
 	_exit_boat(true)
+	theft.drop_hot()
 
 
 func _enter_own_car() -> void:

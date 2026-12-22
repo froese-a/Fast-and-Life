@@ -277,6 +277,13 @@ func _draw() -> void:
 			_line([Vector2(16, 36), Vector2(16, 54)], 4)
 			_line([Vector2(38, 76), Vector2(74, 76)], 4.5)
 			_circle(63, 50, 6, hole)
+		"hangar":
+			# Halle mit rundem Dach, darin ein Boot
+			_ci.draw_arc(_p(50, 50), _s(32), PI, TAU, 32, WHITE, _s(7), true)
+			_line([Vector2(18, 50), Vector2(18, 80)], 7)
+			_line([Vector2(82, 50), Vector2(82, 80)], 7)
+			_poly([Vector2(28, 62), Vector2(72, 62), Vector2(64, 76), Vector2(35, 76)])
+			_poly([Vector2(42, 59), Vector2(48, 49), Vector2(60, 59)])
 		"harbor":
 			# Anker
 			_ring(50, 24, 7, 5)

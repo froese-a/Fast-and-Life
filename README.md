@@ -53,6 +53,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **6 Motorräder** im Autohaus (Reiter „Motorräder“), vom Pico Zip 125 bis zum Superbike Vortex Blade R. Sie legen sich in die Kurve, der Fahrer sitzt sichtbar darauf. Sie fahren auch im Verkehr mit und stehen geparkt am Straßenrand.
 - **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
+- **Dein eigener Hangar** am Kai des Hafens (Lichtsäule mit Hallensymbol, eine an Land und eine im Wasser). Dort stehen deine Boote, dein Hubschrauber und dein Wasserflugzeug. 3 Bootsplätze sind frei, bis 6 kann man dazubauen. Hubschrauber und Wasserflugzeug in der Nähe landen und „Abstellen“ drücken, dann gehören sie dir. Düsenflugzeuge passen nicht, am Hafen gibt es keine Landebahn.
+- **Boote klauen:** Am Hafen und auf allen Seen liegen fremde Jetskis, Sportboote und Yachten (orange auf der Karte). Schloss knacken, Polizei abhängen, Boot zum Hangar fahren und dort **behalten oder verkaufen** (Jetski 1.800 $, Sportboot 12.000 $, Yacht 48.000 $). Yachten haben immer Alarm. Wer erwischt wird, verliert das Boot.
 - Wer in der Luft aussteigt, springt mit dem **Fallschirm** ab. Nach einem Absturz steht das Flugzeug wieder an seinem Platz.
 
 **Neue Stadt:**
@@ -123,6 +125,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/boat.gd`, `scripts/jetski.gd`, `scripts/boats.gd` | Boote, Jetskis und ihre Plätze |
 | `scripts/police_heli.gd` | Polizei-Heli: verfolgen, zielen, rammen, abdrehen |
 | `scripts/aircraft.gd`, `scripts/air_fleet.gd` | Flugzeuge und Hubschrauber: Flugverhalten und Standplätze |
+| `scripts/hangar.gd`, `scripts/hangar_ui.gd` | eigener Hangar am Hafen und sein Menü |
+| `scripts/boat_theft.gd`, `scripts/power_boat.gd` | fremde Boote zum Klauen, Sportboot und Yacht |
 | `scripts/airport.gd`, `scripts/harbor.gd`, `scripts/site_builder.gd` | Flughafen, Hafen und ihre Bauteile |
 | `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
@@ -178,6 +182,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/missions_ui.gd` | Liste der Aufträge |
 | `scripts/missions_badge.gd` | Stern-Symbol im HUD, Münz-Effekt |
 | `scripts/rewards.gd` | Sonderlacke, Unterbodenbeleuchtung, Gutscheine |
+| `tests/hangar_test.gd` | Test: Boote knacken, behalten, verkaufen, Hangar, Fluggeräte abstellen |
 | `tests/missions_craft_test.gd` | Test: Geld für Sprünge, Rundflug, Fallschirmsprung, neue Aufgaben |
 | `tests/missions_test.gd` | Test: Tagesaufgaben, Kurier, Taxi, Diebstahl-Auftrag, Gutschein, Unterboden |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |

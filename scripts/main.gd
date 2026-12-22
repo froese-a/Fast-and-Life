@@ -4,7 +4,6 @@ extends Node3D
 ## Baut die Welt im Code auf und verbindet alle Teile.
 
 const NEW_BEST_BONUS := 250
-const ZONE_RADIUS := 9.0
 
 var save := SaveGame.new()
 var track: Track
@@ -153,8 +152,6 @@ func _ready() -> void:
 	var rz := track.sample(track.length - 60.0)
 	race_zone = rz.pos
 	dealer_zone = city.dealer_pos
-	_build_zone_marker(race_zone, Color(0.3, 1, 0.4), "RENNEN\n3 Runden gegen 5 Bots")
-	_build_zone_marker(dealer_zone, Color(0.3, 0.8, 1), "AUTOHAUS")
 	stvo = StVO.new()
 	stvo.city = city
 	stvo.track = track
@@ -232,6 +229,7 @@ func _ready() -> void:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
+	_build_beacons()
 	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk", "kind": "mine"})
 	for st in fuel.stations:
 		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME, "kind": "fuel"})
@@ -416,25 +414,130 @@ func _build_ground() -> void:
 	add_child(wall)
 
 
-func _build_zone_marker(pos: Vector3, col: Color, _text: String) -> void:
-	# Nur eine kleine leuchtende Säule am Eingang, kein Ring und kein Schriftzug
-	var pillar := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.28
-	cm.bottom_radius = 0.34
-	cm.height = 2.4
-	cm.radial_segments = 8
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = 2.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cm.material = m
-	pillar.mesh = cm
-	pillar.position = pos + Vector3(0, 1.2, 0)
-	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(pillar)
+## Lichtsäulen: eine zylindrische, leuchtende Säule vor jedem Ort mit Punkt auf der Karte,
+## darin schwebt das Symbol des Ortes. Das Banner kommt erst, wenn man in der Säule steht.
+func _build_beacons() -> void:
+	_beacons.clear()
+	_add_beacon(Vector2(race_zone.x, race_zone.z), Color(0.3, 1, 0.4), "race", {})
+	for b in city.buildings:
+		if not b.get("on_map", false):
+			continue
+		var spot: Vector2
+		if b.kind == "dealer":
+			spot = Vector2(dealer_zone.x, dealer_zone.z)
+		else:
+			spot = city.entrance_spot(b)
+		b["pillar"] = spot
+		_add_beacon(spot, b.color, BEACON_ICONS.get(b.kind, b.kind), b)
+
+
+const BEACON_R := 2.6          # Radius der Säule (m); darin erscheint das Banner
+const BEACON_ICONS := {"stunt": "jump"}
+var _beacons: Array = []        # [{pos: Vector2, b: Gebäude}]
+var _beacon_icons := {}         # "art|farbe" -> Textur
+
+
+func _add_beacon(pos: Vector2, col: Color, icon: String, b: Dictionary) -> void:
+	_beacons.append({"pos": pos, "b": b})
+	var y := Terrain.height(pos.x, pos.y)
+	var root := Node3D.new()
+	root.position = Vector3(pos.x, y, pos.y)
+	add_child(root)
+	# Lichtzylinder: innen hell, nach oben ausblendend (Shader-frei: zwei Schichten)
+	for layer in [[BEACON_R, 8.0, 0.4], [BEACON_R * 0.5, 9.0, 0.35]]:
+		var cm := CylinderMesh.new()
+		cm.top_radius = layer[0]
+		cm.bottom_radius = layer[0]
+		cm.height = layer[1]
+		cm.radial_segments = 24
+		cm.cap_top = false
+		cm.cap_bottom = false
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(col.r, col.g, col.b, layer[2])
+		m.albedo_texture = _beacon_fade()
+		m.render_priority = -1
+		cm.material = m
+		var mi := MeshInstance3D.new()
+		mi.mesh = cm
+		mi.position.y = layer[1] * 0.5
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	# Leuchtender Ring am Boden
+	var tm := TorusMesh.new()
+	tm.inner_radius = BEACON_R - 0.12
+	tm.outer_radius = BEACON_R + 0.12
+	tm.rings = 32
+	tm.ring_segments = 6
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.albedo_color = col.lightened(0.2)
+	tm.material = rm
+	var ring := MeshInstance3D.new()
+	ring.mesh = tm
+	ring.position.y = 0.08
+	ring.scale = Vector3(1, 0.3, 1)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	# Symbol des Ortes schwebt in der Säule und dreht sich zur Kamera
+	var sp := Sprite3D.new()
+	sp.texture = _beacon_icon(icon, col)
+	sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sp.pixel_size = 2.6 / 128.0
+	sp.shaded = false
+	sp.position.y = 3.0
+	sp.render_priority = 1
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sp)
+
+
+var _fade_tex: GradientTexture2D
+func _beacon_fade() -> GradientTexture2D:
+	# Unten kräftig, oben durchsichtig (UV.y läuft am Zylinder von oben nach unten)
+	if _fade_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 1))
+		_fade_tex = GradientTexture2D.new()
+		_fade_tex.gradient = g
+		_fade_tex.fill_from = Vector2(0, 0)
+		_fade_tex.fill_to = Vector2(0, 1)
+		_fade_tex.width = 4
+		_fade_tex.height = 64
+	return _fade_tex
+
+
+## Symbol als Textur: ActionIcon einmal in einen kleinen SubViewport zeichnen
+func _beacon_icon(icon: String, col: Color) -> Texture2D:
+	var key := "%s|%s" % [icon, col.to_html()]
+	if _beacon_icons.has(key):
+		return _beacon_icons[key]
+	var vp := SubViewport.new()
+	vp.size = Vector2i(128, 128)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.gui_disable_input = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var ic := ActionIcon.new("", 128)
+	ic.button.visible = false
+	ic.kind = icon
+	ic.accent = col
+	vp.add_child(ic)
+	add_child(vp)
+	var tex := vp.get_texture()
+	_beacon_icons[key] = tex
+	return tex
+
+
+## Ort, in dessen Lichtsäule p gerade steht (leer = keiner)
+func _beacon_building(p: Vector3) -> Dictionary:
+	var q := Vector2(p.x, p.z)
+	for bc in _beacons:
+		if not bc.b.is_empty() and q.distance_to(bc.pos) < BEACON_R + 0.4:
+			return bc.b
+	return {}
 
 
 # ---------------------------------------------------------------- Spielablauf
@@ -481,10 +584,10 @@ func _process(_delta: float) -> void:
 		return
 	if not race.is_active():
 		var p := avatar.global_position
-		if not on_foot and p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
+		if not on_foot and Vector2(p.x, p.z).distance_to(Vector2(race_zone.x, race_zone.z)) < BEACON_R + 0.4:
 			_zone = "race"
 		else:
-			_near_building = city.building_near(p, 10.0)
+			_near_building = _beacon_building(p)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
 			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"] and not busy:

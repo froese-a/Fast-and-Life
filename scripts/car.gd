@@ -47,6 +47,7 @@ signal explode
 var exploded := false
 var _smoke: Array[CPUParticles3D] = []
 var _last_gas_input := 0.0
+var engine_load := 0.0         ## 0..1: wie stark der Motor gerade zieht, auch rückwärts (für den Motorklang)
 var _scale := 1.0
 var _height := 1.4
 var _police_red: MeshInstance3D
@@ -765,6 +766,17 @@ static func _soft_puff() -> GradientTexture2D:
 	return _soft_tex
 
 
+## Wie stark die Reifen gerade quietschen (0..1): Rutschen, Handbremse oder Durchdrehen
+func skid_level() -> float:
+	if rear_wheels.is_empty() or not rear_wheels[0].is_in_contact():
+		return 0.0
+	var spd := linear_velocity.length()
+	if spd < 4.0:
+		return 0.7 if _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0 else 0.0
+	var side := absf(linear_velocity.dot(global_basis.x))
+	return clampf(maxf((side - 2.5) / 5.0, 0.6 if _handbrake_now and controls_enabled else 0.0), 0.0, 1.0)
+
+
 func _update_smoke() -> void:
 	if _smoke.is_empty():
 		return
@@ -811,6 +823,7 @@ func _physics_process(delta: float) -> void:
 		_stop_hold_time = 0.0
 	else:
 		_update_reverse_logic(gas, brake_in, absf(v_fwd))
+	engine_load = brake_in if reverse_mode else gas
 
 	# --- Antrieb und Bremse ---
 	var drive := 0.0

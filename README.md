@@ -43,6 +43,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Der Preis hängt an der Strecke: 20 $ plus 10 $ je angefangene 100 m, bezahlt wird beim Aussteigen. Unterwegs aussteigen kostet nur die gefahrenen Meter, „Sofort ankommen“ überspringt die Fahrt zum vollen Preis.
 - Kein Taxi gibt es im Rennen, mit Fahndung oder weit weg von einer Straße.
 
+**Musik und Sounds (neu):**
+- **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** V12 (Hypercars) oder Kompressor-V8 (Jeep, Pickup, Wüstenrenner) mit Fehlzündungen beim Gaswegnehmen. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
+- **Umgebung:** Verkehr, Rennbots, Sirenen und Polizei-Heli hört man aus ihrer Richtung. Dazu Reifenquietschen, Schotter, Fahrtwind, Unfälle, Explosion und Hupe (H).
+- **Musik:** drei ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
+- Lautstärke von Musik und Geräuschen einzeln in den Einstellungen, ganz links ist aus.
+
 **Fahrzeuge (neu):**
 - **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
 - **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.
@@ -157,6 +163,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/chase_camera.gd` | Kamera |
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
+| `scripts/game_audio.gd` | Motoren, Geräusche und Musik im Spiel |
+| `scripts/engine_sound.gd` | welches Auto welchen Motorklang hat (Lautstärke, Drehzahlen) |
+| `scripts/web_music.gd` | Musik in der Web-Version (der Browser spielt sie ab) |
+| `tools/build_sounds.py`, `tools/build_music.py` | erzeugen alle Geräusche und die Musik |
+| `tests/audio_test.gd` | Test: Motorklang, Musikwechsel, Lautstärke, Sirene |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
 | `tests/police_heli_test.gd` | Test: fünfter Stern, Polizei-Heli rammt Auto, Figur und Hubschrauber, zerschellt an Häusern |
 | `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
@@ -198,6 +209,10 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 3. Oben rechts auf ▶ (Projekt starten) klicken oder F5 drücken.
 
 Automatischer Fahrtest: `godot --headless --fixed-fps 120 -s tests/drive_test.gd`
+
+## Musik und Sounds
+
+Alles selbst erzeugt mit `tools/build_sounds.py` und `tools/build_music.py`, keine fremden Aufnahmen oder Lieder.
 
 ## Grafik-Quellen
 

@@ -25,12 +25,25 @@ var wanted := 0                 # Fahndungsstufe 0..4
 var stolen_car: Car             # aktuell gefahrenes geklautes Auto
 var own_car: Car                # eigenes Auto, steht solange geparkt
 
+## Polizeiaufmerksamkeit 0..1: bei 1 gibt es einen Stern mehr. Sinkt, wenn du eine Weile brav bist.
+var attention := 0.0
+var _calm_time := 0.0
+var _ram_times := {}            # Auto -> Zeitpunkt, damit ein Unfall nur einmal zählt
+const PED_ATTENTION := 0.35     ## Mensch angefahren: erst der dritte bringt einen Stern
+const RAM_ATTENTION := 0.6      ## Auto angefahren: das zweite bringt einen Stern
+const HARD_RAM_KMH := 70.0      ## ab diesem Tempo sofort ein Stern
+const CALM_DELAY := 10.0
+const CALM_RATE := 0.03         ## pro Sekunde
+
 var _wanted_time := 0.0
 var _out_of_sight := 0.0
 var _seen := false
 var busts := 0
 const FENCE_MAX := 60000
 var _bust_time := 0.0
+var _siege_time := 0.0          # so lange steht ein Streifenwagen fest in deiner Nähe und du auch
+const SIEGE_DIST := 35.0
+const SIEGE_TIME := 8.0
 var _route_timer := 0.0
 var _cop_routes := {}
 var _rng := RandomNumberGenerator.new()
@@ -139,7 +152,7 @@ func steal(target: Car, alarm_triggered: bool) -> void:
 	stolen_car = target
 	main.switch_to_stolen(target)
 	var m := CarData.get_model(target.model_id)
-	var alarm: bool = alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35
+	var alarm: bool = alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35 * _police_factor()
 	if alarm:
 		set_wanted(1)
 	else:
@@ -175,13 +188,51 @@ func sell_to_fence() -> int:
 
 # ---------------------------------------------------------------- Fahndung
 
+## 1.0 ohne Upgrade, kleiner = die Polizei achtet weniger auf dich
+func _police_factor() -> float:
+	return Skills.police_factor(main.save)
+
+
+func add_attention(amount: float) -> void:
+	_calm_time = 0.0
+	attention += amount * _police_factor()
+	if attention >= 0.999:
+		if wanted >= 4:
+			attention = 0.0
+			return
+		var rest := maxf(attention - 1.0, 0.0)
+		set_wanted(wanted + 1)
+		attention = rest
+
+
+func on_ped_hit(_pos: Vector3, _kmh: float) -> void:
+	add_attention(PED_ATTENTION)
+
+
+func on_car_rammed(body: Node, kmh: float) -> void:
+	# Im Rennen gehört Rempeln dazu
+	if main.race.is_active():
+		return
+	var now := Time.get_ticks_msec()
+	var id := body.get_instance_id()
+	if now - int(_ram_times.get(id, -100000)) < 3000:
+		return
+	if _ram_times.size() > 40:
+		_ram_times.clear()
+	_ram_times[id] = now
+	add_attention(1.0 if kmh >= HARD_RAM_KMH else RAM_ATTENTION)
+
+
 func set_wanted(level: int) -> void:
 	level = clampi(level, 0, 4)
+	if level == 0:
+		attention = 0.0
 	if level == wanted:
 		return
 	if level > 0 and wanted == 0:
 		_wanted_time = 0.0
 		_out_of_sight = 0.0
+		_siege_time = 0.0
 		_seen = false
 	wanted = level
 	if wanted == 0:
@@ -227,11 +278,14 @@ func _physics_process(delta: float) -> void:
 	var player: Node3D = main.avatar
 	if player == null:
 		return
+	_calm_time += delta
+	if _calm_time > CALM_DELAY:
+		attention = maxf(attention - CALM_RATE * delta, 0.0)
 	if wanted <= 0:
 		return
 	_wanted_time += delta
 	# Je länger die Flucht, desto höher die Stufe
-	var level_by_time := 1 + int(_wanted_time / 40.0)
+	var level_by_time := 1 + int(_wanted_time * _police_factor() / 40.0)
 	if level_by_time > wanted and wanted < 4:
 		set_wanted(mini(level_by_time, 4))
 	# Abhängen: kein Streifenwagen in der Nähe
@@ -248,7 +302,7 @@ func _physics_process(delta: float) -> void:
 	# Abhängen geht erst, wenn dich die Polizei einmal gesehen hat (oder nach 30 s)
 	if nearest > LOSE_DIST and (_seen or _wanted_time > 30.0):
 		_out_of_sight += delta
-		if _out_of_sight > 6.0 + wanted * 3.0:
+		if _out_of_sight > (6.0 + wanted * 3.0) * _police_factor():
 			set_wanted(0)
 			if stolen_car != null:
 				route_to_fence()
@@ -256,7 +310,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_out_of_sight = 0.0
 	# Erwischt: Streifenwagen direkt dran und du stehst fast
-	if (nearest < BUST_DIST or boat_d < 16.0) and absf(player.speed_kmh) < 8.0:
+	_update_siege(player, delta)
+	if (nearest < BUST_DIST or boat_d < 16.0 or _siege_time > SIEGE_TIME) and absf(player.speed_kmh) < 8.0:
 		_bust_time += delta
 		if _bust_time > 2.5:
 			_busted()
@@ -264,6 +319,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		_bust_time = maxf(_bust_time - delta, 0.0)
 	_drive_cops(delta)
+
+
+## Kommt kein Streifenwagen ganz heran (Mauer, Haus, geparkte Autos), holen dich die
+## Polizisten zu Fuß, wenn du lange genug stehen bleibst. Nicht auf dem Wasser.
+func _update_siege(player: Node3D, delta: float) -> void:
+	var siege := false
+	if absf(player.speed_kmh) < 8.0 and main.riding == null and Terrain.depth_at(player.global_position) < 1.0:
+		for c in cops:
+			if is_instance_valid(c) and absf(c.speed_kmh) < 5.0 and c.global_position.distance_to(player.global_position) < SIEGE_DIST:
+				siege = true
+	_siege_time = _siege_time + delta if siege else maxf(_siege_time - delta * 2.0, 0.0)
 
 
 func busted_progress() -> float:
@@ -294,12 +360,31 @@ func _busted() -> void:
 	main.pay_fine("", fine, false)
 
 
+## Streifenwagen an dein Auto anpassen: gegen ein schwaches Auto sind sie etwas langsamer
+## und ziehen schlechter an als du. Starke Autos jagt die Polizei mit voller Leistung.
+func _match_cops_to_player() -> void:
+	var m := CarData.get_model("police")
+	var top: float = m.top_kmh
+	var accel: float = m.engine / m.mass
+	# Nur während der Flucht: wer steht oder schleicht, wird normal schnell geholt
+	if not main.on_foot and main.riding == null and main.car != null and absf(main.car.speed_kmh) > 30.0:
+		var pc: Car = main.car
+		var share := lerpf(0.85, 1.0, clampf((pc.top_speed_kmh - 160.0) / (top - 160.0), 0.0, 1.0))
+		top = minf(top, pc.top_speed_kmh * share)
+		accel = minf(accel, pc.engine_force_max / pc.mass * share)
+	for c in cops:
+		if is_instance_valid(c):
+			c.top_speed_kmh = top
+			c.engine_force_max = accel * c.mass
+
+
 func _drive_cops(delta: float) -> void:
 	var player: Node3D = main.avatar
 	_route_timer -= delta
 	var replan := _route_timer <= 0.0
 	if replan:
 		_route_timer = 0.6
+		_match_cops_to_player()
 	for c in cops:
 		if not is_instance_valid(c):
 			continue

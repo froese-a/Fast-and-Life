@@ -33,6 +33,7 @@ var tune: Dictionary = {}
 ## Schaden 0..100: weniger Leistung, Lenkung zieht leicht
 var damage := 0.0
 signal damaged(amount: float)
+signal rammed(body: Node, kmh: float)   ## Spieler fährt ein anderes Auto an
 var _prev_vel := Vector3.ZERO
 var _paint: ShaderMaterial
 var _real_brake: StandardMaterial3D     ## Rücklichter beim realistischen Modell
@@ -741,9 +742,19 @@ func _physics_process(delta: float) -> void:
 	_prev_vel = linear_velocity
 
 
+const RAM_SPEED := 4.0       ## m/s auf das andere Auto zu, darunter ist es nur ein Rempler
+
+
 ## Zusammenstoß: Schaden je nach Aufprallstärke
 func _on_hit(_body: Node) -> void:
 	var impact := (_prev_vel - linear_velocity).length()
+	# Angefahren hast du nur, wenn du selbst auf das andere Auto zugefahren bist
+	if is_player and (_body is Car or _body is Traffic.TrafficCar):
+		var to: Vector3 = (_body as Node3D).global_position - global_position
+		to.y = 0.0
+		var closing := _prev_vel.dot(to.normalized())
+		if closing > RAM_SPEED:
+			rammed.emit(_body, closing * 3.6)
 	# Verkehrsautos fliegen bei einem kräftigen Stoß weg
 	if is_player and _body is Traffic.TrafficCar and _prev_vel.length() > 5.0:
 		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel)

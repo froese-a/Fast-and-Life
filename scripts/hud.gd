@@ -61,6 +61,7 @@ var laps_visible := true:
 var _banner_tween: Tween
 var _preview: PreviewCache
 var _wanted_level := 0
+var _attention := 0.0          ## Fortschritt zum nächsten Stern 0..1
 var _bust := 0.0
 var minimap: Minimap
 var missions_badge: Control      ## Stern-Symbol für Tagesaufgaben und Missionen
@@ -192,18 +193,21 @@ func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
 		_stvo_label.add_theme_color_override("font_color", Color(1, 0.85, 0.3) if points > 0 else Color(0.6, 1, 0.6))
 
 
-## Fahndungsstufe als Sterne (0 = ausblenden), bust: Fortschritt "Erwischt"
-func set_wanted(level: int, bust: float) -> void:
+## Fahndungsstufe als Sterne, bust: Fortschritt "Erwischt", attention: der nächste Stern füllt sich.
+## Ohne Fahndung und Aufmerksamkeit ausgeblendet.
+func set_wanted(level: int, bust: float, attention := 0.0) -> void:
 	_wanted_level = level
 	_bust = bust
-	_wanted.visible = level > 0
+	_attention = attention
+	_wanted.visible = level > 0 or attention > 0.01
 	_wanted.queue_redraw()
 
 
 func _draw_wanted() -> void:
 	var font := ThemeDB.fallback_font
-	_wanted.draw_string_outline(font, Vector2(0, 26), "FAHNDUNG", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0))
-	_wanted.draw_string(font, Vector2(0, 26), "FAHNDUNG", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.35, 0.3))
+	var txt := "FAHNDUNG" if _wanted_level > 0 else "POLIZEI"
+	_wanted.draw_string_outline(font, Vector2(0, 26), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0))
+	_wanted.draw_string(font, Vector2(0, 26), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 0.35, 0.3) if _wanted_level > 0 else Color(0.85, 0.85, 0.85))
 	for k in 4:
 		var c := Vector2(140 + k * 28, 18)
 		var pts := PackedVector2Array()
@@ -211,7 +215,14 @@ func _draw_wanted() -> void:
 			var r := 12.0 if q % 2 == 0 else 5.0
 			var a := -PI / 2 + q * PI / 5
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
-		_wanted.draw_colored_polygon(pts, Color(1, 0.85, 0.2) if k < _wanted_level else Color(0.3, 0.3, 0.3, 0.6))
+		_wanted.draw_colored_polygon(pts, Color(1, 0.85, 0.2) if k < _wanted_level else Color(0.08, 0.08, 0.1, 0.75))
+		if k == _wanted_level and _attention > 0.01:
+			# Der nächste Stern füllt sich von unten
+			var top := c.y + 12.0 - 24.0 * clampf(_attention, 0.0, 1.0)
+			var clip := PackedVector2Array([Vector2(c.x - 13, top), Vector2(c.x + 13, top), Vector2(c.x + 13, c.y + 13), Vector2(c.x - 13, c.y + 13)])
+			for part in Geometry2D.intersect_polygons(pts, clip):
+				if part.size() >= 3:
+					_wanted.draw_colored_polygon(part, Color(1, 0.6, 0.15))
 	if _bust > 0.0:
 		_wanted.draw_rect(Rect2(0, 38, 230, 10), Color(0.2, 0.2, 0.2, 0.8))
 		_wanted.draw_rect(Rect2(0, 38, 230 * _bust, 10), Color(1, 0.2, 0.2))

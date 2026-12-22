@@ -6,7 +6,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Normale Grafik:** wie bisher.
-- **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 400 m. Spielinhalt und Spielstand sind gleich.
+- **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben
 
@@ -55,14 +55,15 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
 - **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
-- **Kleiderladen „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen (früher in den Einstellungen).
+- **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
+- **Polizeiaufmerksamkeit:** Wer Menschen oder Autos anfährt, füllt den nächsten Stern. Autos zählen fast doppelt so viel wie Menschen, ein harter Aufprall (ab 70 km/h) bringt sofort einen Stern. Fährst du eine Weile brav, sinkt sie wieder. Im Rennen zählt Rempeln nicht. In einem schwachen Auto verfolgt dich die Polizei auch langsamer.
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
 
 **Missionen und Tagesaufgaben (neu):**
 - **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Aktien mit Gewinn verkaufen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
 - **Missionen:** Auftraggeber stehen als goldene Lichtsäule mit Stern in der Stadt und auf der Karte. 12 Missionen nacheinander: Eilpaket, Taxi zum Kasino, Fahrschule im StVO-Modus, seltenes Auto für Rusty Joe, Lieferung ins Bergwerk, die große Flucht, Bootsrennen durch Bojen, VIP ohne Kratzer zur Rennstrecke, Glückssträhne im Kasino und der Große Preis von Vegas.
 - **Sprungweite:** Nach jedem Sprung mit dem Auto steht kurz die Weite in Metern neben dem Stern. Der weiteste Sprung wird gemerkt.
-- **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Die Polizei sucht dich danach (1 Stern). Nur jeder Zweite springt noch rechtzeitig zur Seite.
+- **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Das macht die Polizei etwas aufmerksamer, der dritte bringt einen Stern. Nur jeder Zweite springt noch rechtzeitig zur Seite.
 - Dazu passende Tagesaufgaben (Sprungweite, weitester Sprung, Fußgänger anfahren) und zwei neue Missionen: **Stunt-Show** (Sprung über 20 m) und **Chaos auf dem Strip** (4 Fußgänger in 90 Sekunden).
 - **Pause:** Läuft eine Mission oder ein Auftrag, fragt das Spiel beim Pausieren: pausieren oder abbrechen. In der Pause steht die Zeit still, mit „Spielen“ geht es weiter. Tagesaufgaben lassen sich nicht pausieren. In der Aufgabenliste kannst du eine Tagesaufgabe abbrechen, dann kommt eine neue (3 mal am Tag).
 - **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
@@ -117,7 +118,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
 | `scripts/city.gd` | Stadt: Straßennetz mit Kurven und Brücken, Gebäude, Ampeln, Rampen, Autohaus |
-| `scripts/clothes_ui.gd` | Kleiderladen Neon Threads |
+| `scripts/clothes_ui.gd` | Laden Neon Threads: Hemden und Fähigkeiten |
+| `scripts/skills.gd` | Fähigkeiten der Figur: Gesundheit, Ausdauer, Polizeiaufmerksamkeit |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |
 | `scripts/race.gd` | Rennen gegen Bots |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
@@ -146,6 +148,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
+| `tests/attention_test.gd` | Test: Polizeiaufmerksamkeit beim Anfahren, Fähigkeiten kaufen |
 | `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
 | `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
@@ -153,6 +156,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |
 | `tests/face_cam_test.gd` | Test: zu Fuß dreht sich die Figur beim Loslaufen in Kamerarichtung |
+| `tests/park_test.gd` | Test: quer durch alle Parks fahren, ohne an Hügeln hängen zu bleiben |
+| `tests/door_pick_test.gd` | Test: bei mehreren Autos nebeneinander wird das Auto vor der Figur gewählt |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |

@@ -109,7 +109,7 @@ func hint(touch: bool) -> String:
 ## Abstand von p zum Rumpf (für das Einsteigen)
 func distance_from(p: Vector3) -> float:
 	var l := global_transform.affine_inverse() * p
-	var d := Vector3(maxf(absf(l.x) - (4.5 if kind == "seaplane" else 1.5), 0.0), l.y, maxf(absf(l.z) - cfg.half, 0.0))
+	var d := Vector3(maxf(absf(l.x) - (4.5 if kind == "seaplane" else 1.5), 0.0), maxf(absf(l.y) - 2.0, 0.0), maxf(absf(l.z) - cfg.half, 0.0))
 	return d.length()
 
 

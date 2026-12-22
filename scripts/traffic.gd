@@ -93,6 +93,7 @@ func _process(delta: float) -> void:
 func update_activity() -> void:
 	var p := player.global_position
 	var cam := get_viewport().get_camera_3d()
+	var simple_from := CarLod.distance(30.0, 45.0, 75.0)
 	for c in cars:
 		if not is_instance_valid(c):
 			continue
@@ -103,6 +104,9 @@ func update_activity() -> void:
 				or cam.is_position_in_frustum(c.global_position + c.global_basis.z * 2.5) \
 				or cam.is_position_in_frustum(c.global_position - c.global_basis.z * 2.5)
 		c.set_active(on, d < HIDE_FAR)
+		if d < HIDE_FAR:
+			# Motorräder später: ohne Fahrer sähen sie seltsam aus
+			c.set_simple(d > (maxf(simple_from, 90.0) if CarData.is_bike(c.model_id) else simple_from))
 
 
 ## Ein Verkehrsauto wird angefahren: es wird zum echten Physik-Körper und fliegt weg
@@ -110,6 +114,7 @@ func knock(tc: TrafficCar, push: Vector3) -> void:
 	if not is_instance_valid(tc) or not cars.has(tc):
 		return
 	cars.erase(tc)
+	tc.drop_simple()
 	var rb := RigidBody3D.new()
 	rb.mass = 1000.0
 	rb.angular_damp = 0.4
@@ -186,6 +191,25 @@ class TrafficCar extends AnimatableBody3D:
 	var size := Vector3(1.8, 1.4, 4.4)
 	var _ghost := 0.0         ## Sekunden, in denen es andere Autos ignoriert (löst Staus)
 	var active := true        ## false: Auto ruht (außer Sicht), fährt nicht weiter
+
+	var _model: Node3D
+	var _simple: CarLod
+
+	## In der Ferne nur das einfache Ersatzmodell zeigen
+	func set_simple(on: bool) -> void:
+		if _simple == null:
+			if not on:
+				return
+			_simple = CarLod.create(self, _model, CarData.get_model(model_id).mesh, paint)
+		_simple.use_simple(on)
+
+	## Ersatzmodell wegwerfen (bevor das Auto zum Wrack wird)
+	func drop_simple() -> void:
+		if _simple:
+			_simple.use_simple(false)
+			remove_child(_simple)
+			_simple.free()
+			_simple = null
 
 	## Fahren an/aus, sichtbar an/aus. Ein ruhendes Auto bleibt einfach stehen.
 	func set_active(on: bool, show: bool) -> void:
@@ -266,6 +290,7 @@ class TrafficCar extends AnimatableBody3D:
 		scene.scale = Vector3.ONE * sc
 		scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
 		add_child(scene)
+		_model = scene
 		# Lackfarben wie im echten Stadtverkehr: viel Weiß, Schwarz, Silber, Grau, ab und zu Farbe
 		var col := Color(0.85, 0.85, 0.86)
 		match kind[0]:
@@ -302,6 +327,8 @@ class TrafficCar extends AnimatableBody3D:
 			else:
 				driver = PersonModel.build_driver(size, shirt, -1, CarModel.driver_seat(mesh))
 			add_child(driver)
+			if _simple and _simple.visible:
+				_simple.hide_also(driver)
 			var ap: AnimationPlayer = driver.get_meta("anim", null)
 			if ap and not active:
 				ap.active = false

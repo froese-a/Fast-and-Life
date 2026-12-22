@@ -180,13 +180,14 @@ func _physics_process(delta: float) -> void:
 				gas = clampf(js.y, 0.0, 1.0)
 				brk = clampf(-js.y, 0.0, 1.0)
 				gas = minf(gas + absf(js.x) * 0.35, 1.0)
+	var drain := STAMINA_DRAIN * (Skills.drain_factor(main.save) if main != null else 1.0)
 	var moving := gas > 0.05 or brk > 0.05
 	swimming = Terrain.depth_at(global_position) > 1.0
 	var running := run and moving and not _tired and stamina > 0.0 and not swimming
 	if swimming:
 		var sw_run := run and moving and not _tired and stamina > 0.0
 		if sw_run:
-			stamina = maxf(stamina - STAMINA_DRAIN * 0.7 * delta, 0.0)
+			stamina = maxf(stamina - drain * 0.7 * delta, 0.0)
 			if stamina <= 0.0:
 				_tired = true
 		running = false
@@ -196,7 +197,7 @@ func _physics_process(delta: float) -> void:
 	if swimming:
 		pass
 	elif running:
-		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		stamina = maxf(stamina - drain * delta, 0.0)
 		if stamina <= 0.0:
 			_tired = true
 	else:

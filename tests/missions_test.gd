@@ -238,8 +238,8 @@ func _process(_d: float) -> bool:
 					fails.append("Treffer nicht erkannt")
 				main.pedestrians._knock(ped, main.car)
 		236:
-			if main.crime.wanted < 1:
-				fails.append("keine Fahndung nach dem Anfahren")
+			if main.crime.attention <= 0.0 and main.crime.wanted < 1:
+				fails.append("keine Polizeiaufmerksamkeit nach dem Anfahren")
 			if not m.tasks()[0].done:
 				fails.append("Aufgabe Fußgänger anfahren zählt nicht")
 			# Sprungweite und Stunt-Mission

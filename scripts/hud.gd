@@ -568,9 +568,9 @@ Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
 Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
-Handbremse (Drift):  Leertaste  (Touch: (P)-Symbol)
+Handbremse (Drift):  Leertaste oder Shift  (Touch: (P)-Symbol)
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
-Zu Fuß: W/S laufen, A/D drehen, Leertaste = rennen
+Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
 Flugzeug: W/S = Schub, Pfeil hoch/runter = steigen/sinken, A/D = Kurve
 Hubschrauber: W/S = steigen/sinken, Pfeile = fliegen und drehen
 Blinker:  Q / E,  Warnblinker:  X

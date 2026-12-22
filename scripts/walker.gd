@@ -1,7 +1,7 @@
 class_name Walker
 extends CharacterBody3D
 ## Der Spieler zu Fuß. Touch: Joystick links, Lauf-Knopf (Ausdauer) und Klettern-Knopf rechts.
-## Tastatur: W/S vorwärts/rückwärts, A/D drehen, Leertaste = rennen, B = klettern.
+## Tastatur: W/S vorwärts/rückwärts, A/D drehen, Leertaste oder Shift = rennen, B = klettern.
 
 const WALK := 3.6        ## m/s
 const RUN := 7.0

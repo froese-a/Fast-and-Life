@@ -128,8 +128,8 @@ func _ready() -> void:
 	pedestrians.main = self
 	pedestrians.player = car
 	add_child(pedestrians)
-	# Fußgänger angefahren: die Polizei sucht dich
-	pedestrians.knocked.connect(func(_p, _s): crime.set_wanted(maxi(crime.wanted, 1)))
+	# Fußgänger angefahren: die Polizei wird aufmerksamer
+	pedestrians.knocked.connect(func(p, s): crime.on_ped_hit(p, s))
 
 	race = Race.new()
 	race.track = track
@@ -261,6 +261,7 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.tune = save.tuning.get(model_id, {})
 	car.damage = save.damage.get(model_id, 0.0)
 	car.damaged.connect(_on_car_damaged)
+	car.rammed.connect(_on_car_rammed)
 	add_child(car)
 	car.fuel_enabled = true
 	car.fuel = minf(save.fuel.get(model_id, car.fuel_capacity), car.fuel_capacity)
@@ -319,6 +320,8 @@ func switch_to_stolen(target: Car) -> void:
 	target.max_contacts_reported = 4
 	if not target.body_entered.is_connected(target._on_hit):
 		target.body_entered.connect(target._on_hit)
+	if not target.rammed.is_connected(_on_car_rammed):
+		target.rammed.connect(_on_car_rammed)
 	target.global_position += Vector3.UP * 0.4
 	if not target.explode.is_connected(_on_car_exploded):
 		target.explode.connect(_on_car_exploded)
@@ -425,7 +428,7 @@ func _process(_delta: float) -> void:
 		car.driver.visible = not cam.cockpit and start_menu == null
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
-	hud.set_wanted(crime.wanted, crime.busted_progress())
+	hud.set_wanted(crime.wanted, crime.busted_progress(), crime.attention)
 	_update_fuel(_delta)
 	_update_person_health(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
@@ -527,6 +530,10 @@ func _process(_delta: float) -> void:
 			_open_dealer()
 
 
+func _on_car_rammed(body: Node, kmh: float) -> void:
+	crime.on_car_rammed(body, kmh)
+
+
 func _on_car_damaged(_amount: float) -> void:
 	save.damage[car.model_id] = car.damage
 	save.save_game()
@@ -620,7 +627,7 @@ func _building_subtitle(b: Dictionary) -> String:
 		"stunt":
 			return "Rampen zum Springen  ·  Anlauf nehmen!"
 		"clothes":
-			return "Kleiderladen  ·  neue Hemden kaufen und anziehen"
+			return "Hemden  ·  Gesundheit, Ausdauer, Polizei verbessern"
 	return "Bürogebäude"
 
 
@@ -1375,7 +1382,7 @@ func _fall_injury(kmh: float, in_water: bool) -> void:
 
 
 func hurt_person(amount: float) -> void:
-	person_health = maxf(person_health - amount, 0.0)
+	person_health = maxf(person_health - amount * Skills.injury_factor(save), 0.0)
 	_hurt_cooldown = 6.0
 	if person_health <= 0.0:
 		_person_down()
@@ -1441,6 +1448,7 @@ func _abandon_stolen() -> void:
 		car.tune = save.tuning.get(id, {})
 		car.damage = save.damage.get(id, 0.0)
 		car.damaged.connect(_on_car_damaged)
+		car.rammed.connect(_on_car_rammed)
 		add_child(car)
 		car.fuel_enabled = true
 		car.fuel = minf(save.fuel.get(id, car.fuel_capacity), car.fuel_capacity)

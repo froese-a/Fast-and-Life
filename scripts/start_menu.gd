@@ -114,7 +114,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var name := CarData.full_name(save.current)
-	_car_label.text = "Dein Auto:  %s\nDeine Figur:  neue Hemden gibt es im Kleiderladen Neon Threads" % name
+	_car_label.text = "Dein Auto:  %s\nDeine Figur:  Hemden und Fähigkeiten gibt es im Kleiderladen Neon Threads" % name
 
 
 func _button(text: String, cb: Callable, font := 22) -> Button:

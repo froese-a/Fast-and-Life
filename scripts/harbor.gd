@@ -8,6 +8,14 @@ const QUAY := Rect2(372, -345, 36, 150)
 const DECKS := [QUAY, Rect2(406, -303, 72, 6), Rect2(406, -265, 72, 6), Rect2(406, -227, 72, 6)]
 const SHIP := Rect2(446, -316.5, 62, 13)
 
+## Hier liegen fremde Boote mit Schloss (BoatTheft)
+const PRIVATE_BERTHS := [
+	{"kind": "yacht", "pos": Vector3(466, 0, -293.6), "yaw": PI / 2},
+	{"kind": "speed", "pos": Vector3(444, 0, -294.4), "yaw": PI / 2},
+	{"kind": "speed", "pos": Vector3(473, 0, -256.2), "yaw": PI / 2},
+	{"kind": "jetski", "pos": Vector3(472, 0, -267.6), "yaw": PI / 2},
+]
+
 var jetski_spots := []
 var boat_spots := []
 var spots := [
@@ -79,7 +87,7 @@ func _ready() -> void:
 				_container(b, Vector3(379 + ix * 3.2, TOP + iy * 2.6, -336 + iz * 7.2), PI / 2, cols[n % cols.size()])
 				n += 1
 	for iz in 3:
-		_container(b, Vector3(381, TOP, -240 + iz * 3.4), 0.0, cols[(iz + 2) % 5])
+		_container(b, Vector3(379, TOP, -218 + iz * 3.4), 0.0, cols[(iz + 2) % 5])
 	_warehouse(b, Vector3(328, 0, -340), Vector3(36, 9, 20), Color(0.55, 0.25, 0.2), "LAGER 1")
 	_warehouse(b, Vector3(322, 0, -264), Vector3(36, 9, 22), Color(0.25, 0.4, 0.5), "LAGER 2")
 	_lighthouse(b, Vector3(401, TOP, -201))

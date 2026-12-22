@@ -125,6 +125,24 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+var _model: Node3D
+
+
+## Zeigt ein beliebiges Modell (Boot, Flugzeug), auf die Größe der Drehscheibe verkleinert
+func show_model(m: Node3D) -> void:
+	if _car:
+		_car.queue_free()
+		_car = null
+	if _model:
+		_model.queue_free()
+	_model = m
+	var box := CarModel.aabb(m)
+	var s := 5.6 / maxf(box.size.x, maxf(box.size.y, box.size.z))
+	m.scale = Vector3.ONE * s
+	m.position = Vector3(-box.get_center().x * s, 0.05 - box.position.y * s, -box.get_center().z * s)
+	_turntable.add_child(m)
+
+
 ## Zeigt ein Auto. tune: Tuning (z. B. Lackfarbe), damage: Schaden 0..100
 func show_car(id: String, tune := {}, damage := 0.0) -> void:
 	if _car:

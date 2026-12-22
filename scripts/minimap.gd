@@ -226,7 +226,7 @@ func _draw_top() -> void:
 			if is_instance_valid(b) and b.kind != "civil":
 				var bm := _to_map(Vector2(b.global_position.x, b.global_position.z))
 				if bm.length() < rad - 8.0:
-					var bc := Color(0.4, 0.9, 1.0) if b.kind != "police" else Color(1.0, 0.35, 0.35)
+					var bc := (Color(1.0, 0.7, 0.25) if b.owner_state != "" else Color(0.4, 0.9, 1.0)) if b.kind != "police" else Color(1.0, 0.35, 0.35)
 					_top.draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), bc)
 					_top.draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7), false, 1.5)
 	if fleet:

@@ -14,7 +14,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
-func add_spots(spots: Array) -> void:
+func add_spots(spots: Array) -> Array[Aircraft]:
+	var out: Array[Aircraft] = []
 	for s in spots:
 		var a := Aircraft.new()
 		a.kind = s.kind
@@ -24,6 +25,8 @@ func add_spots(spots: Array) -> void:
 		a.rotation.y = s.yaw
 		add_child(a)
 		list.append(a)
+		out.append(a)
+	return out
 
 
 func near(p: Vector3) -> Aircraft:

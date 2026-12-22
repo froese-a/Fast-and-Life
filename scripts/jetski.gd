@@ -28,7 +28,7 @@ func _init() -> void:
 
 
 func enter_label() -> String:
-	return "Jetski nehmen"
+	return "Schloss knacken" if owner_state == "private" else "Jetski nehmen"
 
 
 func exit_label() -> String:

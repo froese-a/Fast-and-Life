@@ -4,6 +4,8 @@ extends Ride
 ## kind: "rental" (Leihboot für den Spieler), "civil" (fährt allein), "police" (Polizeiboot).
 
 var kind := "rental"
+## Wem es gehört: "" (frei, jeder darf), "private" (Schloss knacken), "hot" (geklaut), "mine" (aus deinem Hangar)
+var owner_state := ""
 var color := Color(0.9, 0.9, 0.95)
 ## Steuerung für Boote ohne Spieler
 var ai_gas := 0.0
@@ -33,7 +35,7 @@ const SINK_MIN := 0.7        ## Wasser muss mindestens so tief sein
 
 
 func enter_label() -> String:
-	return "Boot nehmen"
+	return "Schloss knacken" if owner_state == "private" else "Boot nehmen"
 
 
 func exit_label() -> String:

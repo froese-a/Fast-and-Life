@@ -43,6 +43,7 @@ var repair_packs := 0           ## gefundene Reparaturpakete
 var fuel := {}                  ## Auto-ID -> Liter im Tank
 var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIRTS)
 var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills)
+var hangar := Hangar.default_data()   ## eigener Hangar: Bootsplätze, Boote, Fluggeräte
 var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
@@ -90,6 +91,7 @@ func load_game() -> void:
 	shirts = cfg.get_value("player", "shirts", [0])
 	skills = cfg.get_value("player", "skills", {})
 	quests = cfg.get_value("quests", "data", {})
+	hangar = cfg.get_value("hangar", "data", Hangar.default_data())
 	for id in tuning:
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
@@ -124,6 +126,7 @@ func save_game() -> void:
 	cfg.set_value("player", "shirts", shirts)
 	cfg.set_value("player", "skills", skills)
 	cfg.set_value("quests", "data", quests)
+	cfg.set_value("hangar", "data", hangar)
 	cfg.save(PATH)
 
 

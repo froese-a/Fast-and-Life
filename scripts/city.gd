@@ -1164,7 +1164,7 @@ func _limit_casinos(keep: int) -> void:
 
 
 ## Die besonderen Orte (Börse, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
-## nicht alle nebeneinander. Davor steht eine leuchtende Säule.
+## nicht alle nebeneinander. Die Lichtsäule davor baut main.gd (entrance_spot).
 func _assign_landmarks() -> void:
 	var cands := []
 	for bi in buildings.size():
@@ -1193,21 +1193,31 @@ func _assign_landmarks() -> void:
 			taken.append(c)
 			b.name = lm[1]
 			b.kind = lm[2]
-			# Leuchtende Säule vor dem Eingang, zur nächsten Straße hin
-			var half: Vector2 = b.rect.size * 0.5
-			var best := Vector2(0, -1)
-			var bd := INF
-			for l in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-				var q: Vector2 = c + Vector2(l.x * (half.x + 6.0), l.y * (half.y + 6.0)).rotated(b.rot)
-				var d := road_dist(q)
-				if d < bd:
-					bd = d
-					best = l
-			var pp: Vector2 = c + Vector2(best.x * (half.x + 3.0), best.y * (half.y + 3.0)).rotated(b.rot)
-			var pillar := _neon_box(Vector3(0.5, 2.4, 0.5), b.color)
-			pillar.position = Vector3(pp.x, 1.2, pp.y)
-			add_child(pillar)
 			break
+
+
+## Stelle für die Lichtsäule eines Ortes: vor der Seite, die zur nächsten Straße zeigt,
+## am Rand der Straße (dort kann man mit dem Auto hineinfahren).
+func entrance_spot(b: Dictionary) -> Vector2:
+	var c: Vector2 = b.rect.get_center()
+	var rot: float = b.get("rot", 0.0)
+	var half: Vector2 = b.rect.size * 0.5
+	var best := Vector2(0, -1)
+	var bd := INF
+	for l in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var q: Vector2 = c + Vector2(l.x * (half.x + 6.0), l.y * (half.y + 6.0)).rotated(rot)
+		var d := road_dist(q)
+		if d < bd:
+			bd = d
+			best = l
+	# Von der Fassade nach außen gehen, bis der Gehweg zu Ende ist (Straßenrand)
+	var out := 3.0
+	while out < 24.0:
+		var q: Vector2 = c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot)
+		if road_dist(q) <= ROAD_W * 0.5 + 1.0:
+			break
+		out += 1.0
+	return c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot)
 
 
 func _xf(c: Vector2, rot: float, l: Vector2, y := 0.0) -> Vector3:
@@ -1239,7 +1249,7 @@ func _mega_tower(cl: Dictionary) -> void:
 	buildings[-1]["mega"] = true
 
 
-## Parkplatz mit markierten Stellplätzen, Schild und Plätzen für geparkte Autos
+## Parkplatz mit markierten Stellplätzen und Plätzen für geparkte Autos
 func _build_parking(cl: Dictionary) -> void:
 	var c: Vector2 = cl.c
 	var rot: float = cl.rot
@@ -1274,21 +1284,6 @@ func _build_parking(cl: Dictionary) -> void:
 	var pname := "Parkplatz %s" % ["Nord", "Mitte", "Süd", "West", "Ost", "Am Fluss", "Neon", "Wüste"][(parking_lots.size() - 1) % 8]
 	buildings.append({"name": pname, "kind": "parking", "color": Color(0.35, 0.65, 1.0), "model": "",
 		"rect": Rect2(c - Vector2(half, half), Vector2(size, size)), "rot": rot})
-	# Leuchtschild "P" am Rand
-	var sign := Label3D.new()
-	sign.text = "P  PARKEN"
-	sign.font_size = 120
-	sign.outline_size = 20
-	sign.pixel_size = 0.03
-	sign.modulate = Color(0.35, 0.7, 1.0)
-	sign.outline_modulate = Color(0, 0.05, 0.15)
-	sign.shaded = false
-	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sign.position = _xf(c, rot, Vector2(0, -half + 1.0), 9.0)
-	add_child(sign)
-	var pole := _neon_box(Vector3(0.4, 8.0, 0.4), Color(0.35, 0.7, 1.0))
-	pole.position = _xf(c, rot, Vector2(0, -half + 1.0), 4.0)
-	add_child(pole)
 
 
 func _add_flat_mesh(st: SurfaceTool, rough: float) -> void:

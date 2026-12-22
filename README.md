@@ -54,7 +54,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Sprungweite:** Nach jedem Sprung mit dem Auto steht kurz die Weite in Metern neben dem Stern. Der weiteste Sprung wird gemerkt.
 - **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Die Polizei sucht dich danach (1 Stern). Nur jeder Zweite springt noch rechtzeitig zur Seite.
 - Dazu passende Tagesaufgaben (Sprungweite, weitester Sprung, Fußgänger anfahren) und zwei neue Missionen: **Stunt-Show** (Sprung über 20 m) und **Chaos auf dem Strip** (4 Fußgänger in 90 Sekunden).
-- **Pause:** Läuft ein Auftrag oder sind Tagesaufgaben angefangen, fragt das Spiel beim Pausieren: pausieren oder abbrechen. In der Pause steht die Zeit still, mit „Spielen“ geht es weiter. Eine abgebrochene Tagesaufgabe wird durch eine neue ersetzt (3 mal am Tag).
+- **Pause:** Läuft eine Mission oder ein Auftrag, fragt das Spiel beim Pausieren: pausieren oder abbrechen. In der Pause steht die Zeit still, mit „Spielen“ geht es weiter. Tagesaufgaben lassen sich nicht pausieren. In der Aufgabenliste kannst du eine Tagesaufgabe abbrechen, dann kommt eine neue (3 mal am Tag).
 - **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
 - **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.

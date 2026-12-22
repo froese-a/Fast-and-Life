@@ -296,6 +296,12 @@ func _process(_d: float) -> bool:
 			main._start_normal(false)
 			if not m.active.is_empty():
 				fails.append("Auftrag lässt sich nicht abbrechen")
+			# Ohne Mission: kein Pausenfenster, auch wenn Tagesaufgaben angefangen sind
+			m.daily().tasks[1] = {"id": "drive_km", "target": 5, "progress": 1.0, "done": false, "reward": {"money": 300}}
+			main._open_start_menu()
+			if main.pause_question != null:
+				fails.append("Pausenfenster ohne Mission")
+			main._start_normal(false)
 			# Tagesaufgabe abbrechen: neue kommt
 			m.daily().tasks[0] = {"id": "drive_km", "target": 5, "progress": 1.0, "done": false, "reward": {"money": 300}}
 			m.daily().swaps = 0

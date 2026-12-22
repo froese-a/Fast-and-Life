@@ -38,6 +38,11 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
 
+**Taxi per Handy (neu):**
+- Handy antippen, App **Taxi**, Ziel wählen (Orte, dein Auto, dein Navi-Ziel oder ein Punkt auf der Karte). Das Taxi kommt zu dir, du steigst mit der Tür-Taste ein und wirst gefahren.
+- Der Preis hängt an der Strecke: 20 $ plus 10 $ je angefangene 100 m, bezahlt wird beim Aussteigen. Unterwegs aussteigen kostet nur die gefahrenen Meter, „Sofort ankommen“ überspringt die Fahrt zum vollen Preis.
+- Kein Taxi gibt es im Rennen, mit Fahndung oder weit weg von einer Straße.
+
 **Fahrzeuge (neu):**
 - **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
 - **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.

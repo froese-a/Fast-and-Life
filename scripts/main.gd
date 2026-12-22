@@ -23,6 +23,7 @@ var riding: Ride             ## Boot, Jetski, Flugzeug oder Hubschrauber
 var airport: Airport
 var harbor: Harbor
 var fleet: AirFleet
+var taxi: TaxiService          ## Taxi per Handy
 var _water_time := 0.0
 ## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
 var person_health := 100.0
@@ -240,6 +241,14 @@ func _ready() -> void:
 	hud.minimap.boats = boats
 	hud.minimap.fleet = fleet
 	hud.set_money(save.money)
+	taxi = TaxiService.new()
+	taxi.name = "TaxiService"
+	taxi.main = self
+	add_child(taxi)
+	hud.phone.taxi = taxi
+	hud.phone.map_requested.connect(func():
+		if not ui_blocked():
+			_open_map())
 	# Tagesaufgaben und Missionen
 	missions = Missions.new()
 	missions.name = "Missions"
@@ -579,6 +588,11 @@ func _process(_delta: float) -> void:
 	_near_building = {}
 	if interior:
 		_update_interior()
+		return
+	if riding is TaxiCab:
+		taxi.update_banner(hud)
+		if Input.is_action_just_pressed("interact"):
+			taxi.skip()
 		return
 	if riding is Aircraft:
 		hud.set_banner("")
@@ -1388,6 +1402,9 @@ func _door_candidate() -> Dictionary:
 			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
 				cands.append({"type": "traffic", "node": tc})
 	if on_foot:
+		var cab := taxi.near(p) if taxi else null
+		if cab:
+			return {"type": "boat", "node": cab}
 		if fleet:
 			var craft := fleet.near(p)
 			if craft:
@@ -1574,7 +1591,10 @@ func _update_door() -> void:
 		if _crashing:
 			return
 		if Input.is_action_just_pressed("door"):
-			_exit_boat()
+			if riding is TaxiCab:
+				taxi.request_stop()
+			else:
+				_exit_boat()
 		return
 	hud.set_climb(on_foot and walker != null and walker.can_climb)
 	if race.is_active() or ui_blocked() or interior != null:
@@ -1757,6 +1777,9 @@ func _enter_boat(b: Ride) -> void:
 	if b is Aircraft:
 		hud.set_flying(true, b.is_heli())
 		hud.show_toast(b.hint(hud.touch_active()), 6.0)
+	elif b is TaxiCab:
+		hud.set_passenger(true)
+		taxi.start_ride()
 	else:
 		hud.set_boat(true)
 	_set_player_refs()
@@ -1766,6 +1789,8 @@ func _release_boat() -> void:
 	if riding == null:
 		return
 	riding.set_player(false)
+	if riding is TaxiCab:
+		hud.set_passenger(false)
 	riding = null
 	hud.boat = null
 	hud.set_flying(false)

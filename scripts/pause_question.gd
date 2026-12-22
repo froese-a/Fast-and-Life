@@ -1,6 +1,6 @@
 class_name PauseQuestion
 extends CanvasLayer
-## Fenster beim Pausieren, wenn ein Auftrag läuft oder Tagesaufgaben angefangen sind:
+## Fenster beim Pausieren, wenn ein Auftrag läuft (Tagesaufgaben zählen nicht):
 ## "Pausieren" (alles bleibt, nach "Spielen" geht es weiter) oder "Abbrechen".
 ## Das Spiel ist dabei angehalten, die Zeit des Auftrags steht still.
 
@@ -12,9 +12,8 @@ var _box: VBoxContainer
 
 ## Gibt es etwas, das man abbrechen könnte?
 static func needed(m: Missions) -> bool:
-	if not m.active.is_empty():
-		return true
-	return m.tasks().any(func(t): return not t.done and float(t.progress) > 0.0)
+	# Nur Missionen und Aufträge: Tagesaufgaben lassen sich nicht pausieren
+	return not m.active.is_empty()
 
 
 func _ready() -> void:
@@ -55,16 +54,6 @@ func _build() -> void:
 	if not a.is_empty():
 		_box.add_child(_row(String(a.icon), "Auftrag: " + String(a.title), "Abbrechen", func():
 			missions.cancel()
-			_build()))
-	var ts := missions.tasks()
-	for i in ts.size():
-		var task: Dictionary = ts[i]
-		if task.done or float(task.progress) <= 0.0:
-			continue
-		var idx := i
-		var can := missions.swaps_left() > 0
-		_box.add_child(_row(Missions.task_icon(task), Missions.task_text(task), "Abbrechen" if can else "", func():
-			missions.cancel_task(idx)
 			_build()))
 	if missions.active.is_empty() and not needed(missions):
 		_box.add_child(_label("Nichts läuft mehr.", Color(0.6, 0.62, 0.7)))

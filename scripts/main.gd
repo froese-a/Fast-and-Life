@@ -964,7 +964,7 @@ func _open_start_menu() -> void:
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	add_child(start_menu)
-	# Läuft ein Auftrag oder sind Tagesaufgaben angefangen: fragen, ob pausieren oder abbrechen
+	# Läuft eine Mission oder ein Auftrag: fragen, ob pausieren oder abbrechen (Tagesaufgaben nicht)
 	if missions and PauseQuestion.needed(missions):
 		pause_question = PauseQuestion.new()
 		pause_question.missions = missions

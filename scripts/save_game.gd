@@ -9,6 +9,15 @@ const START_MONEY := 3000
 ## Für automatische Tests: nichts laden und nichts speichern
 static var disabled := false
 
+## Im Browser: Ist das Spiel in mehreren Tabs offen, speichert jeder Tab alle paar Sekunden
+## seinen eigenen Stand und überschreibt den der anderen (so gingen z. B. gekaufte Aktien
+## verloren). Deshalb speichert nur der zuletzt geöffnete Tab. Der Tab merkt sich das über
+## localStorage, das alle Tabs gemeinsam sehen.
+const TAB_KEY := "fast_and_life_tab"
+static var _tab_id := ""
+## true, sobald ein anderer Tab das Spiel übernommen hat (dieser Tab speichert dann nicht mehr)
+static var other_tab := false
+
 ## Kontostand: nie unter 0. Strafen, Abschleppen usw. ziehen höchstens ab, was da ist;
 ## ein alter Spielstand im Minus wird beim Laden auf 0 gesetzt.
 var money: int = START_MONEY:
@@ -37,9 +46,26 @@ var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills
 var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
+## Diesen Tab als den speichernden Tab eintragen (beim Laden)
+static func claim_tab() -> void:
+	if not OS.has_feature("web"):
+		return
+	_tab_id = "%d-%d" % [Time.get_ticks_usec(), randi()]
+	JavaScriptBridge.eval("localStorage.setItem('%s', '%s')" % [TAB_KEY, _tab_id], true)
+
+
+## Darf dieser Tab noch speichern? Nein, wenn danach ein anderer Tab das Spiel geöffnet hat
+static func owns_tab() -> bool:
+	if _tab_id == "" or not OS.has_feature("web"):
+		return true
+	var v: Variant = JavaScriptBridge.eval("localStorage.getItem('%s')" % TAB_KEY, true)
+	return v == null or str(v) == _tab_id
+
+
 func load_game() -> void:
 	if disabled:
 		return
+	claim_tab()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
@@ -71,7 +97,10 @@ func load_game() -> void:
 
 
 func save_game() -> void:
-	if disabled:
+	if disabled or other_tab:
+		return
+	if not owns_tab():
+		other_tab = true
 		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "money", money)

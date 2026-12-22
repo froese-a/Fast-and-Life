@@ -727,14 +727,22 @@ func _open_crack() -> void:
 	crack_ui.finished.connect(func(ok, alarm):
 		crack_ui.queue_free()
 		crack_ui = null
+		get_tree().paused = false
+		get_viewport().disable_3d = false
 		hud.visible = true
 		car.controls_enabled = true
 		if ok:
 			crime.steal(target, alarm)
 		elif alarm:
 			crime.set_wanted(1))
-	add_child(crack_ui)
+	# Damit der Balken auch auf Tablets flüssig läuft: Welt anhalten und die 3D-Szene nicht
+	# mehr jedes Bild neu zeichnen. Ein Standbild der Szene bleibt als Hintergrund stehen.
 	hud.visible = false
+	crack_ui.backdrop = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	crack_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(crack_ui)
+	get_tree().paused = true
+	get_viewport().disable_3d = true
 
 
 func _building_subtitle(b: Dictionary) -> String:
@@ -1564,7 +1572,18 @@ func _show_door_marker(cand: Dictionary) -> void:
 	_door_marker.rotation = Vector3(0.0, _marker_t * 2.0, 0.0)
 
 
+var _other_tab_warned := false
+
+
+## Im Browser in einem neueren Tab geöffnet: hier wird nicht mehr gespeichert, Bescheid sagen
+func _check_other_tab() -> void:
+	if SaveGame.other_tab and not _other_tab_warned:
+		_other_tab_warned = true
+		hud.show_toast("Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter.", 10.0, Color(1, 0.5, 0.4))
+
+
 func _update_door() -> void:
+	_check_other_tab()
 	if riding:
 		if _door_marker:
 			_door_marker.visible = false

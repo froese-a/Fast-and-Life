@@ -41,6 +41,9 @@ var _seen := false
 var busts := 0
 const FENCE_MAX := 60000
 var _bust_time := 0.0
+var _siege_time := 0.0          # so lange steht ein Streifenwagen fest in deiner Nähe und du auch
+const SIEGE_DIST := 35.0
+const SIEGE_TIME := 8.0
 var _route_timer := 0.0
 var _cop_routes := {}
 var _rng := RandomNumberGenerator.new()
@@ -229,6 +232,7 @@ func set_wanted(level: int) -> void:
 	if level > 0 and wanted == 0:
 		_wanted_time = 0.0
 		_out_of_sight = 0.0
+		_siege_time = 0.0
 		_seen = false
 	wanted = level
 	if wanted == 0:
@@ -306,7 +310,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_out_of_sight = 0.0
 	# Erwischt: Streifenwagen direkt dran und du stehst fast
-	if (nearest < BUST_DIST or boat_d < 16.0) and absf(player.speed_kmh) < 8.0:
+	_update_siege(player, delta)
+	if (nearest < BUST_DIST or boat_d < 16.0 or _siege_time > SIEGE_TIME) and absf(player.speed_kmh) < 8.0:
 		_bust_time += delta
 		if _bust_time > 2.5:
 			_busted()
@@ -314,6 +319,17 @@ func _physics_process(delta: float) -> void:
 	else:
 		_bust_time = maxf(_bust_time - delta, 0.0)
 	_drive_cops(delta)
+
+
+## Kommt kein Streifenwagen ganz heran (Mauer, Haus, geparkte Autos), holen dich die
+## Polizisten zu Fuß, wenn du lange genug stehen bleibst. Nicht auf dem Wasser.
+func _update_siege(player: Node3D, delta: float) -> void:
+	var siege := false
+	if absf(player.speed_kmh) < 8.0 and main.riding == null and Terrain.depth_at(player.global_position) < 1.0:
+		for c in cops:
+			if is_instance_valid(c) and absf(c.speed_kmh) < 5.0 and c.global_position.distance_to(player.global_position) < SIEGE_DIST:
+				siege = true
+	_siege_time = _siege_time + delta if siege else maxf(_siege_time - delta * 2.0, 0.0)
 
 
 func busted_progress() -> float:
@@ -350,7 +366,8 @@ func _match_cops_to_player() -> void:
 	var m := CarData.get_model("police")
 	var top: float = m.top_kmh
 	var accel: float = m.engine / m.mass
-	if not main.on_foot and main.riding == null and main.car != null:
+	# Nur während der Flucht: wer steht oder schleicht, wird normal schnell geholt
+	if not main.on_foot and main.riding == null and main.car != null and absf(main.car.speed_kmh) > 30.0:
 		var pc: Car = main.car
 		var share := lerpf(0.85, 1.0, clampf((pc.top_speed_kmh - 160.0) / (top - 160.0), 0.0, 1.0))
 		top = minf(top, pc.top_speed_kmh * share)

@@ -95,6 +95,7 @@ func _process(_d: float) -> bool:
 			_check(Skills.drain_factor(save) < 0.8, "Ausdauer wirkt nicht")
 			# Schwaches Auto: Polizei langsamer als du, starkes Auto: volle Leistung
 			crime.set_wanted(1)
+			main.car.speed_kmh = 80.0
 			crime._match_cops_to_player()
 			var cop: Car = crime.cops[0]
 			var pc: Car = main.car

@@ -71,6 +71,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Das macht die Polizei etwas aufmerksamer, der dritte bringt einen Stern. Nur jeder Zweite springt noch rechtzeitig zur Seite.
 - Dazu passende Tagesaufgaben (Sprungweite, weitester Sprung, Fußgänger anfahren) und zwei neue Missionen: **Stunt-Show** (Sprung über 20 m) und **Chaos auf dem Strip** (4 Fußgänger in 90 Sekunden).
 - **Pause:** Läuft eine Mission oder ein Auftrag, fragt das Spiel beim Pausieren: pausieren oder abbrechen. In der Pause steht die Zeit still, mit „Spielen“ geht es weiter. Tagesaufgaben lassen sich nicht pausieren. In der Aufgabenliste kannst du eine Tagesaufgabe abbrechen, dann kommt eine neue (3 mal am Tag).
+- **Geld für Sprünge:** Jeder Sprung ab 5 m mit Auto oder Motorrad bringt 10 $ pro Meter, mit dem Motorrad das Anderthalbfache. Weite und Geld stehen kurz neben dem Stern.
+- **Aufgaben für Motorrad, Jetski, Flugzeug und Hubschrauber:** Tagesaufgaben wie Motorrad fahren und springen, Jetski fahren, fliegen, mit dem Kampfjet schnell sein, landen, auf dem Wasser landen oder mit dem Fallschirm abspringen. Neue Missionen: **Motorrad-Kurier**, **Jetski-Slalom** am Hafen, **Rundflug über Vegas** durch Ringe in der Luft, **Fallschirmsprung** in einen Zielkreis und **Wasserlandung** auf dem Stadtsee.
 - **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
 - **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.
@@ -172,6 +174,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/missions_ui.gd` | Liste der Aufträge |
 | `scripts/missions_badge.gd` | Stern-Symbol im HUD, Münz-Effekt |
 | `scripts/rewards.gd` | Sonderlacke, Unterbodenbeleuchtung, Gutscheine |
+| `tests/missions_craft_test.gd` | Test: Geld für Sprünge, Rundflug, Fallschirmsprung, neue Aufgaben |
 | `tests/missions_test.gd` | Test: Tagesaufgaben, Kurier, Taxi, Diebstahl-Auftrag, Gutschein, Unterboden |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |

@@ -108,8 +108,8 @@ func _on_reward(r: Dictionary) -> void:
 
 
 ## Sprungweite kurz neben dem Stern zeigen
-func _on_jump(meters: float) -> void:
-	_popup.text = "%d m" % int(round(meters))
+func _on_jump(meters: float, pay := 0) -> void:
+	_popup.text = "%d m" % int(round(meters)) + ("   +%s" % SaveGame.fmt_money(pay) if pay > 0 else "")
 	_popup.reset_size()
 	_popup.position = global_position + Vector2(SIZE + 12, SIZE * 0.5 - _popup.size.y * 0.5)
 	_popup.visible = true

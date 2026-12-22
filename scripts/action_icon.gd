@@ -323,6 +323,23 @@ func _draw() -> void:
 			_circle(50, 40, 20)
 			_poly([Vector2(32, 48), Vector2(68, 48), Vector2(50, 82)])
 			_circle(50, 40, 8, hole)
+		"bike":
+			# Motorrad
+			_ring(26, 64, 13, 5)
+			_ring(74, 64, 13, 5)
+			_poly([Vector2(26, 64), Vector2(44, 44), Vector2(66, 44), Vector2(74, 64), Vector2(58, 58), Vector2(40, 58)])
+			_line([Vector2(62, 44), Vector2(68, 30), Vector2(76, 30)], 5)
+		"plane":
+			# Flugzeug von oben
+			_poly([Vector2(47, 14), Vector2(53, 14), Vector2(55, 86), Vector2(45, 86)])
+			_poly([Vector2(14, 52), Vector2(86, 52), Vector2(86, 60), Vector2(14, 60)])
+			_poly([Vector2(32, 80), Vector2(68, 80), Vector2(68, 86), Vector2(32, 86)])
+		"parachute":
+			draw_arc(_p(50, 46), _s(32), PI, TAU, 24, WHITE, _s(8), true)
+			_line([Vector2(18, 46), Vector2(50, 78)], 3)
+			_line([Vector2(82, 46), Vector2(50, 78)], 3)
+			_line([Vector2(50, 14), Vector2(50, 78)], 3)
+			_circle(50, 80, 6)
 		"ped":
 			# Fußgänger
 			_circle(50, 22, 9)

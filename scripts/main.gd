@@ -976,6 +976,7 @@ func _open_start_menu() -> void:
 		pause_question.done.connect(_close_pause_question)
 		add_child(pause_question)
 	menu_cam = Camera3D.new()
+	menu_cam.far = Gfx.view_distance(menu_cam.far)
 	add_child(menu_cam)
 	menu_cam.current = true
 	start_menu.orbit_cam = menu_cam

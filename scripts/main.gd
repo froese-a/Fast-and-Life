@@ -20,7 +20,10 @@ var nav: Navigation
 var stvo: StVO
 var crime: Crime
 var boats: Boats
-var riding: Boat
+var riding: Ride             ## Boot, Jetski, Flugzeug oder Hubschrauber
+var airport: Airport
+var harbor: Harbor
+var fleet: AirFleet
 var _water_time := 0.0
 ## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
 var person_health := 100.0
@@ -91,6 +94,13 @@ func _ready() -> void:
 	var mine := Mine.new()
 	mine.name = "Mine"
 	add_child(mine)
+	airport = Airport.new()
+	airport.name = "Airport"
+	add_child(airport)
+	harbor = Harbor.new()
+	harbor.name = "Harbor"
+	add_child(harbor)
+	_register_sites()
 	var deco := Decoration.new()
 	deco.track = track
 	deco.city = city
@@ -169,6 +179,11 @@ func _ready() -> void:
 	boats.main = self
 	boats.crime = crime
 	add_child(boats)
+	fleet = AirFleet.new()
+	fleet.main = self
+	add_child(fleet)
+	fleet.add_spots(airport.spots)
+	fleet.add_spots(harbor.spots)
 	market = Market.new()
 	market.save = save
 	market.news.connect(_on_market_news)
@@ -213,7 +228,7 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt"]:
+		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
@@ -224,6 +239,7 @@ func _ready() -> void:
 	hud.minimap.open_map.connect(_open_map)
 	hud.minimap.crime = crime
 	hud.minimap.boats = boats
+	hud.minimap.fleet = fleet
 	hud.set_money(save.money)
 	# Tagesaufgaben und Missionen
 	missions = Missions.new()
@@ -356,7 +372,8 @@ func pay_fine(text: String, amount: int, toast := true) -> void:
 # ---------------------------------------------------------------- Straßen (für Auto und Reset)
 
 func is_on_road(p: Vector3) -> bool:
-	return track.is_on_road(p) or city.is_on_road(p) or (fuel != null and fuel.near(p, 14.0))
+	var v := Vector2(p.x, p.z)
+	return track.is_on_road(p) or city.is_on_road(p) or Airport.on_ground(v) or Harbor.on_ground(v) or (fuel != null and fuel.near(p, 14.0))
 
 
 func nearest_road_pose(p: Vector3) -> Dictionary:
@@ -423,6 +440,8 @@ func _process(_delta: float) -> void:
 	_rescue_from_void()
 	if car and car.driver:
 		car.driver.visible = not cam.cockpit and start_menu == null
+	if riding:
+		riding.show_person(not cam.cockpit)
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress())
@@ -454,6 +473,9 @@ func _process(_delta: float) -> void:
 	if interior:
 		_update_interior()
 		return
+	if riding is Aircraft:
+		hud.set_banner("")
+		return
 	if not race.is_active():
 		var p := avatar.global_position
 		if not on_foot and p.distance_to(race_zone) < ZONE_RADIUS * 1.6:
@@ -484,7 +506,8 @@ func _process(_delta: float) -> void:
 		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
-		hud.set_banner("Geparkter " + CarData.full_name(sid), "%s  ·  Wert %s  ·  Auto knacken" % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))], Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
+		var bike := CarData.is_bike(sid)
+		hud.set_banner(("Geparktes Motorrad: " if bike else "Geparkter ") + CarData.full_name(sid), "%s  ·  Wert %s  ·  " % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))] + ("Schloss knacken" if bike else "Auto knacken"), Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
 	elif _zone == "mission":
 		var gd: Dictionary = _giver.def
 		var gcol := Missions.STORY_COLOR if String(gd.id).begins_with("s_") else Missions.JOB_COLOR
@@ -617,6 +640,10 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Öffentlicher Parkplatz  ·  hier stehen viele Autos"
 		"park":
 			return "Park mit Brunnen"
+		"airport":
+			return "Jets, Privatjets und Hubschrauber  ·  zu Fuß einsteigen"
+		"harbor":
+			return "Jetskis, Boote und Wasserflugzeuge an den Stegen"
 		"stunt":
 			return "Rampen zum Springen  ·  Anlauf nehmen!"
 		"clothes":
@@ -635,6 +662,7 @@ func _open_map() -> void:
 	world_map.nav = nav
 	world_map.crime = crime
 	world_map.boats = boats
+	world_map.fleet = fleet
 	world_map.markers = markers
 	world_map.closed.connect(_close_map)
 	add_child(world_map)
@@ -1207,8 +1235,12 @@ func _door_candidate() -> Dictionary:
 			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
 				return {"type": "traffic", "node": tc}
 	if on_foot:
+		if fleet:
+			var craft := fleet.near(p)
+			if craft:
+				return {"type": "boat", "node": craft}
 		if boats:
-			var rb := boats.rental_near(p, 6.5)
+			var rb: Boat = boats.rental_near(p, 6.5)
 			if rb:
 				return {"type": "boat", "node": rb}
 		if car.global_position.distance_to(p) < 5.0:
@@ -1299,7 +1331,9 @@ func _update_car_water(delta: float) -> void:
 
 func _update_door() -> void:
 	if riding:
-		hud.set_door(true, "Aus dem Boot springen")
+		hud.set_door(not _crashing, riding.exit_label())
+		if _crashing:
+			return
 		if Input.is_action_just_pressed("door"):
 			_exit_boat()
 		return
@@ -1311,11 +1345,11 @@ func _update_door() -> void:
 	if not cand.is_empty():
 		var label := "Einsteigen"
 		if cand.type == "traffic":
-			label = "Auto klauen (Fahrer rauswerfen)"
+			label = "Motorrad klauen (Fahrer runterwerfen)" if CarData.is_bike(String(cand.node.get("model_id"))) else "Auto klauen (Fahrer rauswerfen)"
 		elif cand.type == "parked":
-			label = "Auto knacken"
+			label = "Schloss knacken" if CarData.is_bike(cand.node.model_id) else "Auto knacken"
 		elif cand.type == "boat":
-			label = "Boot nehmen"
+			label = cand.node.enter_label()
 		hud.set_door(true, label)
 	elif on_foot:
 		hud.set_door(false)
@@ -1469,16 +1503,20 @@ func _leave_foot_mode() -> void:
 	hud.set_on_foot(false)
 
 
-func _enter_boat(b: Boat) -> void:
-	if walker == null or riding != null:
+func _enter_boat(b: Ride) -> void:
+	if walker == null or riding != null or walker.parachute:
 		return
 	riding = b
 	b.set_player(true)
 	walker.riding = b
 	walker.visible = false
-	cam.distance = 9.5
-	cam.height = 3.4
-	hud.set_boat(true)
+	cam.distance = b.cam_distance
+	cam.height = b.cam_height
+	if b is Aircraft:
+		hud.set_flying(true, b.is_heli())
+		hud.show_toast(b.hint(hud.touch_active()), 6.0)
+	else:
+		hud.set_boat(true)
 	_set_player_refs()
 
 
@@ -1488,6 +1526,7 @@ func _release_boat() -> void:
 	riding.set_player(false)
 	riding = null
 	hud.boat = null
+	hud.set_flying(false)
 	if walker:
 		walker.riding = null
 		walker.visible = true
@@ -1497,17 +1536,85 @@ func _exit_boat(_force := false) -> void:
 	if riding == null:
 		return
 	var b := riding
-	var side := b.global_basis.x * 1.9
+	var side := b.global_basis.x * b.exit_side
 	var pos := b.global_position + side
+	var from := b.global_position
+	var vel := b.linear_velocity
+	var high: bool = b is Aircraft and b.altitude > 5.0
+	var kmh := absf(b.speed_kmh)
 	_release_boat()
 	cam.distance = 4.2
 	cam.height = 1.9
 	hud.set_boat(false)
 	hud.set_on_foot(true)
 	if walker:
-		walker.global_position = Vector3(pos.x, maxf(Terrain.height(pos.x, pos.z), Terrain.WATER_Y - 0.9), pos.z)
 		walker.rotation.y = b.rotation.y
+		if high:
+			# In der Luft: mit dem Fallschirm raus, das Flugzeug wird zurückgebracht
+			walker.global_position = from + Vector3.DOWN * 2.0 + side * 0.5
+			walker.velocity = vel * 0.25
+			walker.open_parachute()
+			b.reset_home()
+		else:
+			walker.global_position = _exit_spot(from, pos)
+			walker.velocity = Vector3.ZERO
 	_set_player_refs()
+	if b is Aircraft and not high:
+		_fall_injury(kmh, Terrain.depth_at(walker.global_position) > 0.4)
+
+
+## Wohin beim Aussteigen? Am Steg auf den Steg, sonst neben das Fahrzeug (Boden, Dach oder Wasser)
+func _exit_spot(from: Vector3, beside: Vector3) -> Vector3:
+	if from.y < Harbor.TOP + 1.0:
+		var deck: Variant = Harbor.deck_spot(from, 6.5)
+		if deck != null:
+			return deck
+	var y := maxf(Terrain.height(beside.x, beside.z), Terrain.WATER_Y - 0.9)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(beside.x, from.y + 2.5, beside.z), Vector3(beside.x, from.y - 6.0, beside.z))
+	var hit := walker.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and hit.position.y > y:
+		y = hit.position.y + 0.05
+	return Vector3(beside.x, y, beside.z)
+
+
+var _crashing := false
+
+
+## Flugzeug zerschellt: Explosion zeigen, dann steht man am Straßenrand und das Flugzeug
+## wieder auf seinem Platz
+func on_aircraft_crash(a: Aircraft) -> void:
+	_explosion_fx(a.global_position)
+	_crashing = true
+	await get_tree().create_timer(2.0).timeout
+	_crashing = false
+	if riding == a:
+		_release_boat()
+		cam.distance = 4.2
+		cam.height = 1.9
+		hud.set_boat(false)
+		hud.set_on_foot(true)
+		walker.global_position = a.global_position
+		_set_player_refs()
+		hurt_person(1000.0)
+		cam.snap()
+		hud.show_toast("Abgestürzt! Das nächste Flugzeug wartet am Flughafen.", 4.0, Color(1, 0.5, 0.35))
+	a.reset_home()
+
+
+## Flughafen und Hafen als Orte für Banner, Karten und Navigation eintragen
+func _register_sites() -> void:
+	var t := Airport.TERMINAL
+	city.buildings.append({"name": "Flughafen Las Vegas", "kind": "airport", "rect": Rect2(t.x - 38, t.z - 8, 76, 16), "rot": 0.0,
+		"color": Color(0.45, 0.8, 1.0), "model": "", "on_map": true})
+	city.buildings.append({"name": "Hafen am Ostsee", "kind": "harbor", "rect": Rect2(381, -288, 8, 12), "rot": 0.0,
+		"color": Color(0.3, 0.75, 0.95), "model": "", "on_map": true})
+	var rw := Airport.RUNWAY
+	var mid := rw.get_center().y
+	city.site_lines.append(PackedVector2Array([Vector2(rw.position.x, mid), Vector2(rw.end.x, mid)]))
+	city.site_lines.append(PackedVector2Array([Vector2(rw.end.x - 7, mid), Vector2(rw.end.x - 7, City.AIRPORT_GATE.y)]))
+	for k in range(1, Harbor.DECKS.size()):
+		var d: Rect2 = Harbor.DECKS[k]
+		city.site_lines.append(PackedVector2Array([Vector2(d.position.x, d.get_center().y), Vector2(d.end.x, d.get_center().y)]))
 
 
 func force_exit_boat() -> void:

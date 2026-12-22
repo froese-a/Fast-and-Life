@@ -44,6 +44,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Federung in der Turbo Garage:** Sportfahrwerk (tiefer, straffer), Komfortfahrwerk (weich) und Geländefahrwerk (höher, viel Federweg). Einmal gekauft, jederzeit wechselbar.
 - Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
 
+**Motorräder, Boote und Flugzeuge (neu):**
+- **6 Motorräder** im Autohaus (Reiter „Motorräder“), vom Pico Zip 125 bis zum Superbike Vortex Blade R. Sie legen sich in die Kurve, der Fahrer sitzt sichtbar darauf. Sie fahren auch im Verkehr mit und stehen geparkt am Straßenrand.
+- **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
+- **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
+- Wer in der Luft aussteigt, springt mit dem **Fallschirm** ab. Nach einem Absturz steht das Flugzeug wieder an seinem Platz.
+
 **Neue Stadt:**
 - **Etwa dreimal so große Stadt ohne starres Raster:** geschwungene Straßen, T-Kreuzungen, große und kleine Blöcke, ein unregelmäßiger Stadtrand. Etwa 450 Gebäude stehen an den Straßen, zur Innenstadt hin höher.
 - **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
@@ -78,6 +84,11 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Licht | L | „Licht“ | Steuerkreuz links |
 | Kamera (hinten / Motorhaube) | C | „Kamera“ | Steuerkreuz oben |
 | Kamera drehen | Maus ziehen | auf dem Bild wischen | – |
+| Flugzeug: Schub mehr / weniger | W / S | rechte Pedale + / − | Trigger |
+| Flugzeug: steigen / sinken | Pfeil hoch / runter | Joystick hoch / runter | linker Stick |
+| Hubschrauber: steigen / sinken | W / S | rechte Pedale ▲ / ▼ | Trigger |
+| Hubschrauber: vor / zurück | Pfeil hoch / runter | Joystick hoch / runter | linker Stick |
+| Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Joystick zur Seite | linker Stick |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
 | Betreten, Tanken, Rennen starten usw. | Enter oder F | Symbol links am Ortsfenster | B |
@@ -99,6 +110,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `web/index.html` | Startseite mit der Grafikauswahl (normal oder einfach) |
 | `scripts/gfx.gd` | Licht, Himmel, Materialien und die einfache Grafik |
 | `scripts/car.gd` | Auto und Fahrphysik (Werte oben in der Datei zum Feintunen) |
+| `scripts/ride.gd` | Grundlage für alles, was kein Auto ist (Boot, Jetski, Flugzeug) |
+| `scripts/boat.gd`, `scripts/jetski.gd`, `scripts/boats.gd` | Boote, Jetskis und ihre Plätze |
+| `scripts/aircraft.gd`, `scripts/air_fleet.gd` | Flugzeuge und Hubschrauber: Flugverhalten und Standplätze |
+| `scripts/airport.gd`, `scripts/harbor.gd`, `scripts/site_builder.gd` | Flughafen, Hafen und ihre Bauteile |
+| `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
 | `scripts/city.gd` | Stadt: Straßennetz mit Kurven und Brücken, Gebäude, Ampeln, Rampen, Autohaus |
 | `scripts/clothes_ui.gd` | Kleiderladen Neon Threads |
@@ -126,6 +142,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
 | `scripts/input_setup.gd` | Tastenbelegung |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
+| `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
@@ -160,6 +177,8 @@ Automatischer Fahrtest: `godot --headless --fixed-fps 120 -s tests/drive_test.gd
 ## Grafik-Quellen
 
 Die 3D-Modelle für Autos, Hochhäuser, Palmen, Kakteen und Felsen stammen von **Kenney** (www.kenney.nl): Car Kit, City Kit Commercial und Nature Kit. Sie stehen unter **CC0** (frei nutzbar, auch kommerziell). Die Lizenztexte liegen in `assets/models/*/License.txt`. Danke, Kenney!
+
+Motorräder, Jetski, Jets, Hubschrauber und Wasserflugzeug sind eigene Modelle, erzeugt mit `tools/build_vehicles.gd`.
 
 Die Alltagsautos sind erfundene Modelle von **Daniel Zhabotinsky** (CC BY 4.0) aus **OpenX Assets** von Dogan Ulus (MPL-2.0). Die Supersportwagen nutzen **Car Concept** aus den Khronos glTF Sample Assets (Grundlage: „Free Concept Car 004“ von Unity Fan, aufbereitet von Eric Chadwick), Lizenz **CC BY 4.0**, ohne Khronos-Logos. Details in `assets/models/cars/CREDITS.md`.
 

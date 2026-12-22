@@ -263,6 +263,28 @@ func _draw() -> void:
 			_line([Vector2(48, 20), Vector2(48, 54)], 4)
 			_poly([Vector2(52, 22), Vector2(74, 50), Vector2(52, 50)])
 			_line([Vector2(14, 82), Vector2(30, 78), Vector2(46, 82), Vector2(62, 78), Vector2(78, 82)], 3.5)
+		"airport":
+			# Flugzeug von oben, Nase schräg nach oben
+			_line([Vector2(26, 76), Vector2(72, 28)], 9)
+			_poly([Vector2(56, 34), Vector2(66, 46), Vector2(72, 78), Vector2(64, 82), Vector2(46, 56)])
+			_poly([Vector2(66, 46), Vector2(54, 32), Vector2(20, 26), Vector2(16, 34), Vector2(44, 54)])
+			_poly([Vector2(26, 66), Vector2(36, 76), Vector2(38, 88), Vector2(32, 88), Vector2(26, 76), Vector2(14, 70), Vector2(14, 64)])
+		"heli":
+			_line([Vector2(16, 26), Vector2(84, 26)], 5)
+			_line([Vector2(50, 26), Vector2(50, 40)], 5)
+			_circle(56, 52, 15)
+			_line([Vector2(48, 50), Vector2(16, 44)], 6)
+			_line([Vector2(16, 36), Vector2(16, 54)], 4)
+			_line([Vector2(38, 76), Vector2(74, 76)], 4.5)
+			_circle(63, 50, 6, hole)
+		"harbor":
+			# Anker
+			_ring(50, 24, 7, 5)
+			_line([Vector2(50, 32), Vector2(50, 80)], 6)
+			_line([Vector2(34, 42), Vector2(66, 42)], 5.5)
+			_ci.draw_arc(_p(50, 52), _s(28), 0.15, PI - 0.15, 32, WHITE, _s(6), true)
+			_poly([Vector2(14, 60), Vector2(24, 48), Vector2(30, 62)])
+			_poly([Vector2(86, 60), Vector2(76, 48), Vector2(70, 62)])
 		"swim":
 			_circle(66, 34, 8)
 			_line([Vector2(22, 52), Vector2(40, 44), Vector2(58, 48), Vector2(74, 44)], 7)

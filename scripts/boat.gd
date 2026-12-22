@@ -196,7 +196,7 @@ func _physics_process(delta: float) -> void:
 	var bob := sin(_t * 1.7) * 0.04 + sin(_t * 2.9 + 1.0) * 0.025
 	global_position.y = Terrain.WATER_Y + float_y + bob
 	var pitch := -clampf(absf(speed) / 18.0, 0.0, 1.0) * pitch_max + sin(_t * 1.3) * 0.012
-	var roll := -yaw_rate * absf(speed) * lean + sin(_t * 1.9) * 0.015
+	var roll := -clampf(yaw_rate * absf(speed) * lean, -0.6, 0.6) + sin(_t * 1.9) * 0.015
 	_hull.rotation = Vector3(pitch, 0.0, roll)
 	if _light_r:
 		var on := siren_on and fmod(_t, 0.5) < 0.25

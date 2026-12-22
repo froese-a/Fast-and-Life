@@ -15,6 +15,7 @@ var nav: Navigation
 var race: Race
 var crime: Crime
 var boats: Boats
+var fleet: AirFleet
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -115,6 +116,11 @@ func _draw() -> void:
 					var bc := Color(0.4, 0.9, 1.0) if b.kind != "police" else Color(1.0, 0.35, 0.35)
 					draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), bc)
 					draw_rect(Rect2(c + bm - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7), false, 1.5)
+	if fleet:
+		for a in fleet.list:
+			var am := _to_map(Vector2(a.global_position.x, a.global_position.z))
+			if am.length() < rad - 10.0 and not a.is_player:
+				ActionIcon.paint(self, c + am, 18.0, "heli" if a.is_heli() else "airport", Color(0.45, 0.8, 1.0))
 	var road := Color(0.8, 0.8, 0.82, 0.9)
 	var rw := 3.0
 	if city:

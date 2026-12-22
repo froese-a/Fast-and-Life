@@ -28,6 +28,8 @@ func _ready() -> void:
 	if main != null and main.harbor != null:
 		for s in main.harbor.jetski_spots:
 			_spawn("jetski", s.pos, _colour()).rotation.y = s.yaw
+		for s in main.harbor.boat_spots:
+			_spawn("rental", s.pos, _colour()).rotation.y = s.yaw
 	for k in range(1, Terrain.LAKES.size()):
 		var jl: Array = Terrain.LAKES[k]
 		var jc: Vector2 = jl[0]

@@ -18,7 +18,7 @@ func _init() -> void:
 	turn = 1.75
 	bow = 1.7
 	half_width = 0.6
-	lean = 0.055
+	lean = 0.022
 	pitch_max = 0.16
 	float_y = -0.02
 	cam_distance = 6.6

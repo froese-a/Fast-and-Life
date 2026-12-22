@@ -20,12 +20,24 @@ func set_player(on: bool) -> void:
 	is_player = on
 
 
+## Figur in der Innenansicht ausblenden
+func show_person(on: bool) -> void:
+	var p: Node3D = get("_person")
+	if p:
+		p.visible = on
+
+
 func enter_label() -> String:
 	return "Einsteigen"
 
 
 func exit_label() -> String:
 	return "Aussteigen"
+
+
+## Kameraposition in der Innenansicht
+func cockpit_xf() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 1.25, 0.8))
 
 
 ## Lenkung -1..1 (+1 = links) aus Tasten, Lenkrad und Controller

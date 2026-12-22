@@ -27,7 +27,16 @@ var _climb_from := Vector3.ZERO
 var _climb_to := Vector3.ZERO
 var _push_time := 0.0
 var swimming := false
-var riding: Node3D = null    ## sitzt in einem Boot
+## sitzt in einem Boot oder Flugzeug (dann ohne Kollision)
+var riding: Node3D = null:
+	set(v):
+		riding = v
+		collision_layer = 0 if v != null else 1
+		collision_mask = 0 if v != null else 1
+var parachute := false       ## Fallschirm offen (nach dem Absprung)
+var _canopy: Node3D
+const CHUTE_FALL := 5.5
+const CHUTE_GLIDE := 6.5
 var _swim_fast := false
 const FACE_CAM_SPEED := 7.0   ## rad/s: so schnell dreht sich die Figur zur Kamera
 const SWIM := 2.4
@@ -61,6 +70,55 @@ func _ready() -> void:
 	_flashlight.shadow_enabled = false
 	_flashlight.visible = false
 	add_child(_flashlight)
+
+
+## Fallschirm öffnen: langsam sinken, mit der Laufsteuerung lenken
+func open_parachute() -> void:
+	parachute = true
+	_canopy = Node3D.new()
+	add_child(_canopy)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := [Color(0.95, 0.25, 0.2), Color(0.97, 0.97, 0.97)]
+	var seg := 12
+	for k in seg:
+		for r in 4:
+			var p := []
+			for e in [[k, r], [k + 1, r], [k + 1, r + 1], [k, r + 1]]:
+				var a: float = e[0] * TAU / seg
+				var b: float = e[1] * 0.36
+				p.append(Vector3(cos(a) * sin(b) * 2.9, cos(b) * 2.3, sin(a) * sin(b) * 2.9))
+			for i in [0, 2, 1, 0, 3, 2]:
+				st.set_color(cols[k % 2])
+				st.set_normal((p[i] as Vector3).normalized())
+				st.add_vertex(p[i])
+	# Leinen
+	for k in seg:
+		var a := k * TAU / seg
+		var top := Vector3(cos(a) * 2.87, 0.3, sin(a) * 2.87)
+		var foot := Vector3(0, -3.6, 0)
+		var w := Vector3(-sin(a), 0, cos(a)) * 0.02
+		for v in [top - w, top + w, foot, top - w, foot, top + w]:
+			st.set_color(Color(0.2, 0.2, 0.2))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	_canopy.add_child(mi)
+	_canopy.position.y = 5.0
+	_canopy.scale = Vector3.ONE * 0.2
+	create_tween().tween_property(_canopy, "scale", Vector3.ONE, 0.6)
+
+
+func _close_parachute() -> void:
+	parachute = false
+	if _canopy:
+		_canopy.queue_free()
+		_canopy = null
 
 
 func set_flashlight(on: bool) -> void:
@@ -156,17 +214,23 @@ func _physics_process(delta: float) -> void:
 	elif swimming:
 		spd = SWIM_FAST if _swim_fast else SWIM
 	var v := (gas - brk * 0.6) * spd
+	if parachute:
+		v = CHUTE_GLIDE * clampf(0.55 + gas * 0.6 - brk * 0.5, 0.0, 1.0)
 	var target := fwd * v
 	velocity.x = lerpf(velocity.x, target.x, 1.0 - exp(-delta * 12.0))
 	velocity.z = lerpf(velocity.z, target.z, 1.0 - exp(-delta * 12.0))
 	if swimming:
 		# Auf dem Wasser treiben: Körper waagerecht an der Oberfläche
 		velocity.y = (Terrain.WATER_Y - 0.3 - global_position.y) * 6.0
+	elif parachute and not is_on_floor():
+		velocity.y = move_toward(velocity.y, -CHUTE_FALL, 30.0 * delta)
 	elif not is_on_floor():
 		velocity.y -= 22.0 * delta
 	else:
 		velocity.y = -1.0
 	move_and_slide()
+	if parachute and (is_on_floor() or swimming):
+		_close_parachute()
 	linear_velocity = velocity
 	var flat := Vector3(velocity.x, 0, velocity.z).length()
 	speed_kmh = flat * 3.6
@@ -191,7 +255,7 @@ func _physics_process(delta: float) -> void:
 		_swim.crawl = _crawl
 		_swim.phase = _phase
 	# Klettern: Hindernis vor uns, das niedrig genug ist
-	var spot: Variant = null if swimming else _find_climb_spot()
+	var spot: Variant = _find_climb_spot()
 	can_climb = spot != null
 	if gas > 0.3 and can_climb and is_on_wall():
 		_push_time += delta

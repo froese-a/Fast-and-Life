@@ -8,6 +8,7 @@ extends Node3D
 ## Eine Zubringerstraße führt nach Süden zur Rennstrecke, eine nach Westen zum Bergwerk.
 
 const AREA := Rect2(-470, -1090, 1230, 670)   # muss zu Terrain.FLAT[0] passen
+const SMALL_AREA := Rect2(-90, -960, 520, 540)   # kleine Karte: Innenstadt bis zum Südrand
 const ROAD_W := 14.0
 const LANE := 3.5             # Abstand der Fahrspur von der Straßenmitte
 const SIDEWALK := 4.0
@@ -43,6 +44,7 @@ var light_nodes: Array[int] = []    ## Kreuzungen mit Ampel
 ## len, kind ("street", "connector", "mine", "site"), bridge (Vector2 Start/Ende der Brücke, x < 0: keine),
 ## lanes ([Spur a->b, Spur b->a] als PackedVector3Array), col (Gitterspalte oder -1)}
 var edges: Array = []
+var _small_grid := Rect2i()         ## kleine Karte: belegter Teil des Gitters
 var grid_node := {}                 ## Gitterposition (Vector2i) -> Knoten
 var connector_edge := -1
 var mine_edge := -1
@@ -124,7 +126,7 @@ func _ready() -> void:
 	_build_roadside_ramps()
 	_build_frontage()
 	_assign_landmarks()
-	_limit_casinos(8)
+	_limit_casinos(2 if Gfx.small_map else 8)
 	_flush_buildings()
 	_build_palms()
 	_build_traffic_lights()
@@ -133,7 +135,12 @@ func _ready() -> void:
 # ---------------------------------------------------------------- Abfragen
 
 func bounds() -> Rect2:
-	return AREA
+	return area()
+
+
+## Bebaute Fläche: ganze Stadt oder (kleine Karte) nur die Innenstadt
+static func area() -> Rect2:
+	return SMALL_AREA if Gfx.small_map else AREA
 
 
 ## Häuser, Brücken und Rampen fest (true) oder durchlässig (für Tests auf freier Fläche)
@@ -145,6 +152,10 @@ func set_collision_enabled(on: bool) -> void:
 func node_pos(i: int, j: int) -> Vector3:
 	var best := Vector3.ZERO
 	var bd := 1 << 30
+	if Gfx.small_map:
+		# Dieselben Angaben auf das kleinere Gitter verteilen
+		i = _small_grid.position.x + roundi(float(i) / (GI - 1) * _small_grid.size.x)
+		j = _small_grid.position.y + roundi(float(j) / (GJ - 1) * _small_grid.size.y)
 	for k: Vector2i in grid_node:
 		var d := absi(k.x - i) + absi(k.y - j)
 		if d < bd:
@@ -154,13 +165,13 @@ func node_pos(i: int, j: int) -> Vector3:
 
 
 func in_city(p: Vector3) -> bool:
-	return AREA.has_point(Vector2(p.x, p.z))
+	return area().has_point(Vector2(p.x, p.z))
 
 
 ## Liegt ein Punkt auf befestigtem Boden der Stadt (Straßen, Gehwege, Plätze)?
 func is_on_road(p: Vector3) -> bool:
 	var v := Vector2(p.x, p.z)
-	if AREA.has_point(v) and Terrain.height(p.x, p.z) > -0.25:
+	if area().has_point(v) and Terrain.height(p.x, p.z) > -0.25:
 		return true
 	if in_stunt_park(v):
 		return true
@@ -443,6 +454,8 @@ func _build_network() -> void:
 		for j in GJ:
 			var b := Vector2(xs[i], zs[j])
 			var p := b + _warp(b)
+			if not area().has_point(p):
+				continue
 			if not AREA.grow(-14.0).has_point(p) or not _dry(p, NODE_WATER):
 				gone[Vector2i(i, j)] = b
 				continue
@@ -539,6 +552,10 @@ func _build_network() -> void:
 		var p := b + _warp(b)
 		ids[k] = _add_node(Vector3(p.x, 0, p.y))
 	grid_node = ids
+	if not ids.is_empty():
+		_small_grid = Rect2i(ids.keys()[0], Vector2i.ZERO)
+		for k: Vector2i in ids:
+			_small_grid = _small_grid.expand(k)
 	for ci in cand.size():
 		var c: Array = cand[ci]
 		if removed.has(ci) or not ids.has(c[0]) or not ids.has(c[1]):
@@ -573,7 +590,11 @@ func _build_network() -> void:
 		var pts := _bezier(p0, p0 + Vector2(-45, 0), MINE_END + Vector2(35, 0), MINE_END)
 		var end := _add_node(Vector3(MINE_END.x, 0, MINE_END.y))
 		mine_edge = _add_edge(best, end, pts, "mine", Vector2(-1, -1), -1)
-	_site_road(AIRPORT_GATE, Vector2(0, 40), Vector2(0, -30), "site")
+	if Gfx.small_map:
+		# Der Knoten liegt weiter östlich: nördlich am Stunt-Park vorbei
+		_site_road(AIRPORT_GATE, Vector2(-110, 10), Vector2(0, -70), "site")
+	else:
+		_site_road(AIRPORT_GATE, Vector2(0, 40), Vector2(0, -30), "site")
 	_site_road(HARBOR_GATE, Vector2(10, 70), Vector2(-50, 0), "site")
 	for n in nodes.size():
 		if node_edges[n].size() >= 3:
@@ -1131,24 +1152,24 @@ func _build_specials() -> void:
 	_build_stunt_park()
 	# Zwei Plätze am Stadtrand (früher Stunt-Parks) sind jetzt Parkplätze, gebaut nach den anderen
 	var edge_lots: Array = []
-	for k in 2:
+	for k in (0 if Gfx.small_map else 2):
 		pick.call(cells.size() / 2, cells.size(), 450.0, edge_lots)
 	var fuel: Array = []
 	var cl_fuel: Dictionary = pick.call(cells.size() / 3, cells.size(), 0.0, fuel)
 	if not cl_fuel.is_empty():
 		_reserve_fuel(cl_fuel)
 	var parks: Array = []
-	for k in 4:
+	for k in (1 if Gfx.small_map else 4):
 		var cl: Dictionary = pick.call(0, cells.size(), 260.0, parks)
 		if not cl.is_empty():
 			_build_park(cl)
 	var megas: Array = []
-	for k in 5:
+	for k in (1 if Gfx.small_map else 5):
 		var cl: Dictionary = pick.call(0, cells.size(), 130.0, megas)
 		if not cl.is_empty():
 			_mega_tower(cl)
 	var lots: Array = []
-	for k in 8:
+	for k in (1 if Gfx.small_map else 8):
 		var cl: Dictionary = pick.call(0, cells.size(), 170.0, lots)
 		if not cl.is_empty():
 			_build_parking(cl)
@@ -1189,7 +1210,7 @@ func _assign_landmarks() -> void:
 			var c: Vector2 = b.rect.get_center()
 			var ok := true
 			for o in taken:
-				if o.distance_to(c) < 170.0:
+				if o.distance_to(c) < (85.0 if Gfx.small_map else 170.0):
 					ok = false
 			if lm[2] in ["garage", "fence", "clothes", "home", "paint"] and b.height > 45.0:
 				ok = false
@@ -1602,7 +1623,7 @@ func _build_roadside_ramps() -> void:
 		order[r] = t
 	var placed := 0
 	for ei in order:
-		if placed >= 12:
+		if placed >= (5 if Gfx.small_map else 12):
 			break
 		var e: Dictionary = edges[ei]
 		if e.kind != "street" or e.len < 75.0 or e.bridge.x >= 0.0:

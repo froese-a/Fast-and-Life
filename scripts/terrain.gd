@@ -289,7 +289,7 @@ func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 		var cc := Color(0.62, 0.36, 0.22).lerp(Color(0.2, 0.15, 0.14), band / 5.0)
 		return cc.lerp(Color(0.75, 0.6, 0.45), 0.55 * (1.0 - smoothstep(0.0, 0.3, sb - band)))
 	if h == 0.0 and _flat_dist(x, z) == 0.0:
-		if FLAT[0].has_point(Vector2(x, z)):
+		if City.area().has_point(Vector2(x, z)):
 			return Color(0.5, 0.48, 0.45)     # Stadt: Beton und Pflaster zwischen den Häusern
 		return sand
 	var c := sand

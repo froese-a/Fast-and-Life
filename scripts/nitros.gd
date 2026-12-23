@@ -38,7 +38,7 @@ func setup(c: City, t: Track) -> void:
 		var s := track.sample(track.length * (i + 0.5) / TRACK_COUNT)
 		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
 		_add(s.pos + right * (3.0 if i % 2 == 0 else -3.0), true)
-	for i in CITY_COUNT:
+	for i in (8 if Gfx.small_map else CITY_COUNT):
 		_add(_city_spot(), false)
 
 

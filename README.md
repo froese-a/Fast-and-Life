@@ -5,7 +5,8 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 **Jetzt spielen (Web-Version):** https://froese-a.github.io/Fast-and-Life/
 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
-- **Normale Grafik:** wie bisher.
+- **Gute Grafik:** ganze Stadt mit allem.
+- **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Alle wichtigen Orte, Flughafen, Hafen, Bergwerk, Rennstrecke und Stunt-Park sind dabei. Tests damit: `godot ... -- --karte=klein`.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben
@@ -134,7 +135,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `project.godot` | Projekteinstellungen |
 | `scenes/main.tscn` | Startszene |
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
-| `web/index.html` | Startseite mit der Grafikauswahl (normal oder einfach) |
+| `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, einfache Grafik) |
 | `web/konto.js` | Google-Anmeldung, Spielstand im Konto, Profil-Fenster |
 | `scripts/profile_card.gd` | Profil oben links im Startmenü |
 | `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |

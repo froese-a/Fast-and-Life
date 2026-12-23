@@ -33,6 +33,18 @@ static func _read_low() -> bool:
 	return OS.get_cmdline_user_args().has("--grafik=einfach")
 
 
+## Kleine Karte: nur die Innenstadt, dafür mit normaler Grafik flüssiger.
+## Startseite: spiel.html?karte=klein. Ohne Browser: godot -- --karte=klein
+static var small_map := _read_small_map()
+
+
+static func _read_small_map() -> bool:
+	if OS.has_feature("web"):
+		var choice: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('karte') || ''", true)
+		return str(choice) == "klein"
+	return OS.get_cmdline_user_args().has("--karte=klein")
+
+
 ## Sichtweite einer Kamera in der Spielwelt
 static func view_distance(normal: float) -> float:
 	return minf(normal, LOW_VIEW_DIST) if low else normal

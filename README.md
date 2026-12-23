@@ -99,6 +99,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
 - Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
 
+**Admin-Bereich (neu):**
+- Knopf **Admin** auf der Startseite und im Startmenü, sichtbar nur für ein bestimmtes Google-Konto. Zeigt alle Spieler mit Google-Konto.
+- Je Spieler: Geld, Sparkonto, Stellplätze, Punkte, Nitro, Reparaturpakete und Fähigkeiten setzen, Autos löschen oder schenken, Tuning entfernen, alles reparieren, Nachricht schicken, Profil oder ganzen Spielstand zurücksetzen. An alle: Geld schenken und Nachricht.
+- **Einrichten:** Startseite mit `?admin` am Ende öffnen, anmelden, auf „Admin“ tippen. Dort stehen die fertigen Firestore-Regeln mit der eigenen Nutzer-ID, sie kommen in die Firebase-Konsole. Wer Admin ist, steht nur dort. Bei Änderungen an `web/firebase/firestore.rules` diesen Schritt wiederholen.
+- Technik: Der Admin ändert Spielstände nicht direkt, sonst würde ein laufendes Spiel sie überschreiben. Er legt Aufträge ab (`auftraege/<id>`), das Spiel führt sie aus (`SaveGame.apply_admin`) und löscht sie mit dem nächsten Speichern.
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |
@@ -138,6 +144,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
 | `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, nur Rennstrecke, einfache Grafik) |
 | `web/konto.js` | Google-Anmeldung, Spielstand im Konto, Profil-Fenster |
+| `web/admin.js` | Admin-Bereich: Spielerliste und Änderungen |
+| `tools/build_admin_data.py` | Autoliste für den Admin-Bereich aus `car_data.gd` |
+| `tests/admin_test.gd`, `tests/admin_test.js` | Tests: Admin-Änderungen im Spiel, Admin-Seite und Rechte |
 | `scripts/profile_card.gd` | Profil oben links im Startmenü |
 | `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |
 | `tests/profile_test.gd` | Test: Profil ändern, speichern und anzeigen |

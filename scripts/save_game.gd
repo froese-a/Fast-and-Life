@@ -48,6 +48,9 @@ var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIR
 var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills)
 var hangar := Hangar.default_data()   ## eigener Hangar: Bootsplätze, Boote, Fluggeräte
 var profile := {"name": "", "bild": ""}   ## Benutzername und Profilbild (JPEG als Base64)
+var admin_notes: Array[String] = []   ## Hinweise zu Änderungen vom Admin, noch nicht angezeigt
+var admin_restart := false      ## Admin-Änderung, für die das laufende Spiel neu laden muss
+var admin_repair := false       ## Admin hat alle Autos repariert: auch das Auto auf der Straße
 var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
@@ -130,6 +133,112 @@ func load_game() -> void:
 	if stock_payout > 0:
 		money += stock_payout
 		save_game()
+	take_admin_changes()
+	admin_restart = false     # es wird ja gerade erst geladen
+	admin_repair = false
+
+
+## Änderungen vom Admin (web/admin.js) abholen, ausführen und sofort speichern.
+## Mit dem Speichern gelten sie als erledigt und kommen nicht noch einmal.
+func take_admin_changes() -> bool:
+	var k := konto()
+	if k == null or other_tab or not owns_tab():
+		return false
+	var list: Variant = JSON.parse_string(str(k.auftraege()))
+	if not list is Array or list.is_empty():
+		return false
+	for a in list:
+		if a is Dictionary:
+			var note := apply_admin(a)
+			if note != "":
+				admin_notes.append(note)
+	save_game()
+	return true
+
+
+## Eine Änderung vom Admin ausführen, liefert den Hinweis für den Spieler.
+## web/admin.js rechnet in fuehreAus() dasselbe für die Anzeige.
+func apply_admin(a: Dictionary) -> String:
+	var id := str(a.get("auto", ""))
+	var v := int(a.get("wert", 0))
+	match str(a.get("art", "")):
+		"wert":
+			return _set_admin_value(str(a.get("feld", "")), maxi(v, 0))
+		"geld_plus":
+			money += v
+			return "Du bekommst %s geschenkt." % fmt_money(v)
+		"auto_weg":
+			if not owned.has(id):
+				return ""
+			owned.erase(id)
+			tuning.erase(id)
+			damage.erase(id)
+			fuel.erase(id)
+			if owned.is_empty():
+				owned.append("pico")
+			if current == id:
+				current = owned[0]
+				admin_restart = true
+			return "%s wurde aus deiner Sammlung gelöscht." % CarData.full_name(id)
+		"auto_dazu":
+			if not CarData.MODELS.has(id) or owned.has(id):
+				return ""
+			owned.append(id)
+			garage_slots = maxi(garage_slots, owned.size())
+			return "Du bekommst ein Auto geschenkt: %s." % CarData.full_name(id)
+		"tuning_weg":
+			tuning.erase(id)
+			admin_restart = admin_restart or current == id
+			return "Das Tuning von %s wurde entfernt." % CarData.full_name(id)
+		"reparieren":
+			damage.clear()
+			fuel.clear()       # ohne Eintrag ist der Tank voll
+			admin_repair = true
+			return "Alle deine Autos sind repariert und vollgetankt."
+		"profil_weg":
+			profile = {"name": "", "bild": ""}
+			return "Dein Benutzername und dein Bild wurden zurückgesetzt."
+		"neustart":
+			_reset()
+			admin_restart = true
+			return "Dein Spielstand wurde zurückgesetzt."
+		"nachricht":
+			return "Nachricht: " + str(a.get("text", "")).left(200)
+	return ""
+
+
+func _set_admin_value(field: String, v: int) -> String:
+	match field:
+		"geld":
+			money = v
+			return "Dein Geld wurde auf %s gesetzt." % fmt_money(money)
+		"sparen":
+			savings = float(v)
+			return "Dein Sparkonto wurde auf %s gesetzt." % fmt_money(v)
+		"stellplaetze":
+			garage_slots = maxi(clampi(v, 1, HomeUI.MAX_SLOTS), owned.size())
+			return "Du hast jetzt %d Stellplätze." % garage_slots
+		"punkte":
+			points = mini(v, StVO.MAX_POINTS - 1)
+			return "Deine Punkte in Flensburg: %d." % points
+		"nitro":
+			nitros = mini(v, Nitros.MAX)
+			return "Nitro-Flaschen im Vorrat: %d." % nitros
+		"pakete":
+			repair_packs = v
+			return "Reparaturpakete im Vorrat: %d." % repair_packs
+		"health", "stamina", "police":
+			skills[field] = mini(v, Skills.prices(field).size())
+			return "Deine Fähigkeiten wurden angepasst."
+	return ""
+
+
+## Alles auf Anfang, nur Benutzername und Bild bleiben
+func _reset() -> void:
+	var fresh := SaveGame.new()
+	for p in get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["profile", "admin_notes"]:
+			set(p.name, fresh.get(p.name))
 
 
 ## Wert der Aktien aus einem alten Spielstand zum letzten Kurs, ohne Gebühr.

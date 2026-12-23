@@ -26,6 +26,10 @@
   var laeuft = null;               // laufender Upload
   var zuletzt = 0;                 // Uhrzeit des letzten Uploads
   var profilRueckruf = null;
+  var auftraege = [];              // Änderungen vom Admin, die das Spiel noch ausführen muss
+  var uebergeben = [];             // davon gerade ans Spiel gegeben, zählen ab dem nächsten Speichern
+  var auftragRueckruf = null;
+  var auftraegeAus = false;        // Zugriff verweigert (alte Regeln): nicht weiter fragen
   var sitzung = zufall();
   var geraet = lies("fl_geraet") || zufall();
   schreib("fl_geraet", geraet);
@@ -83,18 +87,36 @@
     };
   }
 
+  // Anfrage an Firestore. Wirft bei Fehlern, mit .status
+  async function anfrage(pfad, inhalt) {
+    var t = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
+    var r = await mitFrist(fetch(server() + dokumente() + pfad, {
+      method: inhalt ? "POST" : "GET", cache: "no-store",
+      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: inhalt ? JSON.stringify(inhalt) : undefined
+    }), NETZ_WARTEN);
+    if (!r.ok) {
+      var f = new Error("Anfrage: " + r.status);
+      f.status = r.status;
+      throw f;
+    }
+    return r.json();
+  }
+
   // Schreibt nur, wenn im Konto noch der Stand liegt, den wir kennen. Sonst false.
-  async function sende(text, stand, keepalive) {
+  // erledigt: ausgeführte Änderungen vom Admin, sie verschwinden im selben Schritt.
+  async function sende(text, stand, keepalive, erledigt) {
     if (!keepalive) token = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
     var r = await mitFrist(fetch(server() + dokumente() + ":commit", {
       method: "POST", keepalive: !!keepalive,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ writes: [{
         update: { name: dokument(), fields: {
-          text: { stringValue: text }, geraet: { stringValue: geraet }, sitzung: { stringValue: sitzung }
+          text: { stringValue: text }, geraet: { stringValue: geraet }, sitzung: { stringValue: sitzung },
+          name: { stringValue: (nutzer.displayName || "").split(" ")[0].slice(0, 40) }
         } },
         currentDocument: stand ? { updateTime: stand } : { exists: false }
-      }] })
+      }].concat((erledigt || []).map(function (id) { return { delete: dokumente() + "/auftraege/" + id }; })) })
     }), NETZ_WARTEN);
     if (r.ok) return (await r.json()).writeResults[0].updateTime;
     if (r.status === 409 || r.status === 404) return false;
@@ -106,8 +128,8 @@
 
   function merkeKopie() { schreib("fl_konto_" + nutzer.uid, JSON.stringify(kopie)); }
 
-  function setzeKopie(text, stand, schmutzig) {
-    kopie = { text: text, stand: stand, schmutzig: schmutzig, seit: Date.now() };
+  function setzeKopie(text, stand, schmutzig, erledigt) {
+    kopie = { text: text, stand: stand, schmutzig: schmutzig, seit: Date.now(), erledigt: erledigt || [] };
     modus = "konto";
     schreib("fl_angemeldet", "1");
     merkeKopie();
@@ -118,17 +140,18 @@
     if (modus !== "konto" || abgehaengt || !kopie || (!kopie.schmutzig && !erzwingen)) return Promise.resolve();
     if (laeuft && !keepalive) return laeuft;
     var dieser = (async function () {
-      var text = kopie.text;
-      var neu = await sende(text, kopie.stand, keepalive);
+      var text = kopie.text, erledigt = kopie.erledigt || [];
+      var neu = await sende(text, kopie.stand, keepalive, erledigt);
       if (neu === false) {
         // Jemand hat inzwischen gespeichert: wir selbst (Antwort verpasst) oder ein anderes Gerät?
         var c = await hole();
         if (c && c.sitzung !== sitzung) { haengeAb(); return; }
-        neu = await sende(text, c ? c.stand : null);
+        neu = await sende(text, c ? c.stand : null, false, erledigt);
         if (neu === false) throw new Error("Speichern: zu viele Änderungen");
       }
       kopie.stand = neu;
       if (kopie.text === text) kopie.schmutzig = false;
+      kopie.erledigt = (kopie.erledigt || []).filter(function (id) { return erledigt.indexOf(id) < 0; });
       zuletzt = Date.now();
       merkeKopie();
       zeigeStatus();
@@ -148,7 +171,9 @@
 
   function still(p) { p.catch(function (e) { console.warn("Konto:", e.message); zeigeStatus(); }); }
 
-  setInterval(function () { if (imSpiel) still(hochladen()); }, HOCHLADEN_ALLE);
+  setInterval(function () {
+    if (imSpiel) still(holeAuftraege().then(function () { return hochladen(); }));
+  }, cfg && cfg.testTakt || HOCHLADEN_ALLE);
   document.addEventListener("visibilitychange", function () {
     if (!imSpiel || modus !== "konto" || gesperrt) return;
     if (document.visibilityState === "hidden") {
@@ -157,6 +182,63 @@
       still(hole().then(function (c) { if (c && c.sitzung !== sitzung) haengeAb(); }));
     }
   });
+
+  // ------------------------------------------------------------ Änderungen vom Admin
+
+  // Der Admin ändert Spielstände nie direkt, sonst würde ein laufendes Spiel sie überschreiben.
+  // Er legt Aufträge ab (auftraege/<id>), das Spiel führt sie aus (SaveGame.take_admin_changes)
+  // und löscht sie zusammen mit dem nächsten Speichern. So gilt jeder genau einmal.
+  async function holeAuftraege() {
+    if (modus !== "konto" || abgehaengt || gesperrt || auftraegeAus || document.visibilityState === "hidden") return;
+    try {
+      var d = await anfrage(":runQuery", { structuredQuery: {
+        from: [{ collectionId: "auftraege" }],
+        where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: nutzer.uid } } }
+      } });
+    } catch (e) {
+      if (e.status === 403) auftraegeAus = true;
+      console.warn("Konto:", e.message);
+      return;
+    }
+    if (abgehaengt || gesperrt) return;
+    auftraege = d.filter(function (z) { return z.document; }).map(function (z) {
+      return { id: z.document.name.split("/").pop(), text: z.document.fields.text.stringValue };
+    }).filter(function (a) { return (kopie.erledigt || []).indexOf(a.id) < 0; });
+    if (auftraege.length && auftragRueckruf) auftragRueckruf();
+  }
+
+  // Den Admin erkennen die Firestore-Regeln, nicht diese Seite: nur er darf admin/... lesen.
+  var admin = false;
+  async function pruefeAdmin() {
+    admin = lies("fl_admin") === nutzer.uid;
+    melde();
+    try {
+      await anfrage("/admin/zugang");
+      admin = true;
+    } catch (e) {
+      if (e.status === 404) admin = true;         // darf lesen, nur steht dort nichts
+      else if (e.status === 403) admin = false;
+      else return admin;                          // Netz weg: beim letzten Ergebnis bleiben
+    }
+    if (admin) schreib("fl_admin", nutzer.uid); else weg("fl_admin");
+    melde();
+    return admin;
+  }
+
+  var adminSkript = null;
+  var adminOffen = false;
+  function oeffneAdmin() {
+    if (offen || adminOffen || !nutzer) return;
+    adminOffen = true;
+    adminSkript = adminSkript || ladeSkript("../admin.js");
+    adminSkript.then(function () {
+      window.AdminBereich({
+        geschlossen: function () { adminOffen = false; },
+        fenster: fenster, frage: frage, anfrage: anfrage, pruefeAdmin: pruefeAdmin, istAdmin: function () { return admin; },
+        uid: nutzer.uid, projekt: cfg.projectId, dokumente: dokumente(), basis: basis, version: version
+      });
+    }, function (e) { adminSkript = null; adminOffen = false; console.warn("Konto:", e.message); });
+  }
 
   // ------------------------------------------------------------ Spielstand ohne Konto
 
@@ -224,6 +306,13 @@
       if (imSpiel && lies("fl_angemeldet") && await frageOhneNetz() === 0) { gesperrt = true; location.reload(); await new Promise(function () {}); }
     }
     if (!nutzer) return;
+    pruefeAdmin();
+    await waehleStand();
+    if (imSpiel && modus === "konto") await holeAuftraege();
+  }
+
+  // Angemeldet: Stand aus dem Konto oder die Kopie auf diesem Gerät?
+  async function waehleStand() {
     var alt = null;
     try { alt = JSON.parse(lies("fl_konto_" + nutzer.uid)); } catch (e) {}
     for (;;) {
@@ -235,14 +324,14 @@
         } else if (!alt || !alt.text) {
           setzeKopie(c.text, c.stand, false);
         } else if (c.stand === alt.stand || c.geraet === geraet) {
-          setzeKopie(alt.text, c.stand, alt.schmutzig);
+          setzeKopie(alt.text, c.stand, alt.schmutzig, alt.erledigt);
         } else if (!alt.schmutzig || c.text === alt.text) {
           setzeKopie(c.text, c.stand, false);
         } else {
           var w = await frage("Zwei verschiedene Spielstände",
             "Auf diesem Gerät liegt Fortschritt, der noch nicht im Konto ist. Inzwischen hast du auf einem anderen Gerät gespielt. Mit welchem Stand geht es weiter? Der andere wird ersetzt.",
             ["Konto: " + beschreibe(c.text), "Dieses Gerät: " + beschreibe(alt.text)]);
-          if (w === 0) setzeKopie(c.text, c.stand, false); else setzeKopie(alt.text, c.stand, true);
+          if (w === 0) setzeKopie(c.text, c.stand, false); else setzeKopie(alt.text, c.stand, true, alt.erledigt);
         }
         return;
       } catch (e) {
@@ -292,6 +381,7 @@
       await auth.signOut();
       throw e;
     }
+    pruefeAdmin();
   }
 
   async function abmelden() {
@@ -302,6 +392,7 @@
     gesperrt = true;
     weg("fl_konto_" + nutzer.uid);
     weg("fl_angemeldet");
+    weg("fl_admin");
     await auth.signOut();
     location.reload();
   }
@@ -505,6 +596,8 @@
     verfuegbar: !!cfg,
     angemeldet: function () { return modus === "konto" ? (nutzer.displayName || nutzer.email || "Konto") : ""; },
     oeffneKonto: oeffneKonto,
+    istAdmin: function () { return modus === "konto" && admin; },
+    oeffneAdmin: oeffneAdmin,
 
     /// Spiel starten, sobald feststeht, welcher Spielstand gilt
     starten: function (engine, optionen) {
@@ -529,12 +622,34 @@
         return 0;
       }
       if (abgehaengt) return 2;
-      if (text !== kopie.text) {
+      if (text !== kopie.text || uebergeben.length) {
         kopie.text = text;
         if (!kopie.schmutzig) { kopie.schmutzig = true; kopie.seit = Date.now(); }
+        var eilig = uebergeben.length > 0;
+        kopie.erledigt = (kopie.erledigt || []).concat(uebergeben);
+        uebergeben = [];
         merkeKopie();
+        if (eilig) still(hochladen());
       }
       return 1;
+    },
+    /// Änderungen vom Admin als JSON-Liste. Das Spiel führt sie aus und speichert sofort danach.
+    auftraege: function () {
+      var a = auftraege;
+      auftraege = [];
+      if (abgehaengt || gesperrt) a = [];
+      uebergeben = a.map(function (x) { return x.id; });
+      return "[" + a.map(function (x) { return x.text; }).join(",") + "]";
+    },
+    beiAuftrag: function (f) {
+      auftragRueckruf = f;
+      if (auftraege.length) f();
+    },
+    hinweis: function (titel, text) { frage(titel, text, ["OK"]); },
+    /// Das Spiel muss neu laden, z. B. weil das aktuelle Auto weg ist
+    neuStarten: function (titel, text) {
+      gesperrt = true;
+      frage(titel, text, ["Weiter"]).then(function () { return hochladen(); }).catch(function () {}).then(function () { location.reload(); });
     },
     oeffnen: oeffneProfil,
     beiProfil: function (f) { profilRueckruf = f; }

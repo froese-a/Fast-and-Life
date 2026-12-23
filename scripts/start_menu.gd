@@ -15,6 +15,8 @@ var orbit_center: Callable
 var _orbit_t := 0.0
 
 var profile_card: ProfileCard
+var admin_button: Button
+var _admin_check_t := 0.0
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
 var _settings_scroll: ScrollContainer
@@ -57,6 +59,15 @@ func _ready() -> void:
 	profile_card = ProfileCard.new()
 	profile_card.save = save
 	add_child(profile_card)
+	# Nur für den Admin: Knopf unter dem Profil, das Fenster dazu ist web/admin.js
+	admin_button = Button.new()
+	admin_button.text = "Admin"
+	admin_button.position = Vector2(28, 14 + ProfileCard.PICTURE + 16 + 10)
+	admin_button.custom_minimum_size = Vector2(130, 48)
+	admin_button.add_theme_font_size_override("font_size", 20)
+	admin_button.visible = false
+	admin_button.pressed.connect(func(): SaveGame.konto().oeffneAdmin())
+	add_child(admin_button)
 	var holder := VBoxContainer.new()
 	panel.add_child(holder)
 
@@ -322,6 +333,7 @@ func _update_labels() -> void:
 func _show_settings() -> void:
 	_main_box.visible = false
 	profile_card.visible = false
+	admin_button.visible = false
 	_settings_scroll.visible = true
 	_back_btn.visible = true
 	_update_labels()
@@ -337,6 +349,12 @@ func _hide_settings() -> void:
 
 
 func _process(delta: float) -> void:
+	# Ob es der Admin ist, steht erst kurz nach dem Anmelden fest
+	_admin_check_t -= delta
+	if _admin_check_t <= 0.0:
+		_admin_check_t = 1.0
+		var k := SaveGame.konto()
+		admin_button.visible = profile_card.visible and k != null and bool(k.istAdmin())
 	if orbit_cam == null or not orbit_center.is_valid():
 		return
 	_orbit_t += delta

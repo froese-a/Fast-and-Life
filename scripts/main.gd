@@ -313,6 +313,7 @@ func _ready() -> void:
 	hud.unstuck_pressed.connect(_unstuck_car)
 	if not SaveGame.disabled or StartMenu.force:
 		_open_start_menu()
+	_listen_for_admin()
 
 
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
@@ -1548,6 +1549,53 @@ func _start_practice() -> void:
 	_close_start_menu(false)
 	_apply_time()
 	hud.show_toast("StVO Practice: Tempolimits, Ampeln und Blinker beachten!", 4.0, Color(1, 0.85, 0.3))
+
+
+var _admin_callback: JavaScriptObject    ## muss gehalten werden, sonst kommt der Aufruf nicht an
+
+
+## Änderungen vom Admin auch im laufenden Spiel übernehmen (web/konto.js fragt regelmäßig nach)
+func _listen_for_admin() -> void:
+	var k := SaveGame.konto()
+	if k == null:
+		return
+	_show_admin_notes()
+	_admin_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+		if save.take_admin_changes():
+			_on_admin_changes())
+	k.beiAuftrag(_admin_callback)
+
+
+func _on_admin_changes() -> void:
+	hud.set_money(save.money)
+	hud.set_repair_packs(save.repair_packs)
+	nitros.count = save.nitros
+	if save.admin_repair:
+		save.admin_repair = false
+		var own: Car = crime.own_car if crime.own_car else car
+		own.damage = 0.0
+		own.fuel = own.fuel_capacity
+		own._update_damage_look()
+	if start_menu:
+		start_menu.refresh()
+		start_menu.profile_card.refresh()
+	_show_admin_notes()
+
+
+## Im Startmenü als Fenster, beim Fahren oben im Bild
+func _show_admin_notes() -> void:
+	if save.admin_notes.is_empty():
+		return
+	var text := " ".join(save.admin_notes)
+	save.admin_notes.clear()
+	var k := SaveGame.konto()
+	if save.admin_restart and k != null:
+		save.admin_restart = false
+		k.neuStarten("Änderung vom Admin", text + " Das Spiel lädt dafür kurz neu.")
+	elif start_menu and k != null:
+		k.hinweis("Neues vom Admin", text)
+	else:
+		hud.show_toast(text, 10.0, Color(1, 0.8, 0.3))
 
 
 ## Einmaliger Hinweis nach dem Laden eines alten Spielstands mit Aktien

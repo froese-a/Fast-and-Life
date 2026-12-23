@@ -209,6 +209,7 @@
 
   // Den Admin erkennen die Firestore-Regeln, nicht diese Seite: nur er darf admin/... lesen.
   var admin = false;
+  var neuePost = 0;                // Nachrichten von Spielern, die im Admin-Bereich liegen
   async function pruefeAdmin() {
     admin = lies("fl_admin") === nutzer.uid;
     melde();
@@ -222,6 +223,10 @@
     }
     if (admin) schreib("fl_admin", nutzer.uid); else weg("fl_admin");
     melde();
+    if (admin) {
+      anfrage("/post?pageSize=300").then(function (d) { neuePost = (d.documents || []).length; melde(); },
+        function (e) { console.warn("Konto:", e.message); });
+    }
     return admin;
   }
 
@@ -234,10 +239,71 @@
     adminSkript.then(function () {
       window.AdminBereich({
         geschlossen: function () { adminOffen = false; },
+        post: function (n) { neuePost = n; melde(); },
         fenster: fenster, frage: frage, anfrage: anfrage, pruefeAdmin: pruefeAdmin, istAdmin: function () { return admin; },
         uid: nutzer.uid, projekt: cfg.projectId, dokumente: dokumente(), basis: basis, version: version
       });
     }, function (e) { adminSkript = null; adminOffen = false; console.warn("Konto:", e.message); });
+  }
+
+  // ------------------------------------------------------------ Nachricht an den Admin
+
+  var MAX_POST = 5;                // ungelöschte Nachrichten je Spieler, siehe firestore.rules
+
+  async function sendePost(text) {
+    var d = await anfrage(":runQuery", { structuredQuery: {
+      from: [{ collectionId: "post" }],
+      where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: nutzer.uid } } }
+    } });
+    var belegt = d.filter(function (z) { return z.document; }).map(function (z) { return z.document.name.slice(-1); });
+    for (var i = 0; i < MAX_POST && belegt.indexOf(String(i)) >= 0;) i++;
+    if (i === MAX_POST) return false;
+    await anfrage(":commit", { writes: [{
+      update: { name: dokumente() + "/post/" + nutzer.uid + "_" + i, fields: { uid: { stringValue: nutzer.uid }, text: { stringValue: text } } },
+      currentDocument: { exists: false }
+    }] });
+    return true;
+  }
+
+  var postOffen = false;
+  function schreibeAdmin() {
+    if (offen || postOffen || adminOffen) return;
+    if (modus !== "konto") {
+      frage("Nachricht an den Admin", "Dafür musst du mit Google angemeldet sein, damit der Admin dir antworten kann.", ["Zur Anmeldung", "Abbrechen"])
+        .then(function (n) { if (n === 0) oeffneKonto(); });
+      return;
+    }
+    postOffen = true;
+    var w = fenster('<h2>Nachricht an den Admin</h2><p>Schreib, was du möchtest oder was nicht klappt. Die Antwort kommt hier im Spiel.</p>' +
+      '<textarea rows="4" maxlength="500" aria-label="Deine Nachricht"></textarea><p class="fehler" role="alert"></p>' +
+      '<div class="ende"><button class="knopf zu">Abbrechen</button><button class="knopf haupt">Senden</button></div>', "Nachricht an den Admin");
+    var feld = w.querySelector("textarea"), fehler = w.querySelector(".fehler"), senden = w.querySelector(".haupt");
+    function zu() {
+      postOffen = false;
+      w.host.remove();
+      var canvas = document.getElementById("canvas");
+      if (canvas) canvas.focus();
+    }
+    w.querySelector(".zu").onclick = zu;
+    w.addEventListener("keydown", function (e) { if (e.key === "Escape") zu(); });
+    senden.onclick = function () {
+      var text = feld.value.trim();
+      fehler.textContent = text ? "" : "Schreib zuerst eine Nachricht.";
+      if (!text) return;
+      senden.disabled = true;
+      sendePost(text).then(function (ok) {
+        senden.disabled = false;
+        if (!ok) { fehler.textContent = "Du hast schon " + MAX_POST + " Nachrichten geschickt, die der Admin noch nicht bearbeitet hat. Warte, bis er sie gelesen hat."; return; }
+        if (postOffen) zu();
+        frage("Gesendet", "Deine Nachricht ist beim Admin.", ["OK"]);
+      }, function (e) {
+        console.warn("Konto:", e.message);
+        senden.disabled = false;
+        fehler.textContent = e.status === 403 ? "Nachrichten an den Admin sind noch nicht freigeschaltet." :
+          "Das hat nicht geklappt. Prüf die Verbindung und versuch es noch mal.";
+      });
+    };
+    feld.focus();
   }
 
   // ------------------------------------------------------------ Spielstand ohne Konto
@@ -416,9 +482,10 @@
     ".bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px;margin-bottom:12px}" +
     ".bilder button{padding:0;aspect-ratio:1;background:none;border:3px solid transparent;border-radius:50%;overflow:hidden}.bilder button[aria-pressed=true]{border-color:#ffcc4d}" +
     ".bilder img{display:block;width:100%;height:100%;border-radius:50%}" +
+    "textarea{display:block;width:100%;margin-bottom:10px;padding:10px 12px;font:inherit;font-size:18px;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px;resize:vertical}textarea:focus-visible{outline:3px solid #ffcc4d;outline-offset:2px}" +
     ".konto{margin:18px 0;padding-top:16px;border-top:1px solid #3b3158}.konto p{margin-bottom:10px}.fehler{color:#ff9d8a}.fehler:empty{display:none}" +
     ".google{display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:0 18px 0 14px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:10px;font-weight:600}" +
-    ".google svg{width:22px;height:22px}.ende{display:flex;justify-content:flex-end}";
+    ".google svg{width:22px;height:22px}.ende{display:flex;gap:10px;justify-content:flex-end}";
 
   var G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
@@ -598,6 +665,8 @@
     oeffneKonto: oeffneKonto,
     istAdmin: function () { return modus === "konto" && admin; },
     oeffneAdmin: oeffneAdmin,
+    adminText: function () { return neuePost ? "Admin (" + neuePost + ")" : "Admin"; },
+    schreibeAdmin: schreibeAdmin,
 
     /// Spiel starten, sobald feststeht, welcher Spielstand gilt
     starten: function (engine, optionen) {

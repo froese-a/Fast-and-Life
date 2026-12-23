@@ -16,6 +16,7 @@ var _orbit_t := 0.0
 
 var profile_card: ProfileCard
 var admin_button: Button
+var message_button: Button
 var _admin_check_t := 0.0
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
@@ -115,7 +116,18 @@ func _ready() -> void:
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb2.visible = Gfx.has_city      # StVO gilt nur in der Stadt
 	row.add_child(sb2)
-	_main_box.add_child(_button("Einstellungen", _show_settings, 24))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 10)
+	_main_box.add_child(row2)
+	var settings_btn := _button("Einstellungen", _show_settings, 24)
+	settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_child(settings_btn)
+	# Schreibfenster in web/konto.js, die Nachrichten stehen im Admin-Bereich
+	message_button = _button("Nachricht an den Admin", func(): SaveGame.konto().schreibeAdmin(), 22)
+	message_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var k := SaveGame.konto()
+	message_button.visible = k != null and bool(k.verfuegbar)
+	row2.add_child(message_button)
 
 	_settings_box = VBoxContainer.new()
 	_settings_box.add_theme_constant_override("separation", 10)
@@ -355,6 +367,8 @@ func _process(delta: float) -> void:
 		_admin_check_t = 1.0
 		var k := SaveGame.konto()
 		admin_button.visible = profile_card.visible and k != null and bool(k.istAdmin())
+		if admin_button.visible:
+			admin_button.text = str(k.adminText())
 	if orbit_cam == null or not orbit_center.is_valid():
 		return
 	_orbit_t += delta

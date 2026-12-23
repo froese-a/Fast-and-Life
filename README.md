@@ -222,6 +222,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
 | `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
+| `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
+| `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |

@@ -1907,7 +1907,9 @@ func _unstuck_car() -> void:
 func _rescue_from_void() -> void:
 	if avatar == null or not avatar.global_position.is_finite():
 		return
-	if avatar.global_position.y > -25.0:
+	# Unter dem Boden? Im Tagebau liegt der Boden bis 48 m tief, dort ist man nicht durchgefallen
+	var ap := avatar.global_position
+	if ap.y > minf(-25.0, Terrain.height(ap.x, ap.z) - 20.0):
 		return
 	var pose := nearest_road_pose(Vector3(clampf(avatar.global_position.x, Terrain.X0, Terrain.X1), 0, clampf(avatar.global_position.z, Terrain.Z0, Terrain.Z1)))
 	if riding:

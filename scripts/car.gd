@@ -395,10 +395,23 @@ func _build_body() -> void:
 		_mat_police_blue.emission_energy_multiplier = 5.0
 
 	# Kollisionsform der Karosserie
+	# Ein Kasten, dessen untere Kanten vorne und hinten abgeschrägt sind (wie eine Kufe).
+	# Mit scharfen Kanten blieb die Front bei hohem Tempo an Kanten im Boden hängen (z. B. auf
+	# halber Höhe einer Brückenauffahrt) und das Auto prallte zurück; so gleitet es darüber.
 	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
 	var body_h := clampf(_height - 0.35 * sc, 0.6, 1.6)
-	shape.size = Vector3(_hw * 2.0, body_h, _hl * 2.0)
+	var y0 := -body_h * 0.5
+	var y1 := body_h * 0.5
+	var bl := minf(0.6, _hl * 0.3)     # so lang ist die Schräge
+	var bh := minf(0.3, body_h * 0.4)  # so hoch ist die Schräge
+	var pts := PackedVector3Array()
+	for x in [-_hw, _hw]:
+		for z in [-1.0, 1.0]:
+			pts.append(Vector3(x, y1, z * _hl))
+			pts.append(Vector3(x, y0 + bh, z * _hl))
+			pts.append(Vector3(x, y0, z * (_hl - bl)))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
 	cs.shape = shape
 	cs.position = Vector3(0, 0.3 * sc + body_h * 0.4, 0)
 	add_child(cs)

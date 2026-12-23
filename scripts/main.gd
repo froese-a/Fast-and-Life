@@ -180,6 +180,7 @@ func _ready() -> void:
 	nav.player = car
 	add_child(nav)
 	add_child(crime)
+	traffic.wreck_handler = crime.add_wreck
 	boats = Boats.new()
 	boats.main = self
 	boats.crime = crime

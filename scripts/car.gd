@@ -907,10 +907,28 @@ func _on_hit(_body: Node) -> void:
 			rammed.emit(_body, closing * 3.6)
 	# Verkehrsautos fliegen bei einem kräftigen Stoß weg
 	if is_player and _body is Traffic.TrafficCar and _prev_vel.length() > 5.0:
-		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel)
+		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel, Tuning.ram_factor(tune))
+	# Geparkte Autos auch (sie stehen sonst fest wie eine Mauer)
+	elif is_player and _body is Car and (_body as Car).freeze and not (_body as Car).is_player \
+			and _prev_vel.length() > 5.0:
+		(_body as Car).bounce(_prev_vel, Tuning.ram_factor(tune))
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
 		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune))
+
+
+## Geparktes Auto wird angefahren: es wird beweglich und fliegt weg (wie ein Verkehrsauto).
+## Es bleibt ein geparktes Auto, das man danach noch knacken kann.
+func bounce(push: Vector3, strength := 1.0) -> void:
+	freeze = false
+	set_idle(true)
+	brake = 6.0
+	var fl := Vector3(push.x, 0, push.z)
+	var pw := clampf(fl.length(), 4.0, 40.0) * strength
+	linear_velocity = fl.normalized() * pw * 0.7 + Vector3.UP * clampf(pw * 0.18, 1.5, 6.0 * strength)
+	angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2.5, 2.5), randf_range(-1, 1)) * clampf(pw / 12.0, 0.3, 1.6 * strength)
+	set_meta("bumped", Time.get_ticks_msec())
+	take_damage(clampf(pw * 0.6, 3.0, 20.0))
 
 
 func take_damage(add: float) -> void:

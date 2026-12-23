@@ -30,7 +30,7 @@ var _sel_radius := 14.0
 var _has_sel := false
 
 const KIND_TEXT := {
-	"exchange": "Börse und Bank", "garage": "Tuning, Lack und Reparatur", "police": "Polizei",
+	"exchange": "Börse und Bank", "garage": "Tuning, Lack und Reparatur", "paint": "Lackiererei: neuer Lack bei Polizeijagd", "police": "Polizei",
 	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Dein Autohaus",
 	"dealer": "Autohaus: Neuwagen", "hotel": "Hotel", "office": "Bürogebäude",
 	"parking": "Parkplatz", "park": "Park",

@@ -76,6 +76,7 @@ const LANDMARKS := [
 	["police", "Polizeipräsidium", "police"],
 	["fence", "Rusty Joe's Schrottplatz (Hehler)", "fence"],
 	["clothes", "Neon Threads (Kleiderladen)", "clothes"],
+	["paint", "Blitzlack (Lackiererei)", "paint"],
 ]
 const NAME_A := ["Golden", "Silver", "Neon", "Desert", "Lucky", "Royal", "Sunset", "Crystal", "Cactus",
 	"Coyote", "Diamond", "Velvet", "Starlight", "Copper", "Flamingo", "Comet", "Mesa", "Oasis", "Canyon", "Jackpot"]
@@ -1186,7 +1187,10 @@ func _assign_landmarks() -> void:
 			for o in taken:
 				if o.distance_to(c) < 170.0:
 					ok = false
-			if lm[2] in ["garage", "fence", "clothes", "home"] and b.height > 45.0:
+			if lm[2] in ["garage", "fence", "clothes", "home", "paint"] and b.height > 45.0:
+				ok = false
+			# In die Lackiererei fährt man auf der Flucht: die Lichtsäule muss an der Straße stehen
+			if ok and lm[2] == "paint" and road_dist(entrance_spot(b)) > ROAD_W * 0.5 + 2.0:
 				ok = false
 			if not ok:
 				continue

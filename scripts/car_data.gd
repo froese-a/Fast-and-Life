@@ -736,3 +736,37 @@ static func offroad_label(id: String) -> String:
 static func full_name(id: String) -> String:
 	var m := get_model(id)
 	return "%s %s" % [m.brand, m.name]
+
+
+## Jeeps und Pickups bekommen je nach Seltenheit mehr Anbauteile (größere Reifen,
+## Kotflügelverbreiterungen, Seilwinden-Stoßstange usw.), siehe Car._build_offroad_style
+static func is_offroad_style(id: String) -> bool:
+	var m := get_model(id)
+	if m.get("bike", false) or m.mesh == "concept":
+		return false
+	return m.has("pickup") or float(m.get("offroad", 0.0)) >= 0.8
+
+
+## Ausstattung nach Stufe: 0 = gewöhnlich ... 4 = legendär
+static func offroad_style(id: String) -> Dictionary:
+	if not is_offroad_style(id):
+		return {}
+	var m := get_model(id)
+	var t: int = m.rarity
+	var terrain := float(m.get("offroad", 0.0)) >= 0.8
+	return {
+		"tier": t,
+		"pickup": m.has("pickup"),
+		"tire": ([1.0, 1.06, 1.12, 1.18, 1.24][t]) if terrain else 1.0,
+		"flares": terrain and t >= 1,
+		"steps": t >= 1,
+		"winch": terrain and t >= 2,
+		"skid": terrain and t >= 2,
+		"rear_bumper": t >= 1,
+		"sport_bar": m.has("pickup") and t >= 2,
+		"dark_rims": t >= 3,
+		"black_roof": t >= 3 and not m.has("pickup"),
+		"hood_vent": t >= 3,
+		"drl": t >= 4,
+		"roof_markers": t >= 4,
+	}

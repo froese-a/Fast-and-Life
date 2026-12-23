@@ -35,7 +35,7 @@ const DAILY := [
 	["clean_km", "drive", "Fahre %s km am Stück ohne Unfall", 2, 4, 1, 300, "car"],
 	["refuel", "drive", "Tanke %s Liter", 20, 60, 5, 12, "fuel"],
 	["places", "drive", "Besuche %s verschiedene Orte (Banner auf der Karte)", 3, 6, 1, 150, "map"],
-	["stvo_km", "stvo", "Fahre %s km am Stück im StVO-Modus ohne Strafe", 2, 5, 1, 300, "stvo"],
+	["stvo_km", "stvo", "Fahre %s km am Stück in der Stadt im StVO-Modus ohne Strafe", 2, 5, 1, 300, "stvo"],
 	["fence", "crime", "Verkaufe %s geklaute Autos beim Hehler", 1, 3, 1, 650, "fence"],
 	["steal", "crime", "Knacke oder klaue %s Autos", 2, 4, 1, 300, "steal"],
 	["escape", "crime", "Hänge die Polizei %s mal ab", 1, 2, 1, 950, "wanted"],
@@ -86,7 +86,7 @@ const STORY := [
 		"desc": "Hol den Fahrgast ab und bring ihn ins Golden Dune Casino. Jeder Unfall kostet Trinkgeld.",
 		"at": ["node", 9, 2], "to": ["building", "casino"], "reward": {"money": 1000, "paint": "pearl"}},
 	{"id": "s_school", "title": "Fahrschule", "giver": "Fahrschule Desert Drive", "type": "stvo", "icon": "stvo",
-		"desc": "Fahr im StVO-Modus zum Ziel. Ein einziger Fehler und die Prüfung ist vorbei.",
+		"desc": "Fahr im StVO-Modus durch die Stadt zum Ziel. Ein einziger Fehler oder die Stadt verlassen und die Prüfung ist vorbei.",
 		"at": ["node", 2, 6], "to": ["building", "bank"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
 	{"id": "s_order", "title": "Bestellung für Rusty Joe", "giver": "Rusty Joe", "type": "theft", "icon": "steal",
 		"desc": "Rusty Joe will ein seltenes Auto (Selten oder besser). Knacken, Polizei abhängen, abliefern.",
@@ -668,7 +668,8 @@ func _track(delta: float) -> void:
 			_add("bike_km", d / 1000.0)
 		_clean_run += d
 		_set_max("clean_km", floorf(_clean_run / 100.0) / 10.0)
-		if save.stvo_on:
+		# StVO zählt nur in der Stadt (auf der Rennstrecke gelten keine Regeln)
+		if save.stvo_on and _in_city_streets(p):
 			_stvo_run += d
 			_set_max("stvo_km", floorf(_stvo_run / 100.0) / 10.0)
 		if car.reverse_mode and car.speed_kmh < -1.0:
@@ -861,6 +862,11 @@ func _on_knocked(_pos: Vector3, speed_kmh: float) -> void:
 			_fail()
 
 
+## In der Stadt auf normalen Straßen (nicht auf der Rennstrecke)
+func _in_city_streets(p: Vector3) -> bool:
+	return main.city.in_city(p) and not main.track.is_on_road(p)
+
+
 func _on_fined(_text: String, amount: int, _points: int) -> void:
 	if amount <= 0:
 		return
@@ -958,6 +964,15 @@ func _update_active(delta: float) -> void:
 	var car: Car = main.car
 	match String(active.type):
 		"courier", "stvo":
+			# Fahrschule: nur in der Stadt, wer sie verlässt, fällt durch
+			if String(active.type) == "stvo":
+				if _in_city_streets(p):
+					_off_ride = 0.0
+				else:
+					_off_ride += delta
+					if _off_ride > 5.0:
+						_fail()
+						return
 			var ok_vehicle: bool = not active.get("bike", false) or (car.is_bike and not main.on_foot and main.riding == null)
 			if _arrived(p, active.dest) and ok_vehicle:
 				_complete()

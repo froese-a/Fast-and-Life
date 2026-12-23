@@ -254,7 +254,7 @@ func _ready() -> void:
 	packs.player = avatar
 	packs.collected.connect(_on_pack_collected)
 	hud.set_repair_packs(save.repair_packs)
-	# Nitro-Flaschen in der Stadt und auf der Rennstrecke
+	# Nitro-Flaschen in der Stadt
 	nitros = Nitros.new()
 	nitros.name = "Nitros"
 	add_child(nitros)

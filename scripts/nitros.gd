@@ -1,6 +1,7 @@
 class_name Nitros
 extends Node3D
-## Nitro-Flaschen zum Einsammeln: verstreut auf den Straßen der Stadt und auf der Rennstrecke.
+## Nitro-Flaschen zum Einsammeln: verstreut auf den Straßen der Stadt.
+## Auf der Rennstrecke liegen keine, gesammelte Flaschen darf man im Rennen aber zünden.
 ## Wer mit dem Auto oder Motorrad darüberfährt, hat eine Flasche mehr im Vorrat (höchstens MAX).
 ## Gezündet wird mit der Leertaste (siehe Car.use_nitro).
 
@@ -10,10 +11,9 @@ signal full          ## Vorrat ist voll, die Flasche bleibt liegen
 const MAX := 3                    ## so viele Flaschen passen in den Vorrat
 const CITY_COUNT := 20            ## so viele liegen gleichzeitig in der Stadt
 const CITY_COUNT_SMALL := 8       ## kleine Karte
-const TRACK_COUNT := 6            ## feste Plätze auf der Rennstrecke
-const CITY_RESPAWN := 40.0        ## Sekunden, bis woanders in der Stadt eine neue liegt
-const TRACK_RESPAWN := 20.0       ## Sekunden, bis sie auf der Rennstrecke wieder da ist
+const RESPAWN := 40.0        ## Sekunden, bis woanders in der Stadt eine neue liegt
 const PICKUP_DIST := 2.8
+const TRACK_GAP := 25.0           ## so weit bleiben Flaschen von der Mitte der Rennstrecke weg
 const MIN_GAP := 70.0             ## Mindestabstand zwischen zwei Flaschen in der Stadt
 const COLOR := Color(0.15, 0.6, 1.0)
 
@@ -21,7 +21,7 @@ var city: City
 var track: Track
 var player: Node3D
 var count := 0                    ## Flaschen im Vorrat (vom Spiel gesetzt)
-## Je Flasche {node, pos, track (bool), wait (Sekunden bis zum Wiederkommen, 0 = liegt da)}
+## Je Flasche {node, pos, wait (Sekunden bis zum Wiederkommen, 0 = liegt da)}
 var bottles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _spin := 0.0
@@ -36,28 +36,20 @@ static func city_count() -> int:
 	return CITY_COUNT_SMALL if Gfx.small_map else CITY_COUNT
 
 
-static func track_count() -> int:
-	return TRACK_COUNT if Gfx.has_track else 0
-
-
 func setup(c: City, t: Track) -> void:
 	city = c
 	track = t
 	_rng.randomize()
 	_build_parts()
-	for i in track_count():
-		var s := track.sample(track.length * (i + 0.5) / TRACK_COUNT)
-		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
-		_add(s.pos + right * (3.0 if i % 2 == 0 else -3.0), true)
 	for i in city_count():
-		_add(_city_spot(), false)
+		_add(_city_spot())
 
 
-func _add(pos: Vector3, on_track: bool) -> void:
+func _add(pos: Vector3) -> void:
 	var n := _make_bottle()
 	add_child(n)
 	n.position = pos
-	bottles.append({"node": n, "pos": pos, "track": on_track, "wait": 0.0})
+	bottles.append({"node": n, "pos": pos, "wait": 0.0})
 
 
 ## Freie Stelle auf einer Fahrspur, nicht zu nah an anderen Flaschen oder am Spieler
@@ -67,6 +59,9 @@ func _city_spot() -> Vector3:
 	for attempt in 12:
 		var p := Vector3(b.position.x + _rng.randf() * b.size.x, 0.0, b.position.y + _rng.randf() * b.size.y)
 		pos = city.nearest_road_pose(p).pos
+		# Der Zubringer führt bis an die Rennstrecke, dort soll keine liegen
+		if Gfx.has_track and track.distance_to_center(pos) < TRACK_GAP:
+			continue
 		if player != null and player.global_position.distance_to(pos) < MIN_GAP:
 			continue
 		if bottles.all(func(o): return o.wait > 0.0 or pos.distance_to(o.pos) > MIN_GAP):
@@ -87,8 +82,7 @@ func _process(delta: float) -> void:
 			b.wait -= delta
 			if b.wait <= 0.0:
 				b.wait = 0.0
-				if not b.track:
-					b.pos = _city_spot()
+				b.pos = _city_spot()
 				n.position = b.pos
 				n.visible = true
 			continue
@@ -104,7 +98,7 @@ func _process(delta: float) -> void:
 				_full_wait = 6.0
 				full.emit()
 			continue
-		b.wait = TRACK_RESPAWN if b.track else CITY_RESPAWN
+		b.wait = RESPAWN
 		n.visible = false
 		collected.emit()
 

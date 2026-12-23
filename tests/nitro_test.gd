@@ -49,15 +49,16 @@ func _process(_d: float) -> bool:
 	match frame:
 		5:
 			main.hud._help.visible = false
-			_check(ni.bottles.size() == Nitros.city_count() + Nitros.track_count(), "Anzahl Flaschen: %d" % ni.bottles.size())
+			_check(ni.bottles.size() == Nitros.city_count(), "Anzahl Flaschen: %d" % ni.bottles.size())
 			for b in ni.bottles:
 				_check(main.is_on_road(b.pos), "Flasche liegt neben der Straße: %s" % b.pos)
+				_check(main.track.distance_to_center(b.pos) >= Nitros.TRACK_GAP, "Flasche auf der Rennstrecke: %s" % b.pos)
 			_press(true)       # ohne Vorrat passiert nichts
 		8:
 			_press(false)
 			_check(car.nitro_left == 0.0, "Nitro ohne Flasche gezündet")
 			# Mit hohem Tempo über eine Flasche: ein Bild davor, ein Bild dahinter
-			bottle = ni.bottles.filter(func(b): return not b.track)[0]
+			bottle = ni.bottles[0]
 			var pose: Dictionary = main.city.nearest_road_pose(bottle.pos)
 			car.place_at(bottle.pos - pose.dir * 9.0, pose.dir)
 		12:
@@ -117,6 +118,18 @@ func _process(_d: float) -> bool:
 		905:
 			_check(main.save.nitros == 0, "Zu Fuß eingesammelt")
 			_check(not main.hud._nitro_bar.visible, "Nitro-Anzeige zu Fuß sichtbar")
+			main._enter_own_car()
+			main.save.money = 5000
+			main._set_nitros(1)
+			main._start_race(1)
+			_check(main.race.is_active(), "Rennen startet nicht")
+		1450:
+			# Im Rennen darf man gesammelte Flaschen zünden
+			_check(main.race.state == Race.State.RUNNING, "Rennen läuft nicht")
+			_press(true)
+		1453:
+			_press(false)
+			_check(main.save.nitros == 0 and main.car.nitro_left > 0.0, "Nitro geht im Rennen nicht")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()
 	return false

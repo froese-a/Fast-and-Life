@@ -76,9 +76,9 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
 
 **Nitro zum Einsammeln (neu):**
-- **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt und auf der Rennstrecke, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 3 passen in den Vorrat.
-- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Geht auch im Rennen.
-- Auf der Rennstrecke kommt eine Flasche nach 20 Sekunden an derselben Stelle wieder, in der Stadt nach 40 Sekunden an einer anderen.
+- **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 3 passen in den Vorrat.
+- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Eine eingesammelte Flasche kommt nach 40 Sekunden an einer anderen Stelle wieder.
+- Auf der Rennstrecke liegen keine Flaschen. Gesammelte darfst du im Rennen aber zünden, auch auf der Karte „Nur Rennstrecke“.
 
 **Missionen und Tagesaufgaben (neu):**
 - **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.

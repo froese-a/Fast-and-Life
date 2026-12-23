@@ -3,14 +3,14 @@ extends RefCounted
 ## Spielstand: Geld, gekaufte Autos, aktuelles Auto, Bestzeit.
 ## Wird lokal gespeichert (im Browser im Speicher der Webseite).
 
-const PATH := "user://fast_and_life.cfg"
+static var path := "user://fast_and_life.cfg"   ## Tests nehmen eine eigene Datei
 const START_MONEY := 3000
 
 ## Für automatische Tests: nichts laden und nichts speichern
 static var disabled := false
 
 ## Im Browser: Ist das Spiel in mehreren Tabs offen, speichert jeder Tab alle paar Sekunden
-## seinen eigenen Stand und überschreibt den der anderen (so gingen z. B. gekaufte Aktien
+## seinen eigenen Stand und überschreibt den der anderen (so gingen z. B. gekaufte Autos
 ## verloren). Deshalb speichert nur der zuletzt geöffnete Tab. Der Tab merkt sich das über
 ## localStorage, das alle Tabs gemeinsam sehen.
 const TAB_KEY := "fast_and_life_tab"
@@ -35,9 +35,8 @@ var fines_total := 0            ## Summe aller Bußgelder
 var tuning := {}                ## Auto-ID -> {engine, brakes, tires, suspension, weight, color}
 var damage := {}                ## Auto-ID -> Schaden 0..100
 var garage_slots := 4           ## Stellplätze im eigenen Autohaus
-var shares := {}                ## Aktie -> Anzahl
-var stock_prices := {}          ## Aktie -> [Kursverlauf]
 var savings := 0.0              ## Sparkonto
+var stock_payout := 0           ## beim Laden für alte Aktien gutgeschrieben (nur für den Hinweis)
 var cars_stolen := 0
 var repair_packs := 0           ## gefundene Reparaturpakete
 var nitros := 0                 ## Nitro-Flaschen im Vorrat
@@ -69,7 +68,7 @@ func load_game() -> void:
 		return
 	claim_tab()
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	if cfg.load(path) != OK:
 		return
 	money = cfg.get_value("player", "money", START_MONEY)
 	owned = cfg.get_value("player", "owned", ["pico"])
@@ -83,8 +82,6 @@ func load_game() -> void:
 	tuning = cfg.get_value("cars", "tuning", {})
 	damage = cfg.get_value("cars", "damage", {})
 	garage_slots = cfg.get_value("cars", "garage_slots", 4)
-	shares = cfg.get_value("bank", "shares", {})
-	stock_prices = cfg.get_value("bank", "prices", {})
 	savings = cfg.get_value("bank", "savings", 0.0)
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
 	fuel = cfg.get_value("cars", "fuel", {})
@@ -98,6 +95,22 @@ func load_game() -> void:
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
 		current = owned[0] if not owned.is_empty() else "pico"
+	# Die Börse gibt es nicht mehr: alte Aktien einmalig als Geld gutschreiben. Gleich speichern,
+	# dann stehen sie nicht mehr im Spielstand und werden nicht doppelt ausgezahlt.
+	stock_payout = _stock_value(cfg.get_value("bank", "shares", {}), cfg.get_value("bank", "prices", {}))
+	if stock_payout > 0:
+		money += stock_payout
+		save_game()
+
+
+## Wert der Aktien aus einem alten Spielstand zum letzten Kurs, ohne Gebühr.
+## shares: Aktie -> [Anzahl, Kaufpreis], prices: Aktie -> [Kursverlauf]. Fehlt der Kurs, zählt der Kaufpreis.
+static func _stock_value(shares: Dictionary, prices: Dictionary) -> int:
+	var sum := 0.0
+	for sym in shares:
+		var history: Array = prices.get(sym, [])
+		sum += float(shares[sym][0]) * float(history[-1]) if not history.is_empty() else float(shares[sym][1])
+	return int(round(sum))
 
 
 func save_game() -> void:
@@ -119,8 +132,6 @@ func save_game() -> void:
 	cfg.set_value("cars", "tuning", tuning)
 	cfg.set_value("cars", "damage", damage)
 	cfg.set_value("cars", "garage_slots", garage_slots)
-	cfg.set_value("bank", "shares", shares)
-	cfg.set_value("bank", "prices", stock_prices)
 	cfg.set_value("bank", "savings", savings)
 	cfg.set_value("player", "cars_stolen", cars_stolen)
 	cfg.set_value("cars", "fuel", fuel)
@@ -130,7 +141,7 @@ func save_game() -> void:
 	cfg.set_value("player", "skills", skills)
 	cfg.set_value("quests", "data", quests)
 	cfg.set_value("hangar", "data", hangar)
-	cfg.save(PATH)
+	cfg.save(path)
 
 
 ## Tuning eines Autos (mit Standardwerten)
@@ -149,3 +160,8 @@ static func fmt_money(v: int) -> String:
 		out = "." + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if v < 0 else "") + s + out + " $"
+
+
+## Kommazahl auf Deutsch: 12.5 -> "12,50"
+static func fmt_decimal(v: float, digits := 2) -> String:
+	return (("%." + str(digits) + "f") % v).replace(".", ",")

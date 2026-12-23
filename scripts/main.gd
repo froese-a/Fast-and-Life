@@ -34,7 +34,7 @@ var person_health := 100.0
 var _hurt_cooldown := 0.0
 const PERSON_REGEN := 1.5          ## Lebenspunkte pro Sekunde, wenn man eine Weile nicht verletzt wurde
 const SAFE_EXIT_KMH := 15.0        ## bis zu diesem Tempo landet man unverletzt
-var market: Market
+var bank: Bank
 var walker: Walker
 var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
 var on_foot := false
@@ -51,7 +51,7 @@ var _menu_t := 0.0
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
-var exchange_ui: ExchangeUI
+var bank_ui: BankUI
 var clothes_ui: ClothesUI
 var casino_ui: CasinoUI
 var poker_ui: PokerUI
@@ -196,10 +196,9 @@ func _ready() -> void:
 	add_child(theft)
 	theft.setup(self)
 	hangar.setup(self)
-	market = Market.new()
-	market.save = save
-	market.news.connect(_on_market_news)
-	add_child(market)
+	bank = Bank.new()
+	bank.save = save
+	add_child(bank)
 
 	# Tankstellen: an der Rennstrecke, am Zubringer und am Westrand der Stadt
 	fuel = FuelStations.new()
@@ -249,7 +248,7 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
+		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
@@ -645,7 +644,7 @@ func _process(_delta: float) -> void:
 			_near_building = _beacon_building(p)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes", "hangar"] and not busy:
+			if kind in ["dealer", "garage", "home", "bank", "casino", "clothes", "hangar"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
@@ -662,9 +661,9 @@ func _process(_delta: float) -> void:
 			if not _giver.is_empty():
 				_zone = "mission"
 	if _zone == "fuel":
-		var ppl := FuelStations.price_per_liter(market)
+		var ppl := FuelStations.PRICE_PER_LITER
 		var need := car.fuel_capacity - car.fuel
-		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
+		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [SaveGame.fmt_decimal(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		var bike := CarData.is_bike(sid)
@@ -687,8 +686,8 @@ func _process(_delta: float) -> void:
 			_open_garage()
 		elif _zone == "home":
 			_enter_interior("home")
-		elif _zone == "exchange":
-			_open_exchange()
+		elif _zone == "bank":
+			_open_bank()
 		elif _zone == "clothes":
 			_open_clothes()
 		elif _zone == "casino":
@@ -706,7 +705,6 @@ func _process(_delta: float) -> void:
 			var pay := crime.sell_to_fence()
 			save.money += pay
 			save.cars_stolen += 1
-			market.game_event("car_stolen")
 			save.save_game()
 			hud.set_money(save.money)
 		else:
@@ -921,9 +919,9 @@ func _to_foot() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
-	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
+	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Geschlossen, solange die Polizei dich sucht"
-	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
+	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
@@ -934,8 +932,8 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Deine Sammlung  ·  %d/%d Stellplätze" % [save.owned.size(), save.garage_slots]
 		"dealer":
 			return "Neuwagen kaufen und ansehen"
-		"exchange":
-			return "Börse und Bank  ·  Aktien und Sparkonto"
+		"bank":
+			return "Bank  ·  Sparkonto mit Zinsen"
 		"garage":
 			return "Tuning, Lack und Reparatur"
 		"police":
@@ -1060,7 +1058,6 @@ func _on_race_finished(place: int, prize: int) -> void:
 	save.money += prize
 	if place == 1:
 		save.races_won += 1
-		market.game_event("race_won")
 	save.save_game()
 	hud.set_money(save.money)
 
@@ -1092,7 +1089,6 @@ func _on_buy(id: String) -> void:
 	save.money -= price
 	Rewards.use_coupon(save, "dealer")
 	save.owned.append(id)
-	market.game_event("car_bought")
 	hud.set_money(save.money)
 	_on_select(id)
 
@@ -1171,7 +1167,7 @@ func _fmt(t: float) -> String:
 	return "%d:%05.2f" % [m, s]
 
 
-# ---------------------------------------------------------------- Eigenes Autohaus und Börse
+# ---------------------------------------------------------------- Eigenes Autohaus und Bank
 
 func _building_pos(kind: String) -> Vector3:
 	for b in city.buildings:
@@ -1201,15 +1197,15 @@ func _close_home() -> void:
 	car.controls_enabled = true
 
 
-func _open_exchange() -> void:
+func _open_bank() -> void:
 	car.controls_enabled = false
 	hud.set_banner("")
-	exchange_ui = ExchangeUI.new()
-	exchange_ui.save = save
-	exchange_ui.market = market
-	exchange_ui.changed.connect(func(): hud.set_money(save.money))
-	exchange_ui.closed.connect(_close_exchange)
-	add_child(exchange_ui)
+	bank_ui = BankUI.new()
+	bank_ui.save = save
+	bank_ui.bank = bank
+	bank_ui.changed.connect(func(): hud.set_money(save.money))
+	bank_ui.closed.connect(_close_bank)
+	add_child(bank_ui)
 	hud.visible = false
 
 
@@ -1236,10 +1232,10 @@ func _close_clothes() -> void:
 	car.controls_enabled = true
 
 
-func _close_exchange() -> void:
-	if exchange_ui:
-		exchange_ui.queue_free()
-		exchange_ui = null
+func _close_bank() -> void:
+	if bank_ui:
+		bank_ui.queue_free()
+		bank_ui = null
 	hud.visible = true
 	car.controls_enabled = true
 
@@ -1264,16 +1260,10 @@ func _close_casino() -> void:
 	car.controls_enabled = true
 
 
-func _on_market_news(text: String, col: Color) -> void:
-	hud.set_money(save.money)
-	# Börsennachrichten kommen aufs Handy statt als Einblendung
-	hud.phone.add_news(text, col)
-
-
 # ---------------------------------------------------------------- Benzin
 
 func _refuel() -> void:
-	var ppl := FuelStations.price_per_liter(market)
+	var ppl := FuelStations.PRICE_PER_LITER
 	var need := car.fuel_capacity - car.fuel
 	var liters := minf(need, float(save.money) / ppl)
 	if liters < 0.5:
@@ -1424,6 +1414,13 @@ func _start_practice() -> void:
 	hud.show_toast("StVO Practice: Tempolimits, Ampeln und Blinker beachten!", 4.0, Color(1, 0.85, 0.3))
 
 
+## Einmaliger Hinweis nach dem Laden eines alten Spielstands mit Aktien
+func _show_stock_payout() -> void:
+	if save.stock_payout > 0:
+		hud.show_toast("Die Börse hat geschlossen. Für deine Aktien bekommst du %s." % SaveGame.fmt_money(save.stock_payout), 8.0, Color(0.5, 1, 0.55))
+		save.stock_payout = 0
+
+
 func _close_start_menu(show_help: bool) -> void:
 	_close_pause_question()
 	get_tree().paused = false
@@ -1444,6 +1441,7 @@ func _close_start_menu(show_help: bool) -> void:
 	hud.apply_steer_mode()
 	car.controls_enabled = true
 	hud._help.visible = show_help
+	_show_stock_payout()
 
 
 func _on_pack_collected() -> void:
@@ -1581,7 +1579,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
@@ -2120,7 +2118,6 @@ func _carjack(tc: Node3D) -> void:
 	crime.parked.append(c)
 	crime.steal(c, true)
 	crime.set_wanted(2)
-	market.game_event("car_stolen")
 
 
 func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:

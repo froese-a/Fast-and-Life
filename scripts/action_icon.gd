@@ -168,10 +168,13 @@ func _draw() -> void:
 			_rect(44, 60, 56, 80, hole)
 			_rect(31, 54, 40, 63, hole)
 			_rect(60, 54, 69, 63, hole)
-		"exchange":
-			_line([Vector2(22, 22), Vector2(22, 78), Vector2(80, 78)], 4.5)
-			_line([Vector2(30, 66), Vector2(43, 52), Vector2(53, 60), Vector2(70, 38)], 6)
-			_poly([Vector2(62, 34), Vector2(78, 28), Vector2(76, 45)])
+		"bank":
+			# Bankgebäude mit Säulen
+			_poly([Vector2(16, 42), Vector2(50, 20), Vector2(84, 42)])
+			_circle(50, 34, 4, hole)
+			for x in [24.0, 40.0, 54.0, 70.0]:
+				_rect(x, 46, x + 7, 69)
+			_rect(18, 72, 82, 80)
 		"casino", "poker":
 			# Spielchip
 			_circle(50, 50, 30)

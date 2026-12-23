@@ -47,6 +47,7 @@ signal explode
 var exploded := false
 var _smoke: Array[CPUParticles3D] = []
 var _last_gas_input := 0.0
+var engine_load := 0.0         ## 0..1: wie stark der Motor gerade zieht, auch rückwärts (für den Motorklang)
 var _scale := 1.0
 var _height := 1.4
 var _police_red: MeshInstance3D
@@ -967,6 +968,17 @@ static func _soft_puff() -> GradientTexture2D:
 	return _soft_tex
 
 
+## Wie stark die Reifen gerade quietschen (0..1): Rutschen, Handbremse oder Durchdrehen
+func skid_level() -> float:
+	if rear_wheels.is_empty() or not rear_wheels[0].is_in_contact():
+		return 0.0
+	var spd := linear_velocity.length()
+	if spd < 4.0:
+		return 0.7 if _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0 else 0.0
+	var side := absf(linear_velocity.dot(global_basis.x))
+	return clampf(maxf((side - 2.5) / 5.0, 0.6 if _handbrake_now and controls_enabled else 0.0), 0.0, 1.0)
+
+
 func _update_smoke() -> void:
 	if _smoke.is_empty():
 		return
@@ -1013,6 +1025,7 @@ func _physics_process(delta: float) -> void:
 		_stop_hold_time = 0.0
 	else:
 		_update_reverse_logic(gas, brake_in, absf(v_fwd))
+	engine_load = brake_in if reverse_mode else gas
 
 	# --- Antrieb und Bremse ---
 	var drive := 0.0
@@ -1109,10 +1122,28 @@ func _on_hit(_body: Node) -> void:
 			rammed.emit(_body, closing * 3.6)
 	# Verkehrsautos fliegen bei einem kräftigen Stoß weg
 	if is_player and _body is Traffic.TrafficCar and _prev_vel.length() > 5.0:
-		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel)
+		(_body as Traffic.TrafficCar).traffic.knock(_body, _prev_vel, Tuning.ram_factor(tune))
+	# Geparkte Autos auch (sie stehen sonst fest wie eine Mauer)
+	elif is_player and _body is Car and (_body as Car).freeze and not (_body as Car).is_player \
+			and _prev_vel.length() > 5.0:
+		(_body as Car).bounce(_prev_vel, Tuning.ram_factor(tune))
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
 		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune))
+
+
+## Geparktes Auto wird angefahren: es wird beweglich und fliegt weg (wie ein Verkehrsauto).
+## Es bleibt ein geparktes Auto, das man danach noch knacken kann.
+func bounce(push: Vector3, strength := 1.0) -> void:
+	freeze = false
+	set_idle(true)
+	brake = 6.0
+	var fl := Vector3(push.x, 0, push.z)
+	var pw := clampf(fl.length(), 4.0, 40.0) * strength
+	linear_velocity = fl.normalized() * pw * 0.7 + Vector3.UP * clampf(pw * 0.18, 1.5, 6.0 * strength)
+	angular_velocity = Vector3(randf_range(-1, 1), randf_range(-2.5, 2.5), randf_range(-1, 1)) * clampf(pw / 12.0, 0.3, 1.6 * strength)
+	set_meta("bumped", Time.get_ticks_msec())
+	take_damage(clampf(pw * 0.6, 3.0, 20.0))
 
 
 func take_damage(add: float) -> void:

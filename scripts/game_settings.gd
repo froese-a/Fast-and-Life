@@ -23,6 +23,8 @@ static var cam_dist := 1.0             ## Kameraabstand (Faktor 0.7 .. 1.6)
 static var shirt := 0                  ## Farbe der Figur
 static var time_of_day := 1            ## Tageszeit: 0 = morgens, 1 = mittags, 2 = nachts
 static var headlight := 1.0            ## Helligkeit der Autoscheinwerfer (Faktor 0.25 .. 2.0)
+static var music_volume := 0.7         ## Musik 0 (aus) .. 1
+static var fx_volume := 0.8            ## Motoren und Geräusche 0 (aus) .. 1
 static var show_nav_line := true       ## Navi-Linie auf der Straße (Minikarte und Karte zeigen die Route immer)
 
 
@@ -41,6 +43,8 @@ static func load_settings() -> void:
 	headlight = clampf(cfg.get_value("car", "headlight", 1.0), 0.25, 2.0)
 	cam_angle = clampf(cfg.get_value("camera", "angle", 0.0), 0.0, 1.0)
 	cam_dist = clampf(cfg.get_value("camera", "dist", 1.0), 0.7, 1.6)
+	music_volume = clampf(cfg.get_value("sound", "music", 0.7), 0.0, 1.0)
+	fx_volume = clampf(cfg.get_value("sound", "fx", 0.8), 0.0, 1.0)
 	time_of_day = clampi(cfg.get_value("world", "time_of_day", 1), 0, 2)
 
 
@@ -58,6 +62,8 @@ static func save_settings() -> void:
 	cfg.set_value("camera", "angle", cam_angle)
 	cfg.set_value("camera", "dist", cam_dist)
 	cfg.set_value("world", "time_of_day", time_of_day)
+	cfg.set_value("sound", "music", music_volume)
+	cfg.set_value("sound", "fx", fx_volume)
 	cfg.save(PATH)
 
 

@@ -3,7 +3,7 @@ extends Node3D
 ## Autodiebstahl, Polizei und Hehler.
 ## - Geparkte Autos in der Stadt lassen sich knacken (Minispiel).
 ## - Teure Autos haben eine Alarmanlage, manchmal sieht ein Zeuge zu: Fahndung!
-## - Fahndungsstufe 1 bis 5: mehr Streifenwagen, je länger die Flucht dauert, bei 5 der Polizei-Heli.
+## - Fahndungsstufe 1 bis 5: mehr Streifenwagen, je länger die Flucht dauert, jede Stufe ein Wagen mehr.
 ## - Abhängen: eine Weile außer Reichweite bleiben. Erwischt: Auto weg, Strafe.
 ## - Beim Hehler (Schrottplatz) gibt es Geld für das geklaute Auto.
 ## Comic-haft: keine Gewalt gegen Personen.
@@ -22,9 +22,7 @@ var nav: Navigation
 var parked: Array = []          # geparkte Autos (Car, eingefroren)
 var cops: Array = []            # Streifenwagen
 const MAX_STARS := 5
-const MAX_COPS := 4
 var wanted := 0                 # Fahndungsstufe 0..5
-var heli: PoliceHeli
 var stolen_car: Car             # aktuell gefahrenes geklautes Auto
 var own_car: Car                # eigenes Auto, steht solange geparkt
 
@@ -54,10 +52,6 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	heli = PoliceHeli.new()
-	heli.main = main
-	heli.crime = self
-	add_child(heli)
 	# Parkplätze gut gefüllt: zufällige Stellplätze belegen
 	var slots := city.parking_slots.duplicate()
 	for k in range(slots.size() - 1, 0, -1):
@@ -83,6 +77,7 @@ func _process(delta: float) -> void:
 	_show_timer = 0.25
 	var p: Vector3 = main.avatar.global_position
 	var simple_from := CarLod.distance(18.0, 35.0, 60.0)
+	_clear_old_wrecks(p)
 	for c in parked:
 		if is_instance_valid(c):
 			var d: float = c.global_position.distance_to(p)
@@ -94,6 +89,43 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- Geparkte Autos
+
+const WRECK_KEEP_MS := 20000     ## so lange bleibt ein angefahrenes Auto mindestens liegen
+const WRECK_FAR := 160.0         ## danach verschwindet es, sobald man so weit weg ist
+
+
+## Ein Verkehrsauto wurde angefahren: daraus wird ein echtes Auto ohne Fahrer, das
+## wegfliegt und danach herumsteht. Man kann es wie ein geparktes Auto knacken.
+func add_wreck(model_id: String, paint: Color, xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
+	var c := Car.new()
+	c.model_id = model_id
+	c.is_player = false
+	c.paint_override = paint
+	add_child(c)
+	c.global_transform = xf
+	c.linear_velocity = lin
+	c.angular_velocity = ang
+	c.set_idle(true)
+	c.brake = 6.0
+	c.set_meta("bumped", Time.get_ticks_msec())
+	c.set_meta("wreck", true)
+	c.take_damage(clampf(lin.length() * 0.6, 3.0, 20.0))
+	parked.append(c)
+
+
+## Angefahrene Autos weit weg aufräumen; ein weggerammtes geparktes Auto wird ersetzt
+func _clear_old_wrecks(p: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	for c in parked.duplicate():
+		if not is_instance_valid(c) or not c.has_meta("bumped"):
+			continue
+		if now - int(c.get_meta("bumped")) < WRECK_KEEP_MS or c.global_position.distance_to(p) < WRECK_FAR:
+			continue
+		parked.erase(c)
+		var was_parked: bool = not c.has_meta("wreck")
+		c.queue_free()
+		if was_parked:
+			_spawn_parked()
 
 ## Ersatz für ein geklautes Auto: meist auf einen Parkplatz, sonst an den Straßenrand
 func _spawn_parked() -> void:
@@ -254,7 +286,7 @@ func set_wanted(level: int) -> void:
 		cops.clear()
 		_cop_routes.clear()
 	else:
-		while cops.size() < mini(wanted, MAX_COPS):
+		while cops.size() < wanted:
 			_spawn_cop()
 
 
@@ -309,9 +341,6 @@ func _physics_process(delta: float) -> void:
 	if main.boats != null:
 		boat_d = main.boats.nearest_police(player.global_position)
 		nearest = minf(nearest, boat_d)
-	# Der Heli hält dich im Blick, festnehmen kann er dich nicht
-	if heli.sees_player():
-		nearest = minf(nearest, maxf(heli.global_position.distance_to(player.global_position), 20.0))
 	if nearest <= LOSE_DIST:
 		_seen = true
 	# Abhängen geht erst, wenn dich die Polizei einmal gesehen hat (oder nach 30 s)
@@ -345,13 +374,6 @@ func _update_siege(player: Node3D, delta: float) -> void:
 			if is_instance_valid(c) and absf(c.speed_kmh) < 5.0 and c.global_position.distance_to(player.global_position) < SIEGE_DIST:
 				siege = true
 	_siege_time = _siege_time + delta if siege else maxf(_siege_time - delta * 2.0, 0.0)
-
-
-## Der Heli kommt bei 5 Sternen, und bei jeder Fahndung, wenn du selbst im Hubschrauber fliegst
-func needs_heli() -> bool:
-	if wanted >= MAX_STARS:
-		return true
-	return wanted > 0 and main.riding is Aircraft and main.riding.is_heli() and main.riding.airborne
 
 
 func busted_progress() -> float:

@@ -7,6 +7,7 @@ var f := 0
 var fails: Array[String] = []
 var n_cars := 0
 var wreck: RigidBody3D
+var tc_knocked: Node
 var own_id := ""
 
 
@@ -48,13 +49,15 @@ func _process(_d: float) -> bool:
 			# Verkehrsauto anfahren
 			n_cars = main.traffic.cars.size()
 			var tc0 = main.traffic.cars[0]
+			tc_knocked = tc0
 			main.traffic.knock(tc0, Vector3(18, 0, 0))
 		152:
-			_check(main.traffic.cars.size() == n_cars - 1, "Angefahrenes Auto fährt nicht mehr im Verkehr")
-			for c in main.traffic.get_children():
-				if c is RigidBody3D:
+			_check(not main.traffic.cars.has(tc_knocked), "Angefahrenes Auto fährt nicht mehr im Verkehr")
+			# Es bleibt als echtes Auto ohne Fahrer liegen, das man knacken kann
+			for c in main.crime.parked:
+				if is_instance_valid(c) and c.has_meta("wreck"):
 					wreck = c
-			_check(wreck != null, "Angefahrenes Auto wird zum Physik-Körper")
+			_check(wreck != null, "Angefahrenes Auto wird zum Physik-Körper (und lässt sich klauen)")
 			if wreck:
 				_check(wreck.linear_velocity.length() > 5.0, "Angefahrenes Auto fliegt weg")
 		200:

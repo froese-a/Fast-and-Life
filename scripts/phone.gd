@@ -1,24 +1,16 @@
 class_name Phone
 extends Control
-## Handy oben links neben der Pause-Taste, mit zwei Apps: Börsennachrichten (landen hier statt
-## als Einblendung) und Taxi rufen (Ziel antippen, der Preis hängt an der Entfernung).
-## Ein roter Punkt zeigt ungelesene Nachrichten. Antippen öffnet das Handy, nochmal antippen schließt es.
-
-const MAX_NEWS := 20
+## Handy oben links neben der Pause-Taste, zum Taxi rufen (Ziel antippen,
+## der Preis hängt an der Entfernung). Antippen öffnet das Handy, nochmal antippen schließt es.
 
 signal map_requested          ## Taxi-App: Ziel auf der großen Karte aussuchen
 
 var taxi: TaxiService
 
-var news: Array = []          ## [{text, color, time}], neueste zuerst
-var unread := 0
 var _btn: Button
 var _icon: Control
 var _panel: PanelContainer
 var _list: VBoxContainer
-var _title: Label
-var _tabs := {}               ## App -> Knopf
-var _app := "taxi"
 var _status: Label            ## Taxi-App: Stand der Bestellung
 var _status_t := 0.0
 var _taxi_state := ""         ## wofür die Taxi-Seite gebaut ist (Liste oder Bestellung)
@@ -66,9 +58,9 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	v.add_child(head)
 	var t := Label.new()
-	_title = t
+	t.text = TaxiService.NAME
 	t.add_theme_font_size_override("font_size", 20)
-	t.add_theme_color_override("font_color", Color(0.5, 0.85, 1))
+	t.add_theme_color_override("font_color", TaxiService.COLOR)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
 	var close := Button.new()
@@ -77,15 +69,6 @@ func _ready() -> void:
 	close.add_theme_font_size_override("font_size", 18)
 	close.pressed.connect(toggle)
 	head.add_child(close)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	v.add_child(tabs)
-	for e in [["taxi", "Taxi"], ["news", "Börse"]]:
-		var b := _button(e[1], func(): open_app(e[0]))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tabs.add_child(b)
-		_tabs[e[0]] = b
 	var scroll := ScrollContainer.new()
 	DragScroll.attach(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -98,41 +81,17 @@ func _ready() -> void:
 	_refresh()
 
 
-## Neue Nachricht aufs Handy
-func add_news(text: String, col := Color(1, 1, 1)) -> void:
-	news.push_front({"text": text, "color": col, "time": Time.get_time_string_from_system().substr(0, 5)})
-	if news.size() > MAX_NEWS:
-		news.resize(MAX_NEWS)
-	if not _panel.visible or _app != "news":
-		unread += 1
-	if _app == "news":
-		_refresh()
-	else:
-		_icon.queue_redraw()
-
-
 func is_open() -> bool:
 	return _panel.visible
 
 
 func toggle() -> void:
 	_panel.visible = not _panel.visible
-	# Ungelesene Nachrichten zuerst zeigen, sonst die Taxi-App
-	if _panel.visible:
-		open_app("news" if unread > 0 and (taxi == null or taxi.status() == "") else "taxi")
-	else:
-		_refresh()
-
-
-func open_app(app: String) -> void:
-	_app = app
-	if app == "news":
-		unread = 0
 	_refresh()
 
 
 func _process(delta: float) -> void:
-	if not _panel.visible or _app != "taxi" or taxi == null:
+	if not _panel.visible or taxi == null:
 		return
 	_status_t -= delta
 	if _status_t > 0.0:
@@ -153,37 +112,11 @@ func touch_rect() -> Rect2:
 
 
 func _refresh() -> void:
-	_icon.queue_redraw()
-	if _list == null:
-		return
 	for c in _list.get_children():
 		c.queue_free()
-	for k in _tabs:
-		(_tabs[k] as Button).add_theme_color_override("font_color", Color(1, 0.85, 0.3) if k == _app else Color(0.75, 0.77, 0.83))
 	_status = null
-	if _app == "taxi":
-		_title.text = TaxiService.NAME
-		_title.add_theme_color_override("font_color", TaxiService.COLOR)
-		if _panel.visible and taxi:
-			_build_taxi()
-		return
-	_title.text = "Vegas Exchange"
-	_title.add_theme_color_override("font_color", Color(0.5, 0.85, 1))
-	if news.is_empty():
-		var e := Label.new()
-		e.text = "Noch keine Nachrichten."
-		e.add_theme_font_size_override("font_size", 16)
-		e.add_theme_color_override("font_color", Color(0.6, 0.62, 0.68))
-		_list.add_child(e)
-		return
-	for n in news:
-		var l := Label.new()
-		l.text = "%s  %s" % [n.time, n.text]
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(270, 0)
-		l.add_theme_font_size_override("font_size", 16)
-		l.add_theme_color_override("font_color", n.color)
-		_list.add_child(l)
+	if _panel.visible and taxi:
+		_build_taxi()
 
 
 ## Welche Seite die Taxi-App zeigen muss: Zielliste, Bestellung oder laufende Fahrt
@@ -279,8 +212,3 @@ func _draw_icon() -> void:
 	_icon.draw_rect(Rect2(c + Vector2(-11, -17), Vector2(22, 34)), Color(0.92, 0.93, 0.96), true)
 	_icon.draw_rect(Rect2(c + Vector2(-8, -13), Vector2(16, 23)), Color(0.2, 0.45, 0.8), true)
 	_icon.draw_circle(c + Vector2(0, 13.5), 1.8, Color(0.4, 0.42, 0.48))
-	if unread > 0:
-		var p := Vector2(48, 12)
-		_icon.draw_circle(p, 10.0, Color(0.95, 0.2, 0.2))
-		var s := str(mini(unread, 9))
-		_icon.draw_string(ThemeDB.fallback_font, p + Vector2(-4.5, 6), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))

@@ -1,11 +1,11 @@
 class_name FuelStations
 extends Node3D
-## Tankstellen von "Dune Oil" (erfundene Marke, auch an der Börse).
-## Der Literpreis hängt am Aktienkurs von Dune Oil.
+## Tankstellen von "Dune Oil" (erfundene Marke).
 
 const NAME := "Dune Oil Tankstelle"
 const COLOR := Color(1.0, 0.55, 0.15)
 const TOW_PRICE := 250
+const PRICE_PER_LITER := 1.6
 
 var stations: Array[Vector3] = []
 
@@ -30,11 +30,6 @@ func nearest(p: Vector3) -> Vector3:
 
 func near(p: Vector3, max_dist := 11.0) -> bool:
 	return nearest(p).distance_to(p) < max_dist
-
-
-static func price_per_liter(market: Market) -> float:
-	var dune := market.price("DUNE") if market else 60.0
-	return clampf(1.6 * dune / 60.0, 0.9, 4.0)
 
 
 func _build(pos: Vector3, dir: Vector3) -> void:

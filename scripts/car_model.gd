@@ -265,7 +265,13 @@ static func body_profile(path: String, scene: Node3D) -> Dictionary:
 			roof_set = true
 		if v.z < rear_z:
 			rear_top = maxf(rear_top, v.y) if v.y < top - 0.05 else rear_top
-	var out := {"roof": roof, "rear_top": rear_top, "box": box}
+	# Höhe der Motorhaube (vorderes Viertel, Mitte)
+	var hood := box.position.y + box.size.y * 0.5
+	var cx := box.get_center().x
+	for v in pts:
+		if v.z > box.end.z - box.size.z * 0.25 and absf(v.x - cx) < box.size.x * 0.2 and v.y < top - box.size.y * 0.15:
+			hood = maxf(hood, v.y)
+	var out := {"roof": roof, "rear_top": rear_top, "box": box, "hood": hood}
 	_profile_cache[path] = out
 	return out
 

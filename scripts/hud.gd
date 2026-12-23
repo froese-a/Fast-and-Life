@@ -258,7 +258,7 @@ func set_nitro(n: int, frac: float, driving: bool) -> void:
 func _draw_nitro() -> void:
 	var w := _nitro_bar.size.x
 	_nitro_bar.draw_style_box(_glass_style(Color(0.04, 0.05, 0.09, 0.62), Color(0.3, 0.7, 1.0, 0.5), 14), Rect2(Vector2.ZERO, _nitro_bar.size))
-	var cap := "NITRO" if _show_touch else "NITRO [N]"
+	var cap := "NITRO" if _show_touch else "NITRO [Leertaste]"
 	_nitro_bar.draw_string(ThemeDB.fallback_font, Vector2(14, 22), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.75, 0.9, 1.0))
 	for k in Nitros.MAX:
 		var x := w - 20.0 - (Nitros.MAX - 1 - k) * 20.0
@@ -396,8 +396,8 @@ func _build_labels() -> void:
 
 	_nitro_bar = Control.new()
 	_nitro_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_nitro_bar.offset_left = -50
-	_nitro_bar.offset_right = 130
+	_nitro_bar.offset_left = -80
+	_nitro_bar.offset_right = 160
 	_nitro_bar.offset_top = -162
 	_nitro_bar.offset_bottom = -128
 	_nitro_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -609,8 +609,8 @@ Gas:  W / Pfeil hoch  (Touch: rechtes, schmales Pedal)
 Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
-Handbremse (Drift):  Leertaste oder Shift  (Touch: (P)-Symbol)
-Nitro zünden:  N  (Touch: blaues Flaschen-Symbol), Flaschen liegen auf den Straßen
+Handbremse (Drift):  Shift  (Touch: (P)-Symbol)
+Nitro zünden:  Leertaste  (Touch: blaues Flaschen-Symbol), Flaschen liegen auf den Straßen
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
 Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
@@ -805,7 +805,7 @@ func _build_touch() -> void:
 	_add_touch("help", "help", Vector2i(56, 56), "?", glass)
 	# Zu Fuß sitzt an der Stelle der Handbremse das Laufen-Symbol. Kann man klettern,
 	# ersetzt das Klettern-Symbol das Laufen.
-	_run_icon = ActionIcon.new("handbrake", 124)
+	_run_icon = ActionIcon.new("run", 124)
 	_run_icon.kind = "run"
 	_run_icon.accent = Color(0.55, 0.6, 0.7)
 	_run_icon.visible = false

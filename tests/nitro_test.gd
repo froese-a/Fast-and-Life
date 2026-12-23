@@ -35,10 +35,11 @@ func _to_start() -> void:
 
 
 func _press(on: bool) -> void:
-	if on:
-		Input.action_press("nitro")
-	else:
-		Input.action_release("nitro")
+	# Echte Leertaste statt der Aktion, damit auch die Tastenbelegung geprüft wird
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_SPACE
+	ev.pressed = on
+	Input.parse_input_event(ev)
 
 
 func _process(_d: float) -> bool:
@@ -89,6 +90,7 @@ func _process(_d: float) -> bool:
 			_press(false)
 			_check(main.save.nitros == Nitros.MAX - 1, "Zünden kostet keine Flasche: %d" % main.save.nitros)
 			_check(car.nitro_left > 0.0, "Nitro läuft nicht")
+			_check(not car._handbrake_now, "Leertaste zieht noch die Handbremse")
 			_press(true)       # zweites Zünden, solange es läuft, kostet nichts
 		476:
 			_press(false)

@@ -75,7 +75,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Nitro zum Einsammeln (neu):**
 - **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt und auf der Rennstrecke, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 3 passen in den Vorrat.
-- Taste **N** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Geht auch im Rennen.
+- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Geht auch im Rennen.
 - Auf der Rennstrecke kommt eine Flasche nach 20 Sekunden an derselben Stelle wieder, in der Stadt nach 40 Sekunden an einer anderen.
 
 **Missionen und Tagesaufgaben (neu):**
@@ -104,10 +104,10 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Gas | W / Pfeil hoch | Pedal „GAS“ rechts unten | rechter Trigger |
 | Bremse, im Stand Rückwärts | S / Pfeil runter | Pedal „BREMSE“ | linker Trigger |
 | Lenken | A / D oder Pfeile | Buttons links unten | linker Stick |
-| Handbremse (Drift) | Leertaste | (P)-Symbol | A |
-| Nitro zünden | N | blaues Flaschen-Symbol (nur mit Nitro im Vorrat) | Steuerkreuz unten |
+| Handbremse (Drift) | Shift | (P)-Symbol | A |
+| Nitro zünden | Leertaste | blaues Flaschen-Symbol (nur mit Nitro im Vorrat) | Steuerkreuz unten |
 | Tür: aus-/einsteigen, Auto klauen | G | Tür-Symbol neben der Handbremse (nur am/im Auto) | rechter Stick drücken |
-| Zu Fuß rennen | Leertaste | Läufer-Symbol | A |
+| Zu Fuß rennen | Leertaste oder Shift | Läufer-Symbol | A |
 | Klettern | B | Kletter-Symbol (ersetzt das Läufer-Symbol, wenn Klettern geht) | linker Stick drücken |
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |

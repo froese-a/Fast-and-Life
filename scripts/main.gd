@@ -1735,7 +1735,9 @@ var _other_tab_warned := false
 func _check_other_tab() -> void:
 	if SaveGame.other_tab and not _other_tab_warned:
 		_other_tab_warned = true
-		hud.show_toast("Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter.", 10.0, Color(1, 0.5, 0.4))
+		var where := "Du spielst mit deinem Konto auf einem anderen Gerät. Hier wird nicht mehr gespeichert. Lade die Seite neu, um hier weiterzuspielen." if SaveGame.other_device \
+			else "Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter."
+		hud.show_toast(where, 10.0, Color(1, 0.5, 0.4))
 
 
 func _update_door() -> void:

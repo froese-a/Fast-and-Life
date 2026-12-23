@@ -394,7 +394,7 @@ func _pick_voices() -> void:
 			_note(near, c, ear, HEAR)
 			if c.siren_on:
 				_note(loud, c, ear, SIREN_HEAR)
-	for b in main.boats.list:
+	for b in (main.boats.list if main.boats else []):
 		if is_instance_valid(b) and b.siren_on:
 			_note(loud, b, ear, SIREN_HEAR)
 	_assign(_voices, near)

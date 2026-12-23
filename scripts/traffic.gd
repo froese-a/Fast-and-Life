@@ -27,6 +27,8 @@ var wreck_handler: Callable
 
 
 static func count() -> int:
+	if not Gfx.has_city:
+		return 0
 	return COUNT_SMALL if Gfx.small_map else COUNT
 
 

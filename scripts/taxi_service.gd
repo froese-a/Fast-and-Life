@@ -34,6 +34,8 @@ func riding() -> bool:
 
 ## Warum gerade kein Taxi kommen kann (leer = es geht)
 func refusal() -> String:
+	if not Gfx.has_city:
+		return "Auf der Rennstrecke fährt kein Taxi."
 	if main.race.is_active():
 		return "Im Rennen kommt kein Taxi."
 	if main.crime.wanted > 0:

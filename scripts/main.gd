@@ -95,24 +95,32 @@ func _ready() -> void:
 	track.name = "Track"
 	add_child(track)
 
-	city = City.new()
+	if Gfx.has_city:
+		city = City.new()
+	else:
+		var park := RacePark.new()
+		park.track = track
+		city = park
 	city.name = "City"
 	add_child(city)
 
 	_build_ground()
-	var mine := Mine.new()
-	mine.name = "Mine"
-	add_child(mine)
-	airport = Airport.new()
-	airport.name = "Airport"
-	add_child(airport)
-	harbor = Harbor.new()
-	harbor.name = "Harbor"
-	add_child(harbor)
-	hangar = Hangar.new()
-	hangar.name = "Hangar"
-	add_child(hangar)
-	_register_sites()
+	if Gfx.has_mine:
+		var mine := Mine.new()
+		mine.name = "Mine"
+		add_child(mine)
+	if Gfx.has_airport:
+		airport = Airport.new()
+		airport.name = "Airport"
+		add_child(airport)
+	if Gfx.has_harbor:
+		harbor = Harbor.new()
+		harbor.name = "Harbor"
+		add_child(harbor)
+		hangar = Hangar.new()
+		hangar.name = "Hangar"
+		add_child(hangar)
+		_register_sites()
 	var deco := Decoration.new()
 	deco.track = track
 	deco.city = city
@@ -187,19 +195,20 @@ func _ready() -> void:
 	add_child(nav)
 	add_child(crime)
 	traffic.wreck_handler = crime.add_wreck
-	boats = Boats.new()
-	boats.main = self
-	boats.crime = crime
-	add_child(boats)
-	fleet = AirFleet.new()
-	fleet.main = self
-	add_child(fleet)
-	fleet.add_spots(airport.spots)
-	fleet.add_spots(harbor.spots)
-	theft = BoatTheft.new()
-	add_child(theft)
-	theft.setup(self)
-	hangar.setup(self)
+	if Gfx.has_harbor:
+		boats = Boats.new()
+		boats.main = self
+		boats.crime = crime
+		add_child(boats)
+		fleet = AirFleet.new()
+		fleet.main = self
+		add_child(fleet)
+		fleet.add_spots(airport.spots)
+		fleet.add_spots(harbor.spots)
+		theft = BoatTheft.new()
+		add_child(theft)
+		theft.setup(self)
+		hangar.setup(self)
 	bank = Bank.new()
 	bank.save = save
 	add_child(bank)
@@ -209,18 +218,21 @@ func _ready() -> void:
 	add_child(fuel)
 	var s0 := track.sample(track.length - 110.0)
 	var side0: Vector3 = s0.dir.cross(Vector3.UP).normalized()
-	var f_conn := Vector3(City.CONNECTOR_X + 22.0, 0, -280.0)
-	if city.connector_edge >= 0:
-		var ce: Dictionary = city.edges[city.connector_edge]
-		var cs := 0.0
-		while cs < ce.len:
-			var cp: Dictionary = city.pose_at(city.connector_edge, cs)
-			if cp.pos.z > -280.0:
-				f_conn = Vector3(cp.pos.x + 22.0, 0, cp.pos.z)
-				break
-			cs += 4.0
-	var f_pos: Array[Vector3] = [s0.pos + side0 * 30.0, f_conn]
-	var f_dir: Array[Vector3] = [s0.dir, Vector3(0, 0, 1)]
+	var f_pos: Array[Vector3] = [s0.pos + side0 * 30.0]
+	var f_dir: Array[Vector3] = [s0.dir]
+	if Gfx.has_city:
+		var f_conn := Vector3(City.CONNECTOR_X + 22.0, 0, -280.0)
+		if city.connector_edge >= 0:
+			var ce: Dictionary = city.edges[city.connector_edge]
+			var cs := 0.0
+			while cs < ce.len:
+				var cp: Dictionary = city.pose_at(city.connector_edge, cs)
+				if cp.pos.z > -280.0:
+					f_conn = Vector3(cp.pos.x + 22.0, 0, cp.pos.z)
+					break
+				cs += 4.0
+		f_pos.append(f_conn)
+		f_dir.append(Vector3(0, 0, 1))
 	for fs in city.fuel_spots:
 		f_pos.append(fs.pos)
 		f_dir.append(fs.dir)
@@ -244,8 +256,9 @@ func _ready() -> void:
 	# Orte für Karten und Navi
 	markers = [
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke", "kind": "race"},
-		{"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors", "kind": "dealer"},
 	]
+	if Gfx.has_city:
+		markers.append({"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors", "kind": "dealer"})
 	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
 	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
 	for b in city.buildings:
@@ -258,8 +271,10 @@ func _ready() -> void:
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
 	_build_beacons()
 	# Anleger im Wasser vor dem Hangar (für Boote)
-	_add_beacon(Vector2(Hangar.DOCK.x, Hangar.DOCK.z), Hangar.COLOR, "hangar", {})
-	markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk", "kind": "mine"})
+	if hangar:
+		_add_beacon(Vector2(Hangar.DOCK.x, Hangar.DOCK.z), Hangar.COLOR, "hangar", {})
+	if Gfx.has_mine:
+		markers.append({"pos": Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40), "color": Color(1, 0.7, 0.2), "name": "Bergwerk", "kind": "mine"})
 	for st in fuel.stations:
 		markers.append({"pos": st, "color": FuelStations.COLOR, "name": FuelStations.NAME, "kind": "fuel"})
 	hud.add_minimap(track, city, car, markers, nav, race)
@@ -420,7 +435,7 @@ func pay_fine(text: String, amount: int, toast := true) -> void:
 
 func is_on_road(p: Vector3) -> bool:
 	var v := Vector2(p.x, p.z)
-	return track.is_on_road(p) or city.is_on_road(p) or Airport.on_ground(v) or Harbor.on_ground(v) or (fuel != null and fuel.near(p, 14.0))
+	return track.is_on_road(p) or city.is_on_road(p) or (Gfx.has_airport and Airport.on_ground(v)) or (Gfx.has_harbor and Harbor.on_ground(v)) or (fuel != null and fuel.near(p, 14.0))
 
 
 func nearest_road_pose(p: Vector3) -> Dictionary:
@@ -594,7 +609,7 @@ func _process(_delta: float) -> void:
 	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
 	if ui_blocked():
 		return
-	if Input.is_action_just_pressed("stvo_toggle"):
+	if Gfx.has_city and Input.is_action_just_pressed("stvo_toggle"):
 		save.stvo_on = not save.stvo_on
 		save.save_game()
 		hud.show_toast("StVO-Modus an: Regeln beachten!" if save.stvo_on else "StVO-Modus aus: freie Fahrt", 2.5)

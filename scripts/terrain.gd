@@ -4,10 +4,10 @@ extends Node3D
 ## Höhe und Wasser lassen sich überall mit Terrain.height() und Terrain.depth() abfragen.
 
 const WATER_Y := -0.6
-const X0 := -1200.0
-const X1 := 1200.0
-const Z0 := -1300.0
-const Z1 := 1100.0
+static var X0 := -600.0 if Gfx.track_only else -1200.0
+static var X1 := 600.0 if Gfx.track_only else 1200.0
+static var Z0 := -600.0 if Gfx.track_only else -1300.0
+static var Z1 := 600.0 if Gfx.track_only else 1100.0
 const STEP := 10.0
 const BED := -4.5
 
@@ -42,6 +42,7 @@ const FLAT := [
 	Rect2(225, -430, 200, 250),        # Hafen
 	Rect2(-210, -430, 320, 230),       # Stunt-Park (City.STUNT_C)
 ]
+const FLAT_TRACK := Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
 const FLAT_AIRPORT := 5
 const FLAT_HARBOR := 6
 const FLAT_STUNT := 7
@@ -105,7 +106,7 @@ static func _pit_h(pr: float) -> float:
 
 static func _flat_dist(x: float, z: float) -> float:
 	var best := INF
-	for r: Rect2 in FLAT:
+	for r: Rect2 in ([FLAT_TRACK] if Gfx.track_only else FLAT):
 		var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 		var dz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
 		best = minf(best, sqrt(dx * dx + dz * dz))
@@ -120,6 +121,8 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## Abstand zum Wasserrand (negativ = im Wasserbecken)
 static func water_dist(x: float, z: float) -> float:
+	if Gfx.track_only:
+		return INF     # nur Wüste
 	_init_noise()
 	var w := Vector2(_warp.get_noise_2d(x, z), _warp.get_noise_2d(z + 400.0, x - 300.0)) * 38.0
 	var p := Vector2(x, z) + w
@@ -145,10 +148,10 @@ static func _compute(x: float, z: float) -> float:
 		var val := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 		h = amp * (6.0 + 95.0 * pow(clampf(val, 0.0, 1.0), 2.2))
 		var e := minf(minf(x - X0, X1 - x), minf(z - Z0, Z1 - z))
-		h += smoothstep(260.0, 40.0, e) * 140.0 * smoothstep(0.0, 120.0, d)
+		h += smoothstep(260.0, 40.0, e) * (55.0 if Gfx.track_only else 140.0) * smoothstep(0.0, 120.0, d)
 	h += _park_h(x, z)
 	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
-	if pr < 1.35:
+	if pr < 1.35 and Gfx.has_mine:
 		h *= smoothstep(1.0, 1.35, pr)
 		if pr < 1.0:
 			h += _pit_h(pr)
@@ -203,12 +206,14 @@ static func boat_depth(x: float, z: float) -> float:
 ## Flughafen, Hafen und Stunt-Park haben eigene, ebene Flächen (keine Felsen, kein Sand)
 static func is_site(x: float, z: float, margin := 0.0) -> bool:
 	var p := Vector2(x, z)
+	if Gfx.track_only:
+		return RacePark.is_built(p, margin)
 	return FLAT[FLAT_AIRPORT].grow(margin).has_point(p) or FLAT[FLAT_HARBOR].grow(margin).has_point(p) \
 		or FLAT[FLAT_STUNT].grow(margin).has_point(p)
 
 
 static func in_pit(x: float, z: float) -> bool:
-	return Vector2(x, z).distance_to(PIT_C) < PIT_R * 1.4
+	return Gfx.has_mine and Vector2(x, z).distance_to(PIT_C) < PIT_R * 1.4
 
 
 static func is_water(x: float, z: float) -> bool:
@@ -274,7 +279,7 @@ func _build_mesh() -> void:
 
 func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 	var sand := Color(0.74, 0.58, 0.42)
-	for k in range(3, 5):
+	for k in (range(3, 5) if Gfx.has_mine else []):
 		var fr: Rect2 = FLAT[k]
 		if fr.has_point(Vector2(x, z)):
 			return Color(0.52, 0.49, 0.46) if k == 3 else Color(0.5, 0.42, 0.34)
@@ -283,7 +288,7 @@ func _color(x: float, z: float, h: float, n: Vector3) -> Color:
 		if absf(l.x) <= pk[1] and absf(l.y) <= pk[1]:
 			return Color(0.48, 0.6, 0.36).lerp(Color(0.62, 0.55, 0.42), clampf(_park_h(x, z) / 14.0, 0.0, 0.4))
 	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
-	if pr < 1.0:
+	if pr < 1.0 and Gfx.has_mine:
 		var sb := (1.0 - pr) * 5.0
 		var band := floorf(sb)
 		var cc := Color(0.62, 0.36, 0.22).lerp(Color(0.2, 0.15, 0.14), band / 5.0)

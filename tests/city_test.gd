@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> bool:
 			if p.size() < 5 or q.size() < 5:
 				fails.append("Navi findet keinen Weg")
 			# Alle besonderen Orte vorhanden?
-			for kind in ["home", "exchange", "casino", "garage", "police", "fence", "clothes", "paint", "dealer", "stunt"]:
+			for kind in ["home", "bank", "casino", "garage", "police", "fence", "clothes", "paint", "dealer", "stunt"]:
 				if main._building_pos(kind) == Vector3.ZERO:
 					fails.append("Ort fehlt: " + kind)
 			phase = "clothes"

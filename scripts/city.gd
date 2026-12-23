@@ -4,7 +4,7 @@ extends Node3D
 ## Statt eines strengen Rasters ist das Straßennetz ein Graph mit geschwungenen
 ## Straßen, Kreuzungen mit Ampeln, T-Kreuzungen und Brücken über den Fluss, der
 ## durch die Stadt fließt. Dazu Hochhäuser, Parks, Parkplätze, Rampen zum
-## Springen und die besonderen Orte (Börse, Garage, Kasino ...).
+## Springen und die besonderen Orte (Bank, Garage, Kasino ...).
 ## Eine Zubringerstraße führt nach Süden zur Rennstrecke, eine nach Westen zum Bergwerk.
 
 const AREA := Rect2(-470, -1090, 1230, 670)   # muss zu Terrain.FLAT[0] passen
@@ -56,7 +56,7 @@ var fuel_spots: Array = []
 ## Ort des Autohändlers (Parkplatz)
 var dealer_pos := Vector3.ZERO
 ## Alle Gebäude: {name, kind, rect (Rect2 in x/z um die Mitte, Größe ungedreht), rot (Drehung), color, model}
-## kind: "dealer", "exchange", "garage", "police", "casino", "hotel", "office", "park", "parking", "stunt", ...
+## kind: "dealer", "bank", "garage", "police", "casino", "hotel", "office", "park", "parking", "stunt", ...
 var buildings: Array = []
 ## Parkplätze {c (Mitte), half, rot} und markierte Stellplätze {pos, dir}
 var parking_lots: Array = []
@@ -70,7 +70,7 @@ const LIGHT_RESPAWN_TIME := 45.0
 ## Besondere Orte: Name und Art
 const LANDMARKS := [
 	["home", "Dein Autohaus", "home"],
-	["exchange", "Vegas Exchange (Börse & Bank)", "exchange"],
+	["bank", "Vegas Bank (Sparkonto)", "bank"],
 	["casino", "Golden Dune Casino", "casino"],
 	["garage", "Turbo Garage (Tuning)", "garage"],
 	["police", "Polizeipräsidium", "police"],
@@ -1164,7 +1164,7 @@ func _limit_casinos(keep: int) -> void:
 			b.name = "%s Hotel" % NAME_A[_rng.randi() % NAME_A.size()]
 
 
-## Die besonderen Orte (Börse, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
+## Die besonderen Orte (Bank, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
 ## nicht alle nebeneinander. Die Lichtsäule davor baut main.gd (entrance_spot).
 func _assign_landmarks() -> void:
 	var cands := []

@@ -48,17 +48,11 @@ func _process(_delta: float) -> bool:
 		320:
 			_save("home")
 			main._close_home()
-			main.market.buy("VOLT", 40)
-			main.market.buy("VG6", 20)
-			main._open_exchange()
-			main.exchange_ui._pick("VOLT")
-		370:
-			_save("exchange")
-			main.market.deposit(20000)
-			main.exchange_ui._show_page(false)
+			main.bank.deposit(20000)
+			main._open_bank()
 		400:
 			_save("bank")
-			main._close_exchange()
+			main._close_bank()
 			if main.crime.stolen_car:
 				main.crime.sell_to_fence()
 			var st: Vector3 = main.fuel.stations[1]

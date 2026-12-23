@@ -3,7 +3,8 @@ extends Node
 ## Rundstrecken-Rennen gegen Bots: 3 Runden, 5 Gegner, Preisgeld nach Platz.
 ## Vor dem Start wählt man 1 bis 5 Sterne (siehe LEVELS): mehr Sterne = schnellere Bots,
 ## mehr Startgeld und mehr Preisgeld.
-## Die Bots fahren dasselbe Automodell wie der Spieler, ab 4 Sternen mit Tuning.
+## Die Bots fahren verschiedene Automodelle, deren Seltenheit zu den Sternen passt:
+## 1 gewöhnlich, 2 ungewöhnlich, 3 selten, 4 episch, 5 legendär.
 
 signal finished(place: int, prize: int)
 
@@ -13,19 +14,19 @@ const BOTS := 5
 ## skill: wie schnell die Bots durch Kurven fahren, speed: Anteil der Höchstgeschwindigkeit,
 ## tune: Tuning der Bots (wie in der Turbo Garage), prizes: Preisgeld für Platz 1 bis 6
 const LEVELS := [
-	{"name": "Anfänger", "info": "Langsame Gegner", "fee": 50,
+	{"name": "Anfänger", "info": "Gewöhnliche Autos", "fee": 50,
 		"prizes": [1500, 750, 350, 150, 80, 40],
 		"skill": [0.6, 0.7], "speed": [0.7, 0.78], "tune": {}},
-	{"name": "Hobby", "info": "Gemütliche Gegner", "fee": 100,
+	{"name": "Hobby", "info": "Ungewöhnliche Autos", "fee": 100,
 		"prizes": [3000, 1500, 700, 300, 150, 80],
 		"skill": [0.76, 0.87], "speed": [0.82, 0.91], "tune": {}},
-	{"name": "Profi", "info": "Schnelle Gegner", "fee": 200,
+	{"name": "Profi", "info": "Seltene Autos", "fee": 200,
 		"prizes": [5000, 2500, 1200, 600, 300, 150],
 		"skill": [0.86, 0.98], "speed": [0.9, 1.0], "tune": {}},
-	{"name": "Elite", "info": "Getunte Gegner", "fee": 500,
+	{"name": "Elite", "info": "Epische Autos, getunt", "fee": 500,
 		"prizes": [10000, 5000, 2400, 1200, 600, 300],
 		"skill": [0.94, 1.0], "speed": [0.97, 1.0], "tune": {"power": 2, "speed": 1, "tires": "grip"}},
-	{"name": "Legende", "info": "Voll getunte Gegner", "fee": 1000,
+	{"name": "Legende", "info": "Legendäre Autos, getunt", "fee": 1000,
 		"prizes": [20000, 10000, 5000, 2500, 1200, 600],
 		"skill": [0.98, 1.04], "speed": [0.98, 1.0], "tune": {"power": 4, "speed": 3, "tires": "grip"}},
 ]
@@ -60,6 +61,21 @@ static func stars_text(star_count: int) -> String:
 	return "%d %s" % [star_count, "Stern" if star_count == 1 else "Sterne"]
 
 
+## Automodelle der Bots: alle Autos aus dem Autohaus mit der passenden Seltenheit, gemischt.
+## Ohne Motorräder und ohne das Modell des Spielers. Gibt es weniger Modelle als Bots,
+## kommt eins doppelt vor.
+static func bot_models(star_count: int, player_model: String) -> Array:
+	var pool := []
+	for id in CarData.ORDER:
+		if CarData.get_model(id).rarity == star_count - 1 and not CarData.is_bike(id) and id != player_model:
+			pool.append(id)
+	pool.shuffle()
+	var out := []
+	for k in BOTS:
+		out.append(pool[k % pool.size()])
+	return out
+
+
 ## Startet ein Rennen mit 1 bis 5 Sternen. Spieler steht auf Startplatz 4.
 func start(star_count := DEFAULT_STARS) -> void:
 	stars = clampi(star_count, 1, LEVELS.size())
@@ -73,6 +89,7 @@ func start(star_count := DEFAULT_STARS) -> void:
 		slots.append([back, side])
 	var player_slot := 3
 	var bot_k := 0
+	var models := bot_models(stars, player.model_id)
 	for k in slots.size():
 		var s := track.sample(track.length - slots[k][0])
 		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
@@ -85,7 +102,7 @@ func start(star_count := DEFAULT_STARS) -> void:
 		else:
 			car = Car.new()
 			car.is_player = false
-			car.model_id = player.model_id
+			car.model_id = models[bot_k]
 			car.top_speed_scale = randf_range(lv.speed[0], lv.speed[1])
 			car.tune = lv.tune.duplicate()
 			car.paint_override = BOT_COLORS[bot_k]
@@ -150,12 +167,9 @@ func _physics_process(delta: float) -> void:
 				_t = 0.0
 		State.RUNNING, State.DONE:
 			for r in racers:
-				if r.bot and not r.done:
+				# Auch nach dem Ziel weiterfahren, sonst stehen sie langsameren Fahrern im Weg
+				if r.bot:
 					r.bot.drive(racers, delta)
-				elif r.bot and r.done:
-					r.car.ai_gas = 0.0
-					r.car.ai_brake = 0.4
-					r.car.ai_steer = 0.0
 				_track_progress(r)
 			_update_hud()
 			if state == State.DONE and _t > 5.0:
@@ -244,7 +258,9 @@ class RaceBot extends RefCounted:
 				continue
 			var rel := o.global_position - car.global_position
 			var ahead := rel.dot(fwd)
-			if ahead > 0.0 and ahead < 14.0:
+			# Je schneller er aufholt, desto früher weicht er aus (Überrunden)
+			var closing := maxf((car.linear_velocity - o.linear_velocity).dot(fwd), 0.0)
+			if ahead > 0.0 and ahead < 14.0 + closing * 1.2:
 				var side := rel.dot(right)
 				if absf(side) < 2.5:
 					lateral += -2.5 if side > 0.0 else 2.5

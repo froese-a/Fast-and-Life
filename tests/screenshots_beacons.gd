@@ -42,9 +42,9 @@ func _process(_d: float) -> bool:
 			_save("beacon_casino_in")
 			if not main.hud._banner_shown:
 				print("FEHLER: kein Banner in der Säule")
-			_before("exchange", 14.0)
+			_before("bank", 14.0)
 		150:
-			_save("beacon_exchange")
+			_save("beacon_bank")
 			_before("dealer", 12.0)
 		200:
 			_save("beacon_dealer")

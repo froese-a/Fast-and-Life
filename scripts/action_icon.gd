@@ -126,6 +126,14 @@ func _draw() -> void:
 			_rect(33, 30, 53, 44, hole)
 			_line([Vector2(58, 34), Vector2(68, 40), Vector2(68, 64), Vector2(74, 64), Vector2(76, 36)], 4.5)
 			_poly([Vector2(71, 28), Vector2(80, 30), Vector2(78, 38), Vector2(73, 37)])
+		"nitro":
+			# Gasflasche mit Flamme
+			_rect(34, 34, 58, 80)
+			_circle(46, 35, 12)
+			_rect(42, 16, 50, 26)
+			_rect(37, 14, 55, 19)
+			_rect(34, 48, 58, 62, hole)
+			_poly([Vector2(70, 78), Vector2(63, 66), Vector2(71, 46), Vector2(80, 66)])
 		"race":
 			_line([Vector2(28, 20), Vector2(28, 82)], 5)
 			for row in 3:
@@ -380,6 +388,11 @@ func _draw() -> void:
 			_poly([Vector2(16, 36), Vector2(36, 20), Vector2(64, 20), Vector2(84, 36), Vector2(74, 50),
 				Vector2(68, 45), Vector2(68, 82), Vector2(32, 82), Vector2(32, 45), Vector2(26, 50)])
 			_circle(50, 20, 9, hole)
+		"paint":
+			# Farbroller
+			_rect(20, 20, 70, 42)
+			_line([Vector2(70, 31), Vector2(81, 31), Vector2(81, 53), Vector2(48, 53), Vector2(48, 62)], 5)
+			_rect(42, 60, 54, 84)
 		"hotel":
 			# Bett
 			_rect(16, 30, 24, 78)

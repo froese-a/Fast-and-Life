@@ -69,8 +69,14 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
+- **Lackiererei „Blitzlack“** (Lichtsäule mit Farbroller): Fährst du während einer Polizeijagd mit deinem eigenen Auto langsam hinein, bekommt es einen anderen Lack und die Polizei verliert dich. Der Lack ist nur geliehen: Ist die Jagd vorbei, ist nach dem Pausieren oder Neuladen dein alter Lack wieder da.
 - **Polizeiaufmerksamkeit:** Wer Menschen oder Autos anfährt, füllt den nächsten Stern. Autos zählen fast doppelt so viel wie Menschen, ein harter Aufprall (ab 70 km/h) bringt sofort einen Stern. Fährst du eine Weile brav, sinkt sie wieder. Im Rennen zählt Rempeln nicht. In einem schwachen Auto verfolgt dich die Polizei auch langsamer.
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
+
+**Nitro zum Einsammeln (neu):**
+- **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt und auf der Rennstrecke, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 3 passen in den Vorrat.
+- Taste **N** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Geht auch im Rennen.
+- Auf der Rennstrecke kommt eine Flasche nach 20 Sekunden an derselben Stelle wieder, in der Stadt nach 40 Sekunden an einer anderen.
 
 **Missionen und Tagesaufgaben (neu):**
 - **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
@@ -99,6 +105,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Bremse, im Stand Rückwärts | S / Pfeil runter | Pedal „BREMSE“ | linker Trigger |
 | Lenken | A / D oder Pfeile | Buttons links unten | linker Stick |
 | Handbremse (Drift) | Leertaste | (P)-Symbol | A |
+| Nitro zünden | N | blaues Flaschen-Symbol (nur mit Nitro im Vorrat) | Steuerkreuz unten |
 | Tür: aus-/einsteigen, Auto klauen | G | Tür-Symbol neben der Handbremse (nur am/im Auto) | rechter Stick drücken |
 | Zu Fuß rennen | Leertaste | Läufer-Symbol | A |
 | Klettern | B | Kletter-Symbol (ersetzt das Läufer-Symbol, wenn Klettern geht) | linker Stick drücken |
@@ -154,6 +161,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
 | `scripts/showroom.gd` | 3D-Drehscheibe für Autos in Menüs |
 | `scripts/garage_ui.gd` | Tuning-Garage |
+| `scripts/nitros.gd` | Nitro-Flaschen zum Einsammeln |
 | `scripts/tuning.gd` | Tuning-Teile, Reifen, Preise |
 | `scripts/fuel_stations.gd` | Tankstellen |
 | `scripts/car_model.gd` | lädt die 3D-Automodelle und den Lack |
@@ -180,6 +188,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
+| `tests/nitro_test.gd` | Test: Nitro einsammeln, Vorrat voll, zünden, Schub, Wiederkommen |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/attention_test.gd` | Test: Polizeiaufmerksamkeit beim Anfahren, Fähigkeiten kaufen |
 | `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
@@ -195,6 +204,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/door_pick_test.gd` | Test: bei mehreren Autos nebeneinander wird das Auto vor der Figur gewählt |
 | `tests/drag_scroll_test.gd` | Test: Autohaus-Liste mit dem Finger auf den Einträgen scrollen, ohne etwas auszuwählen |
 | `tests/crack_test.gd` | Test: Schloss knacken hält die Welt an, Zeiger läuft gleichmäßig, drei Treffer klauen das Auto |
+| `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |

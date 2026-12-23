@@ -83,6 +83,7 @@ func _process(delta: float) -> void:
 	_show_timer = 0.25
 	var p: Vector3 = main.avatar.global_position
 	var simple_from := CarLod.distance(18.0, 35.0, 60.0)
+	_clear_old_wrecks(p)
 	for c in parked:
 		if is_instance_valid(c):
 			var d: float = c.global_position.distance_to(p)
@@ -94,6 +95,43 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- Geparkte Autos
+
+const WRECK_KEEP_MS := 20000     ## so lange bleibt ein angefahrenes Auto mindestens liegen
+const WRECK_FAR := 160.0         ## danach verschwindet es, sobald man so weit weg ist
+
+
+## Ein Verkehrsauto wurde angefahren: daraus wird ein echtes Auto ohne Fahrer, das
+## wegfliegt und danach herumsteht. Man kann es wie ein geparktes Auto knacken.
+func add_wreck(model_id: String, paint: Color, xf: Transform3D, lin: Vector3, ang: Vector3) -> void:
+	var c := Car.new()
+	c.model_id = model_id
+	c.is_player = false
+	c.paint_override = paint
+	add_child(c)
+	c.global_transform = xf
+	c.linear_velocity = lin
+	c.angular_velocity = ang
+	c.set_idle(true)
+	c.brake = 6.0
+	c.set_meta("bumped", Time.get_ticks_msec())
+	c.set_meta("wreck", true)
+	c.take_damage(clampf(lin.length() * 0.6, 3.0, 20.0))
+	parked.append(c)
+
+
+## Angefahrene Autos weit weg aufräumen; ein weggerammtes geparktes Auto wird ersetzt
+func _clear_old_wrecks(p: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	for c in parked.duplicate():
+		if not is_instance_valid(c) or not c.has_meta("bumped"):
+			continue
+		if now - int(c.get_meta("bumped")) < WRECK_KEEP_MS or c.global_position.distance_to(p) < WRECK_FAR:
+			continue
+		parked.erase(c)
+		var was_parked: bool = not c.has_meta("wreck")
+		c.queue_free()
+		if was_parked:
+			_spawn_parked()
 
 ## Ersatz für ein geklautes Auto: meist auf einen Parkplatz, sonst an den Straßenrand
 func _spawn_parked() -> void:

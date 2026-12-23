@@ -20,6 +20,9 @@ const ACTIVE_NEAR := 55.0      ## so nah fährt jedes Auto, auch hinter der Kame
 const ACTIVE_FAR := 230.0      ## bis hierhin fahren Autos, die im Bild sind
 const HIDE_FAR := 260.0        ## weiter weg: Auto ausgeblendet und eingefroren
 var _lod_timer := 0.0
+## Wird aufgerufen, wenn ein Auto weggeschleudert wird: (Modell, Lack, Transform, Tempo, Drehung).
+## Die Verbrecher-Logik macht daraus ein echtes Auto, das man danach noch klauen kann.
+var wreck_handler: Callable
 
 
 func _ready() -> void:
@@ -110,11 +113,21 @@ func update_activity() -> void:
 
 
 ## Ein Verkehrsauto wird angefahren: es wird zum echten Physik-Körper und fliegt weg
-func knock(tc: TrafficCar, push: Vector3) -> void:
+func knock(tc: TrafficCar, push: Vector3, strength := 1.0) -> void:
 	if not is_instance_valid(tc) or not cars.has(tc):
 		return
 	cars.erase(tc)
 	tc.drop_simple()
+	var fl := Vector3(push.x, 0, push.z)
+	var pw := clampf(fl.length(), 4.0, 40.0) * strength
+	var lin := fl.normalized() * pw * 0.7 + Vector3.UP * clampf(pw * 0.18, 1.5, 6.0 * strength)
+	var ang := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-2.5, 2.5), _rng.randf_range(-1, 1)) * clampf(pw / 12.0, 0.3, 1.6 * strength)
+	if wreck_handler.is_valid():
+		wreck_handler.call(tc.model_id, tc.paint, tc.global_transform, lin, ang)
+		tc.driver = null
+		tc.queue_free()
+		_respawn_far()
+		return
 	var rb := RigidBody3D.new()
 	rb.mass = 1000.0
 	rb.angular_damp = 0.4
@@ -126,10 +139,8 @@ func knock(tc: TrafficCar, push: Vector3) -> void:
 		rb.add_child(c)
 		if c is Node3D:
 			c.transform = xf
-	var flat := Vector3(push.x, 0, push.z)
-	var power := clampf(flat.length(), 4.0, 40.0)
-	rb.linear_velocity = flat.normalized() * power * 0.7 + Vector3.UP * clampf(power * 0.18, 1.5, 6.0)
-	rb.angular_velocity = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-2.5, 2.5), _rng.randf_range(-1, 1)) * clampf(power / 12.0, 0.3, 1.6)
+	rb.linear_velocity = lin
+	rb.angular_velocity = ang
 	tc.driver = null
 	tc.queue_free()
 	var t := get_tree().create_timer(WRECK_TIME)

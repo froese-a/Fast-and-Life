@@ -9,6 +9,7 @@ extends Node3D
 
 const AREA := Rect2(-470, -1090, 1230, 670)   # muss zu Terrain.FLAT[0] passen
 const SMALL_AREA := Rect2(-90, -960, 520, 540)   # kleine Karte: Innenstadt bis zum Südrand
+const NO_AREA := Rect2(1e6, 1e6, 0, 0)       # Karte ohne Stadt: weit weg, nichts liegt darin
 const ROAD_W := 14.0
 const LANE := 3.5             # Abstand der Fahrspur von der Straßenmitte
 const SIDEWALK := 4.0
@@ -140,6 +141,8 @@ func bounds() -> Rect2:
 
 ## Bebaute Fläche: ganze Stadt oder (kleine Karte) nur die Innenstadt
 static func area() -> Rect2:
+	if not Gfx.has_city:
+		return NO_AREA
 	return SMALL_AREA if Gfx.small_map else AREA
 
 
@@ -221,6 +224,12 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 	if da <= db:
 		return {"pos": pa, "dir": ps.dir, "d": da}
 	return {"pos": pb, "dir": -ps.dir, "d": db}
+
+
+## Zufällige Stelle auf einer Fahrspur (für Dinge zum Einsammeln)
+func random_road_point(rng: RandomNumberGenerator) -> Vector3:
+	var b := bounds()
+	return nearest_road_pose(Vector3(b.position.x + rng.randf() * b.size.x, 0.0, b.position.y + rng.randf() * b.size.y)).pos
 
 
 ## Punkt auf einer Straße: Bogenlänge s ab Knoten a. Gibt pos (Mitte), dir (Richtung a -> b) und right zurück.

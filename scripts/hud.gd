@@ -196,6 +196,7 @@ func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
 		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
 	_limit_label.text = str(limit)
+	_stvo_label.visible = Gfx.has_city
 	if not on:
 		_stvo_label.text = "StVO aus"
 		_stvo_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))

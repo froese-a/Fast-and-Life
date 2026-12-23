@@ -7,6 +7,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
 - **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Alle wichtigen Orte, Flughafen, Hafen, Bergwerk, Rennstrecke und Stunt-Park sind dabei. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
+- **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage, eine Tribüne und die Tankstelle. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben
@@ -135,7 +136,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `project.godot` | Projekteinstellungen |
 | `scenes/main.tscn` | Startszene |
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
-| `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, einfache Grafik) |
+| `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, nur Rennstrecke, einfache Grafik) |
 | `web/konto.js` | Google-Anmeldung, Spielstand im Konto, Profil-Fenster |
 | `scripts/profile_card.gd` | Profil oben links im Startmenü |
 | `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |
@@ -152,6 +153,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
 | `scripts/city.gd` | Stadt: Straßennetz mit Kurven und Brücken, Gebäude, Ampeln, Rampen, Autohaus |
+| `scripts/race_park.gd` | Karte nur mit Rennstrecke: Boxengasse, Garagen und Tribüne statt der Stadt |
 | `scripts/clothes_ui.gd` | Laden Neon Threads: Hemden und Fähigkeiten |
 | `scripts/skills.gd` | Fähigkeiten der Figur: Gesundheit, Ausdauer, Polizeiaufmerksamkeit |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |

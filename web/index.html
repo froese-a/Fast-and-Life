@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fast and Life</title>
-<meta name="description" content="Open-World-Autospiel im Browser. Wähle große oder kleine Karte, gute oder einfache Grafik.">
+<meta name="description" content="Open-World-Autospiel im Browser. Wähle große Karte, kleine Karte oder nur die Rennstrecke, gute oder einfache Grafik.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d0a18">
 <link rel="icon" href="index.icon.png">
@@ -19,7 +19,7 @@ body {
   padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   color: var(--text); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-header, main { width: 100%; max-width: min(1080px, 145vh); margin: 0 auto; }
+header, main { width: 100%; max-width: min(1280px, 170vh); margin: 0 auto; }
 h1 { margin: 0; color: var(--pink); font-size: clamp(28px, 6vh, 56px); line-height: 1.05; font-weight: 800; text-transform: uppercase; }
 header p { margin: 6px 0 0; color: var(--soft); }
 header { position: relative; }
@@ -31,7 +31,7 @@ header { position: relative; }
 #konto:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 #konto[hidden] { display: none; }
 @media (min-width: 720px) { #konto { position: absolute; right: 0; top: 0; margin: 0; } header { padding-right: 250px; } }
-main { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.4vw, 28px); }
+main { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(14px, 2.4vw, 28px); }
 .wahl {
   display: flex; flex-direction: column; overflow: hidden;
   color: inherit; text-decoration: none; background: #1a1529;
@@ -45,6 +45,9 @@ main { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.
 h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 .text p { margin: 4px 0 0; color: var(--soft); font-size: 16px; }
 .zuletzt h2::after { content: "zuletzt gespielt"; display: inline-block; margin-left: 10px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 900px) {
+  main { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 760px) and (orientation: portrait) {
   main { grid-template-columns: 1fr; }
 }
@@ -75,6 +78,13 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
     <div class="text">
       <h2>Kleine Karte</h2>
       <p>Gute Grafik, aber nur die Innenstadt. Läuft flüssiger.</p>
+    </div>
+  </a>
+  <a class="wahl" data-grafik="strecke" href="spiel.html?grafik=normal&amp;karte=strecke&amp;v=__VERSION__">
+    <img src="karte-strecke.jpg?v=__VERSION__" width="960" height="540" alt="Autos auf der Start-Ziel-Geraden mit Boxengasse und Tribüne">
+    <div class="text">
+      <h2>Nur Rennstrecke</h2>
+      <p>Rennen ohne Stadt und Verkehr. Mit Boxengasse und Tankstelle.</p>
     </div>
   </a>
   <a class="wahl" data-grafik="einfach" href="spiel.html?grafik=einfach&amp;v=__VERSION__">

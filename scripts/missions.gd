@@ -436,6 +436,11 @@ func next_story() -> Dictionary:
 	return {}
 
 
+## Gibt es den Ort des Auftraggebers auf dieser Karte?
+static func playable(d: Dictionary) -> bool:
+	return Gfx.has_city or String(d.at[0]) == "race"
+
+
 func story_done() -> int:
 	var done: Array = Rewards.data(save).done
 	return STORY.filter(func(m): return done.has(m.id)).size()
@@ -448,9 +453,10 @@ func _refresh_givers() -> void:
 	givers.clear()
 	var defs := []
 	var ns := next_story()
-	if not ns.is_empty():
+	if not ns.is_empty() and playable(ns):
 		defs.append(ns)
-	defs.append_array(JOBS)
+	if Gfx.has_city:
+		defs.append_array(JOBS)
 	for d in defs:
 		var pos := _place(d.at, true)
 		var story: bool = String(d.id).begins_with("s_")

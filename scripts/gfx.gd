@@ -45,6 +45,26 @@ static func _read_small_map() -> bool:
 	return OS.get_cmdline_user_args().has("--karte=klein")
 
 
+## Karte nur mit der Rennstrecke: keine Stadt, kein Verkehr (siehe RacePark).
+## Startseite: spiel.html?karte=strecke. Ohne Browser: godot -- --karte=strecke
+static var track_only := _read_map() == "strecke"
+## Was es auf der gewählten Karte gibt
+static var has_city := not track_only
+static var has_track := true
+static var has_harbor := not track_only
+static var has_airport := not track_only
+static var has_mine := not track_only
+
+
+static func _read_map() -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('karte') || ''", true))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--karte="):
+			return a.trim_prefix("--karte=")
+	return ""
+
+
 ## Sichtweite einer Kamera in der Spielwelt
 static func view_distance(normal: float) -> float:
 	return minf(normal, LOW_VIEW_DIST) if low else normal

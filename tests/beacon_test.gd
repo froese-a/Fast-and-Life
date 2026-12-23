@@ -56,7 +56,9 @@ func _process(_d: float) -> bool:
 			var pose: Dictionary = main.city.nearest_road_pose(Vector3(bc.pos.x, 0, bc.pos.y))
 			var right: Vector3 = pose.dir.cross(Vector3.UP)
 			for lane: Vector3 in [pose.pos, pose.pos - right * City.LANE * 2.0]:
-				if main._beacon_building(lane) != bc.b:
+				# Auf der anderen Spur darf auch die Säule gegenüber näher sein
+				var got: Dictionary = main._beacon_building(lane)
+				if got.is_empty() or (lane == pose.pos and got != bc.b):
 					fails.append("kein Banner von der Straße: " + bc.b.name)
 		print("FEHLER: ", fails if not fails.is_empty() else "keine")
 		quit()

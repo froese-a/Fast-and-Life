@@ -469,7 +469,8 @@ func _build_beacons() -> void:
 			continue
 		var spot: Vector2 = b.get("spot", Vector2.INF)
 		if spot == Vector2.INF:
-			spot = city.entrance_spot(b)
+			# Abstand halten, damit sich zwei Säulen nicht im Weg stehen
+			spot = city.entrance_spot(b, PackedVector2Array(_beacons.map(func(bc): return bc.pos)), 12.0)
 		b["pillar"] = spot
 		_add_beacon(spot, b.color, BEACON_ICONS.get(b.kind, b.kind), b)
 

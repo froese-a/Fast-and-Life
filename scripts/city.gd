@@ -162,6 +162,8 @@ func is_on_road(p: Vector3) -> bool:
 	var v := Vector2(p.x, p.z)
 	if AREA.has_point(v) and Terrain.height(p.x, p.z) > -0.25:
 		return true
+	if in_stunt_park(v):
+		return true
 	return road_dist(v) <= ROAD_W * 0.5 + SIDEWALK
 
 
@@ -1121,16 +1123,16 @@ func _build_specials() -> void:
 				same.append(cl)
 				return cl
 		return {}
-	# Autohaus zentral, Stunt-Parks eher am Stadtrand, dazu Parks, Parkplätze, Hochhäuser, Tankstelle
+	# Autohaus zentral, dazu Parks, Parkplätze, Hochhäuser, Tankstelle
 	var spec: Array = []
 	var cl_dealer: Dictionary = pick.call(0, 12, 0.0, spec)
 	if not cl_dealer.is_empty():
 		_build_dealer(cl_dealer)
-	var stunts: Array = []
+	_build_stunt_park()
+	# Zwei Plätze am Stadtrand (früher Stunt-Parks) sind jetzt Parkplätze, gebaut nach den anderen
+	var edge_lots: Array = []
 	for k in 2:
-		var cl: Dictionary = pick.call(cells.size() / 2, cells.size(), 450.0, stunts)
-		if not cl.is_empty():
-			_build_stunt_park(cl)
+		pick.call(cells.size() / 2, cells.size(), 450.0, edge_lots)
 	var fuel: Array = []
 	var cl_fuel: Dictionary = pick.call(cells.size() / 3, cells.size(), 0.0, fuel)
 	if not cl_fuel.is_empty():
@@ -1150,6 +1152,8 @@ func _build_specials() -> void:
 		var cl: Dictionary = pick.call(0, cells.size(), 170.0, lots)
 		if not cl.is_empty():
 			_build_parking(cl)
+	for cl: Dictionary in edge_lots:
+		_build_parking(cl)
 
 
 ## Nur ein paar Kasinos ohne festen Ort (alle Kasinos stehen auf der Karte), der Rest sind Hotels
@@ -1189,8 +1193,8 @@ func _assign_landmarks() -> void:
 					ok = false
 			if lm[2] in ["garage", "fence", "clothes", "home", "paint"] and b.height > 45.0:
 				ok = false
-			# In die Lackiererei fährt man auf der Flucht: die Lichtsäule muss an der Straße stehen
-			if ok and lm[2] == "paint" and road_dist(_entrance_edge(b)) > ROAD_W * 0.5 + 2.0:
+			# Die Lichtsäule muss direkt vor dem Haus an der Straße stehen
+			if ok and road_dist(_entrance_edge(b)) > ROAD_W * 0.5 + 2.0:
 				ok = false
 			if not ok:
 				continue
@@ -1202,8 +1206,9 @@ func _assign_landmarks() -> void:
 
 ## Freie Stelle mitten auf dem Gehweg, möglichst nah an p und auf derselben Straßenseite.
 ## Nie auf einer Fahrbahn (auch nicht der Querstraße), einer Rampe, Brücke, Palme oder Ampel.
+## avoid: Stellen, zu denen gap Meter Abstand bleiben soll (andere Lichtsäulen).
 ## Gibt es in der Nähe keine Straße, bleibt p, wie es ist.
-func sidewalk_spot(p: Vector2) -> Vector2:
+func sidewalk_spot(p: Vector2, avoid := PackedVector2Array(), gap := 0.0) -> Vector2:
 	var n := _nearest(p, SEG_CELL)
 	if n[1] < 0 or n[0] > SEG_CELL:
 		return p
@@ -1225,7 +1230,7 @@ func sidewalk_spot(p: Vector2) -> Vector2:
 		for sd: float in [side, -side]:
 			var w: Vector3 = ps.pos + ps.right * off * sd
 			var q := Vector2(w.x, w.z)
-			if _sidewalk_free(q):
+			if _sidewalk_free(q) and not Array(avoid).any(func(o: Vector2): return o.distance_to(q) < gap):
 				return q
 	return p
 
@@ -1245,8 +1250,8 @@ func _sidewalk_free(q: Vector2) -> bool:
 
 ## Stelle für die Lichtsäule eines Ortes: vor der Seite, die zur nächsten Straße zeigt,
 ## auf dem Gehweg.
-func entrance_spot(b: Dictionary) -> Vector2:
-	return sidewalk_spot(_entrance_edge(b))
+func entrance_spot(b: Dictionary, avoid := PackedVector2Array(), gap := 0.0) -> Vector2:
+	return sidewalk_spot(_entrance_edge(b), avoid, gap)
 
 
 ## Straßenrand vor dem Eingang
@@ -1333,7 +1338,7 @@ func _build_parking(cl: Dictionary) -> void:
 	_add_flat_mesh(st, 0.9)
 	_occupy(c, Vector2(half, half), rot)
 	parking_lots.append({"c": c, "half": half, "rot": rot})
-	var pname := "Parkplatz %s" % ["Nord", "Mitte", "Süd", "West", "Ost", "Am Fluss", "Neon", "Wüste"][(parking_lots.size() - 1) % 8]
+	var pname := "Parkplatz %s" % ["Nord", "Mitte", "Süd", "West", "Ost", "Am Fluss", "Neon", "Wüste", "Palmen", "Sonne"][(parking_lots.size() - 1) % 10]
 	buildings.append({"name": pname, "kind": "parking", "color": Color(0.35, 0.65, 1.0), "model": "",
 		"rect": Rect2(c - Vector2(half, half), Vector2(size, size)), "rot": rot})
 
@@ -1465,26 +1470,42 @@ func _build_dealer(cl: Dictionary) -> void:
 	_occupy(c, Vector2(half, half), rot)
 
 
-## Stunt-Park: offener Platz mit Rampen in verschiedenen Größen
-func _build_stunt_park(cl: Dictionary) -> void:
-	var c: Vector2 = cl.c
-	var rot: float = cl.rot
-	var half: float = minf(cl.half, 44.0)
+## Stunt-Park in der Wüste am Zubringer zur Rennstrecke: viel Anlauf und Auslauf,
+## die Rampen liegen auf eigenen Bahnen mit 34 m Abstand
+const STUNT_C := Vector2(-56, -318)
+const STUNT_HALF := Vector2(134, 78)
+const STUNT_ROT := 0.087      # parallel zum Zubringer
+## Bahnen: Beginn der Rampe (längs, quer), Richtung, Länge, Breite, Höhe. Die erste ist die größte.
+const STUNT_RAMPS := [
+	[Vector2(-50, 0), 1.0, 16.0, 8.0, 4.2],
+	[Vector2(60, -34), -1.0, 12.0, 6.0, 3.2],
+	[Vector2(60, 34), -1.0, 10.0, 5.0, 2.5],
+	[Vector2(-85, -66), 1.0, 7.0, 4.0, 1.4],
+	[Vector2(35, -66), 1.0, 9.0, 5.0, 2.0],
+	[Vector2(95, 66), -1.0, 7.0, 4.0, 1.4],
+	[Vector2(-25, 66), -1.0, 9.0, 5.0, 2.0],
+]
+
+
+func _build_stunt_park() -> void:
+	var c := STUNT_C
+	var rot := STUNT_ROT
+	var half := STUNT_HALF
+	var orange := Color(1.0, 0.55, 0.15)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_orect(st, c, rot, Vector2(-half, -half), Vector2(half, half), 0.05, Color(0.33, 0.31, 0.3))
-	# Markierungen: orange Fahrlinien
-	for k in [-1, 1]:
-		_orect(st, c, rot, Vector2(-half + 3, k * half * 0.45 - 0.3), Vector2(half - 3, k * half * 0.45 + 0.3), 0.06, Color(1.0, 0.55, 0.15))
+	_orect(st, c, rot, -half, half, 0.03, Color(0.33, 0.31, 0.3))
+	# Orange Linien zwischen den Bahnen
+	for z: float in [-50.0, -17.0, 17.0, 50.0]:
+		_orect(st, c, rot, Vector2(-half.x + 6, z - 0.3), Vector2(half.x - 6, z + 0.3), 0.05, orange)
 	_add_flat_mesh(st, 0.85)
-	var fx := _basis(rot) * Vector3(1, 0, 0)
-	# Große Schanze in der Mitte, dazu zwei kleine in die andere Richtung
-	_ramp(_xf(c, rot, Vector2(-half * 0.45, 0)), fx, 12.0, 6.0, 3.2)
-	_ramp(_xf(c, rot, Vector2(half * 0.35, -half * 0.45)), -fx, 7.0, 4.0, 1.4)
-	_ramp(_xf(c, rot, Vector2(half * 0.35, half * 0.45)), -fx, 7.0, 4.0, 1.6)
-	_occupy(c, Vector2(half, half), rot)
-	buildings.append({"name": "Stunt-Park", "kind": "stunt", "color": Color(1.0, 0.55, 0.15), "model": "",
-		"rect": Rect2(c - Vector2(half, half), Vector2(half, half) * 2.0), "rot": rot})
+	for r: Array in STUNT_RAMPS:
+		_ramp(_xf(c, rot, r[0]), _basis(rot) * Vector3(r[1], 0, 0), r[2], r[3], r[4])
+	_occupy(c, half, rot)
+	buildings.append({"name": "Stunt-Park", "kind": "stunt", "color": orange, "model": "",
+		"rect": Rect2(c - half, half * 2.0), "rot": rot})
+	# Schild an der Einfahrt vom Zubringer
+	var at := Vector2(half.x - 4.0, -17.0)
 	var sign := Label3D.new()
 	sign.text = "STUNT PARK"
 	sign.font_size = 140
@@ -1494,11 +1515,16 @@ func _build_stunt_park(cl: Dictionary) -> void:
 	sign.outline_modulate = Color(0.15, 0.05, 0)
 	sign.shaded = false
 	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sign.position = _xf(c, rot, Vector2(0, -half + 1.0), 10.0)
+	sign.position = _xf(c, rot, at, 10.0)
 	add_child(sign)
 	var pole := _neon_box(Vector3(0.4, 9.0, 0.4), Color(1.0, 0.6, 0.2))
-	pole.position = _xf(c, rot, Vector2(0, -half + 1.0), 4.5)
+	pole.position = _xf(c, rot, at, 4.5)
 	add_child(pole)
+
+
+func in_stunt_park(v: Vector2) -> bool:
+	var l := (v - STUNT_C).rotated(-STUNT_ROT).abs()
+	return l.x <= STUNT_HALF.x and l.y <= STUNT_HALF.y
 
 
 func _reserve_fuel(cl: Dictionary) -> void:

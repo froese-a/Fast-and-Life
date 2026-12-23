@@ -66,7 +66,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Neue Stadt:**
 - **Etwa dreimal so große Stadt ohne starres Raster:** geschwungene Straßen, T-Kreuzungen, große und kleine Blöcke, ein unregelmäßiger Stadtrand. Etwa 450 Gebäude stehen an den Straßen, zur Innenstadt hin höher.
 - **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
-- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
+- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und ein großer **Stunt-Park** in der Wüste am Zubringer zur Rennstrecke, mit sieben Rampen und viel Platz dazwischen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
 - **Lackiererei „Blitzlack“** (Lichtsäule mit Farbroller): Fährst du während einer Polizeijagd mit deinem eigenen Auto langsam hinein, bekommt es einen anderen Lack und die Polizei verliert dich. Der Lack ist nur geliehen: Ist die Jagd vorbei, ist nach dem Pausieren oder Neuladen dein alter Lack wieder da.

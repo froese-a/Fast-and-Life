@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> bool:
 				t = 0.0
 		"ramp":
 			if t < delta * 1.5:
-				# erste Rampe in der Liste ist die große im ersten Stunt-Park
+				# erste Rampe in der Liste ist die große im Stunt-Park
 				var r0: Dictionary = c.ramps[0]
 				car.place_at(r0.pos - r0.dir * 18.0, r0.dir)   # Anlauf innerhalb des Parks
 				max_y = -100.0

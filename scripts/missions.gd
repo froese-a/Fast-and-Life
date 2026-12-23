@@ -492,6 +492,12 @@ func _place(at: Array, road: bool) -> Vector3:
 			p += Vector3(0, 0, 28.0)
 		"building":
 			p = main._building_pos(at[1])
+			for b in main.city.buildings:
+				if road and b.kind == at[1]:
+					# Vor den Eingang (Lichtsäule), nicht an irgendeine Straße neben der Mitte
+					var e: Vector2 = b.get("pillar", main.city.entrance_spot(b))
+					p = Vector3(e.x, 0, e.y)
+					break
 		"mine":
 			p = Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40)
 			road = false
@@ -514,15 +520,8 @@ func _place(at: Array, road: bool) -> Vector3:
 
 ## Von der Fahrbahn auf den Gehweg daneben, mit Abstand zu den Säulen der Orte
 func _on_sidewalk(p: Vector3) -> Vector3:
-	var q: Vector2 = main.city.sidewalk_spot(Vector2(p.x, p.z))
-	for bc in main._beacons:
-		if q.distance_to(bc.pos) < 5.0:
-			var pose: Dictionary = main.city.nearest_road_pose(Vector3(q.x, 0, q.y))
-			for step: float in [9.0, -9.0, 16.0, -16.0]:
-				var a: Vector3 = Vector3(q.x, 0, q.y) + pose.dir * step
-				var r: Vector2 = main.city.sidewalk_spot(Vector2(a.x, a.z))
-				if r.distance_to(bc.pos) >= 5.0:
-					return Vector3(r.x, p.y, r.y)
+	var taken := PackedVector2Array(main._beacons.map(func(bc): return bc.pos))
+	var q: Vector2 = main.city.sidewalk_spot(Vector2(p.x, p.z), taken, 5.0)
 	return Vector3(q.x, p.y, q.y)
 
 

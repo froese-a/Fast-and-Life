@@ -45,14 +45,14 @@ func _process(_d: float) -> bool:
 				check(EngineSound.PROFILES[r].db > before, "nicht lauter als davor: " + r)
 				before = EngineSound.PROFILES[r].db
 			check(EngineSound.kind_for("pico") == "small", "Pico klingt falsch")
-			check(EngineSound.kind_for("halcyon_phantom") == "v12", "Phantom ist kein V12")
-			check(EngineSound.kind_for("grizzly_goliath") == "blower", "Goliath ohne Kompressor-V8")
+			check(EngineSound.kind_for("halcyon_phantom") == "race", "Phantom ohne Rennmotor")
+			check(EngineSound.kind_for("grizzly_goliath") == "muscle", "Goliath ohne V8")
 			check(EngineSound.kind_for("voltline_surge") == "electric", "Surge nicht elektrisch")
 			main.hud._help.visible = false
 		10:
 			swap("halcyon_phantom")
 		40:
-			check(a.engine_kind == "v12", "falscher Motor: " + a.engine_kind)
+			check(a.engine_kind == "race", "falscher Motor: " + a.engine_kind)
 			check(playing(a._on + a._off) >= 1, "Motor stumm")
 			check(a.song in GameAudio.CALM, "keine ruhige Musik: " + a.song)
 			last_rpm = a.engine_rpm

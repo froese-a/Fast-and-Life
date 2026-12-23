@@ -44,7 +44,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Kein Taxi gibt es im Rennen, mit Fahndung oder weit weg von einer Straße.
 
 **Musik und Sounds (neu):**
-- **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** V12 (Hypercars) oder Kompressor-V8 (Jeep, Pickup, Wüstenrenner) mit Knallen aus dem Auspuff (beim Gaswegnehmen, im Schub, beim Anfahren mit Vollgas und beim Schalten). Episch knallt seltener. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
+- **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** Rennmotor (Hypercars) oder tiefer V8 (Jeep, Pickup, Wüstenrenner), beide aus echten Rennwagen-Aufnahmen, mit Knallen aus dem Auspuff (beim Gaswegnehmen, im Schub, beim Anfahren mit Vollgas und beim Schalten). Episch knallt seltener. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
 - **Umgebung:** Verkehr, Rennbots, Sirenen und Polizei-Heli hört man aus ihrer Richtung. Dazu Reifenquietschen, Schotter, Fahrtwind, Unfälle, Explosion und Hupe (H).
 - **Musik:** drei ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
 - Lautstärke von Musik und Geräuschen einzeln in den Einstellungen, ganz links ist aus.
@@ -166,7 +166,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/game_audio.gd` | Motoren, Geräusche und Musik im Spiel |
 | `scripts/engine_sound.gd` | welches Auto welchen Motorklang hat (Lautstärke, Drehzahlen) |
 | `scripts/web_music.gd` | Musik in der Web-Version (der Browser spielt sie ab) |
-| `tools/build_sounds.py`, `tools/build_music.py` | erzeugen alle Geräusche und die Musik |
+| `tools/build_sounds.py`, `tools/build_music.py` | erzeugen Geräusche, Motoren und Musik |
+| `tools/build_race_engines.py` | macht aus echten Aufnahmen die Motoren der legendären Autos |
 | `tests/audio_test.gd` | Test: Motorklang, Musikwechsel, Lautstärke, Sirene |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
 | `tests/police_heli_test.gd` | Test: fünfter Stern, Polizei-Heli rammt Auto, Figur und Hubschrauber, zerschellt an Häusern |
@@ -212,7 +213,9 @@ Automatischer Fahrtest: `godot --headless --fixed-fps 120 -s tests/drive_test.gd
 
 ## Musik und Sounds
 
-Alles selbst erzeugt mit `tools/build_sounds.py` und `tools/build_music.py`, keine fremden Aufnahmen oder Lieder.
+Musik, Geräusche und die meisten Motoren sind selbst erzeugt mit `tools/build_sounds.py` und `tools/build_music.py`.
+
+Die Motoren der legendären Autos stammen aus echten Aufnahmen: **„Drag racing SFX“** von Fun Gi Development, **CC0**, https://opengameart.org/content/drag-racing-sfx, verarbeitet mit `tools/build_race_engines.py`.
 
 ## Grafik-Quellen
 

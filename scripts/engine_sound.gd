@@ -18,14 +18,15 @@ const PROFILES := {
 	"sport4": {"idle": 900.0, "red": 6300.0, "db": -8.5, "pops": 0.0},
 	"v6": {"idle": 850.0, "red": 6900.0, "db": -6.0, "pops": 0.15},
 	"v8": {"idle": 800.0, "red": 7200.0, "db": -3.5, "pops": 0.5, "turbo": true},
-	"v12": {"idle": 1100.0, "red": 9200.0, "db": 0.0, "pops": 1.0},
-	"blower": {"idle": 780.0, "red": 6900.0, "db": 0.5, "pops": 1.0},
+	# aus echten Rennwagen-Aufnahmen (tools/build_race_engines.py)
+	"race": {"idle": 1000.0, "red": 7900.0, "db": 0.0, "pops": 1.0},
+	"muscle": {"idle": 800.0, "red": 5600.0, "db": 0.5, "pops": 1.0},
 	"electric": {"idle": 500.0, "red": 9500.0, "db": -8.0, "pops": 0.0},
 	"bike1": {"idle": 1300.0, "red": 8400.0, "db": -8.0, "pops": 0.15},
 	"bike2": {"idle": 850.0, "red": 5400.0, "db": -4.5, "pops": 0.5},
 	"bike4": {"idle": 1400.0, "red": 12000.0, "db": -3.5, "pops": 0.6},
 }
-const BY_RARITY := ["small", "sport4", "v6", "v8", "v12"]
+const BY_RARITY := ["small", "sport4", "v6", "v8", "race"]
 
 
 ## Name des Motorklangs für ein Modell aus CarData
@@ -39,9 +40,9 @@ static func kind_for(model_id: String) -> String:
 		return "electric"
 	if model_id == "police":
 		return "v6"
-	# Legendäre Geländewagen und Pickups: Kompressor-V8 statt V12
+	# Legendäre Geländewagen und Pickups: tiefer, bulliger V8 statt Rennmotor
 	if m.rarity == 4 and float(m.get("offroad", 0.0)) >= 0.6:
-		return "blower"
+		return "muscle"
 	return BY_RARITY[clampi(m.rarity, 0, 4)]
 
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Erzeugt alle Motorsounds und Effekte nach assets/audio (alles selbst berechnet, keine fremden Aufnahmen).
+"""Erzeugt alle Motorsounds und Effekte nach assets/audio (alles selbst berechnet).
 
 Aufruf: python3 tools/build_sounds.py      (braucht numpy)
+
+Die Motoren der legendären Autos kommen aus echten Aufnahmen: tools/build_race_engines.py.
 
 Motoren: Jede Zündung ist ein kurzer Druckstoß. Zylinderzahl und Zündabstände ergeben den Klang,
 danach formt der Auspuff (Resonanzen, Dämpfer, Verzerrung) den Ton. Gerechnet wird im Kreis (FFT),
@@ -73,8 +75,6 @@ def fire_angles(kind):
         return [(a, k % 2) for k, a in enumerate(range(0, 720, 120))]
     if kind == "v8":                       # Kreuzwelle: Bänke zünden unregelmäßig, das gibt das Blubbern
         return [(a, b) for a, b in zip(range(0, 720, 90), [0, 1, 1, 0, 1, 0, 0, 1])]
-    if kind == "v12":
-        return [(a, k % 2) for k, a in enumerate(range(0, 720, 60))]
     raise ValueError(kind)
 
 
@@ -97,10 +97,6 @@ ENGINES = {
                rough=.12, gas=.20, intake=.16, mech=.03, bite=0.85, rms=.18),
     "v8": dict(fire="v8", idle=800, red=7200, header=3.6, pipe=11.5, refl=.62, muffle=2900, front=.26, sat=1.1,
                rough=.15, gas=.26, intake=.18, mech=.025, bite=0.95, rms=.19),
-    "v12": dict(fire="v12", idle=1100, red=9200, header=1.9, pipe=7.4, refl=.62, muffle=6500, front=.13, sat=1.2,
-                rough=.11, gas=.30, intake=.24, mech=.03, bite=1.15, rms=.20),
-    "blower": dict(fire="v8", idle=780, red=6900, header=4.1, pipe=9.5, refl=.68, muffle=4300, front=.20, sat=1.6,
-                   rough=.19, gas=.34, intake=.18, mech=.02, bite=1.0, rms=.20, whine=11.3),
     "bike1": dict(fire="i1", idle=1300, red=8400, header=3.0, pipe=6.0, refl=.5, muffle=1700, front=.30, sat=.7,
                   rough=.13, gas=.18, intake=.16, mech=.06, bite=0.7, rms=.16),
     "bike2": dict(fire="v2", idle=850, red=5400, header=3.8, pipe=7.5, refl=.6, muffle=2300, front=.28, sat=1.1,

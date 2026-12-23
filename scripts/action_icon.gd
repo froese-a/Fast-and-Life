@@ -388,6 +388,11 @@ func _draw() -> void:
 			_poly([Vector2(16, 36), Vector2(36, 20), Vector2(64, 20), Vector2(84, 36), Vector2(74, 50),
 				Vector2(68, 45), Vector2(68, 82), Vector2(32, 82), Vector2(32, 45), Vector2(26, 50)])
 			_circle(50, 20, 9, hole)
+		"paint":
+			# Farbroller
+			_rect(20, 20, 70, 42)
+			_line([Vector2(70, 31), Vector2(81, 31), Vector2(81, 53), Vector2(48, 53), Vector2(48, 62)], 5)
+			_rect(42, 60, 54, 84)
 		"hotel":
 			# Bett
 			_rect(16, 30, 24, 78)

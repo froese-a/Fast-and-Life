@@ -36,6 +36,8 @@ signal damaged(amount: float)
 signal rammed(body: Node, kmh: float)   ## Spieler fährt ein anderes Auto an
 var _prev_vel := Vector3.ZERO
 var _paint: ShaderMaterial
+## Tarnlack aus der Lackiererei (Alpha 0 = keiner). Gilt nur auf Zeit und wird nicht gespeichert.
+var disguise := Color(0, 0, 0, 0)
 var _real_brake: StandardMaterial3D     ## Rücklichter beim realistischen Modell
 var high_detail := false                ## volles Modell auch ohne Spieler (Autohaus, Garage)
 var _model: Node3D
@@ -1233,8 +1235,19 @@ func take_damage(add: float) -> void:
 		explode.emit()
 
 
+## Lack, den das Auto ohne Tarnung hat
+func own_paint() -> Color:
+	return CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
+
+
+## Tarnlack auftragen, Color(0, 0, 0, 0) bringt den eigenen Lack zurück
+func set_disguise(col: Color) -> void:
+	disguise = col
+	_update_damage_look()
+
+
 func _update_damage_look() -> void:
-	var base: Color = CarData.get_model(model_id).color if paint_override.a == 0.0 else paint_override
+	var base := disguise if disguise.a > 0.0 else own_paint()
 	if _paint == null:
 		return
 	_paint.set_shader_parameter("paint", base)

@@ -53,7 +53,7 @@ func _run() -> void:
 	await wait(0.5)
 	main.hud._help.visible = false
 	main._exit_car()
-	var only := OS.get_cmdline_user_args()
+	var only := preload("res://tests/test_args.gd").own()
 	for part in ["orte", "jetski", "jet", "bizjet", "heli", "seaplane", "crash", "bikes"]:
 		if not only.is_empty() and not only.has(part):
 			continue

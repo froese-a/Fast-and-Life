@@ -9,6 +9,7 @@ signal full          ## Vorrat ist voll, die Flasche bleibt liegen
 
 const MAX := 3                    ## so viele Flaschen passen in den Vorrat
 const CITY_COUNT := 20            ## so viele liegen gleichzeitig in der Stadt
+const CITY_COUNT_SMALL := 8       ## kleine Karte
 const TRACK_COUNT := 6            ## feste Plätze auf der Rennstrecke
 const CITY_RESPAWN := 40.0        ## Sekunden, bis woanders in der Stadt eine neue liegt
 const TRACK_RESPAWN := 20.0       ## Sekunden, bis sie auf der Rennstrecke wieder da ist
@@ -29,6 +30,10 @@ var _full_wait := 0.0
 var _parts: Array = []            ## [Mesh, Material, Transform], von allen Flaschen geteilt
 
 
+static func city_count() -> int:
+	return CITY_COUNT_SMALL if Gfx.small_map else CITY_COUNT
+
+
 func setup(c: City, t: Track) -> void:
 	city = c
 	track = t
@@ -38,7 +43,7 @@ func setup(c: City, t: Track) -> void:
 		var s := track.sample(track.length * (i + 0.5) / TRACK_COUNT)
 		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
 		_add(s.pos + right * (3.0 if i % 2 == 0 else -3.0), true)
-	for i in CITY_COUNT:
+	for i in city_count():
 		_add(_city_spot(), false)
 
 

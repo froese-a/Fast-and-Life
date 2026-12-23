@@ -11,7 +11,7 @@ var bottle: Dictionary
 
 func _initialize() -> void:
 	SaveGame.disabled = true
-	for a in OS.get_cmdline_user_args():
+	for a in preload("res://tests/test_args.gd").own():
 		if a.begins_with("bilder="):
 			shots = a.trim_prefix("bilder=")
 	main = load("res://scenes/main.tscn").instantiate()
@@ -49,7 +49,7 @@ func _process(_d: float) -> bool:
 	match frame:
 		5:
 			main.hud._help.visible = false
-			_check(ni.bottles.size() == Nitros.CITY_COUNT + Nitros.TRACK_COUNT, "Anzahl Flaschen: %d" % ni.bottles.size())
+			_check(ni.bottles.size() == Nitros.city_count() + Nitros.TRACK_COUNT, "Anzahl Flaschen: %d" % ni.bottles.size())
 			for b in ni.bottles:
 				_check(main.is_on_road(b.pos), "Flasche liegt neben der Straße: %s" % b.pos)
 			_press(true)       # ohne Vorrat passiert nichts

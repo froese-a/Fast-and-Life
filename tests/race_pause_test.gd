@@ -13,7 +13,7 @@ var frozen_pos := Vector3.ZERO
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := preload("res://tests/test_args.gd").own()
 	if args.size() > 0:
 		shots = args[0]
 	SaveGame.disabled = true

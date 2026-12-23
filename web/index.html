@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fast and Life</title>
-<meta name="description" content="Open-World-Autospiel im Browser. Wähle normale oder einfache Grafik.">
+<meta name="description" content="Open-World-Autospiel im Browser. Wähle große oder kleine Karte, gute oder einfache Grafik.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d0a18">
 <link rel="icon" href="index.icon.png">
@@ -30,8 +30,8 @@ header { position: relative; }
 #konto:hover { border-color: var(--pink); }
 #konto:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 #konto[hidden] { display: none; }
-@media (min-width: 720px) { #konto { position: absolute; right: 0; top: 0; margin: 0; } }
-main { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2.4vw, 28px); }
+@media (min-width: 720px) { #konto { position: absolute; right: 0; top: 0; margin: 0; } header { padding-right: 250px; } }
+main { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.4vw, 28px); }
 .wahl {
   display: flex; flex-direction: column; overflow: hidden;
   color: inherit; text-decoration: none; background: #1a1529;
@@ -44,8 +44,8 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2.4vw, 28
 .text { padding: 14px 18px 16px; }
 h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 .text p { margin: 4px 0 0; color: var(--soft); font-size: 16px; }
-.zuletzt h2::after { content: "zuletzt gespielt"; margin-left: 10px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
-@media (max-width: 600px) and (orientation: portrait) {
+.zuletzt h2::after { content: "zuletzt gespielt"; display: inline-block; margin-left: 10px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) and (orientation: portrait) {
   main { grid-template-columns: 1fr; }
 }
 @media (max-height: 480px) {
@@ -59,22 +59,29 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 <body>
 <header>
   <h1>Fast and Life</h1>
-  <p>Mit welcher Grafik möchtest du spielen? Dein Spielstand ist in beiden derselbe.</p>
+  <p>Welche Version möchtest du spielen? Dein Spielstand ist in allen derselbe.</p>
   <button id="konto" type="button" hidden>Mit Google anmelden</button>
 </header>
 <main>
   <a class="wahl" data-grafik="normal" href="spiel.html?grafik=normal&amp;v=__VERSION__">
     <img src="grafik-normal.jpg?v=__VERSION__" width="960" height="540" alt="Gelbes Auto in der Stadt mit Schatten und Straßenstruktur">
     <div class="text">
-      <h2>Normale Grafik</h2>
-      <p>Mit Schatten, Spiegelungen und weiter Sicht.</p>
+      <h2>Gute Grafik</h2>
+      <p>Ganze Stadt mit Schatten, Spiegelungen und weiter Sicht.</p>
+    </div>
+  </a>
+  <a class="wahl" data-grafik="klein" href="spiel.html?grafik=normal&amp;karte=klein&amp;v=__VERSION__">
+    <img src="karte-klein.jpg?v=__VERSION__" width="960" height="540" alt="Gelbes Auto in der kleinen Stadt mit guter Grafik">
+    <div class="text">
+      <h2>Kleine Karte</h2>
+      <p>Gute Grafik, aber nur die Innenstadt. Läuft flüssiger.</p>
     </div>
   </a>
   <a class="wahl" data-grafik="einfach" href="spiel.html?grafik=einfach&amp;v=__VERSION__">
     <img src="grafik-einfach.jpg?v=__VERSION__" width="960" height="540" alt="Dieselbe Stelle ohne Schatten und mit gröberem Bild">
     <div class="text">
       <h2>Einfache Grafik</h2>
-      <p>Für ältere Geräte oder wenn das Spiel ruckelt.</p>
+      <p>Ganze Stadt, gröberes Bild. Für ältere Geräte.</p>
     </div>
   </a>
 </main>

@@ -4,6 +4,7 @@ extends Node3D
 ## halten an roten Ampeln, biegen ab und halten Abstand zum Vordermann.
 
 const COUNT := 60
+const COUNT_SMALL := 28      # kleine Karte
 const STOP_DIST := City.STOP_DIST      # Haltelinie: Abstand von der Kreuzungsmitte
 
 var city: City
@@ -25,11 +26,15 @@ var _lod_timer := 0.0
 var wreck_handler: Callable
 
 
+static func count() -> int:
+	return COUNT_SMALL if Gfx.small_map else COUNT
+
+
 func _ready() -> void:
 	_rng.seed = 4242
 	var used := {}
 	var tries := 0
-	while cars.size() < COUNT and tries < 600:
+	while cars.size() < count() and tries < 600:
 		tries += 1
 		var ei := _rng.randi() % city.edges.size()
 		if not city.is_traffic_edge(ei):

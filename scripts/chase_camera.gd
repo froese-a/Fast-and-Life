@@ -81,7 +81,9 @@ func _physics_process(delta: float) -> void:
 			var k := 1.0 - exp(-delta * 2.5)
 			look_yaw = lerp_angle(look_yaw, 0.0, k)
 			look_pitch = lerpf(look_pitch, 0.0, k)
-	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0, 1.0 - exp(-delta * 3.0))
+	# Mit Nitro weitet sich der Blick: das Tempo ist zu spüren
+	var nitro := 12.0 if target is Car and target.nitro_left > 0.0 else 0.0
+	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0 + nitro, 1.0 - exp(-delta * 3.0))
 
 	if cockpit:
 		if target is Ride:

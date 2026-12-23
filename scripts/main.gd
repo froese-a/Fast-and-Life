@@ -40,6 +40,7 @@ var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfo
 var on_foot := false
 var fuel: FuelStations
 var packs: RepairPacks
+var nitros: Nitros
 var start_menu: StartMenu
 var menu_cam: Camera3D
 var menu_person: Node3D
@@ -228,6 +229,15 @@ func _ready() -> void:
 	packs.player = avatar
 	packs.collected.connect(_on_pack_collected)
 	hud.set_repair_packs(save.repair_packs)
+	# Nitro-Flaschen in der Stadt und auf der Rennstrecke
+	nitros = Nitros.new()
+	nitros.name = "Nitros"
+	add_child(nitros)
+	nitros.player = avatar
+	nitros.count = save.nitros
+	nitros.setup(city, track)
+	nitros.collected.connect(_on_nitro_collected)
+	nitros.full.connect(func(): hud.show_toast("Nitro ist voll (%d Flaschen)" % Nitros.MAX, 1.5, Nitros.COLOR.lightened(0.4)))
 	# Orte für Karten und Navi
 	markers = [
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke", "kind": "race"},
@@ -254,6 +264,7 @@ func _ready() -> void:
 	hud.minimap.crime = crime
 	hud.minimap.boats = boats
 	hud.minimap.fleet = fleet
+	hud.minimap.nitros = nitros
 	hud.set_money(save.money)
 	taxi = TaxiService.new()
 	taxi.name = "TaxiService"
@@ -336,6 +347,8 @@ func _set_player_refs() -> void:
 		pedestrians.player = avatar
 	if packs:
 		packs.player = avatar
+	if nitros:
+		nitros.player = avatar
 	if race:
 		race.player = car
 	if hud.minimap:
@@ -585,6 +598,7 @@ func _process(_delta: float) -> void:
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress(), crime.attention)
 	_update_fuel(_delta)
+	hud.set_nitro(save.nitros, car.nitro_left / Car.NITRO_TIME, avatar == car)
 	_update_person_health(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
 	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
@@ -599,6 +613,8 @@ func _process(_delta: float) -> void:
 		hud.show_toast("Fahrverbot! Du darfst gerade nicht in die Stadt.", 3.0)
 		var s0 := track.sample(track.length - 25.0)
 		car.place_at(s0.pos, s0.dir)
+	if Input.is_action_just_pressed("nitro"):
+		_use_nitro()
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
@@ -1530,6 +1546,22 @@ func _on_pack_collected() -> void:
 	save.repair_packs += 1
 	save.save_game()
 	hud.set_repair_packs(save.repair_packs)
+
+
+func _on_nitro_collected() -> void:
+	_set_nitros(save.nitros + 1)
+	hud.show_toast("+1 Nitro", 1.2, Nitros.COLOR.lightened(0.4))
+
+
+func _use_nitro() -> void:
+	if avatar == car and save.nitros > 0 and car.use_nitro():
+		_set_nitros(save.nitros - 1)
+
+
+func _set_nitros(n: int) -> void:
+	save.nitros = n
+	nitros.count = n
+	save.save_game()
 
 
 func _on_car_exploded() -> void:

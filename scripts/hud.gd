@@ -36,6 +36,10 @@ var _race: Label
 var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Tanken ...)
 var _banner_action: Label
 var _run_icon: ActionIcon         # zu Fuß: Laufen
+var _nitro_icon: ActionIcon       # im Auto: Nitro zünden
+var _nitro_bar: Control           # Flaschen und Restzeit über dem Tacho
+var _nitros := 0
+var _nitro_frac := 0.0            # laufendes Nitro: 1 = gerade gezündet, 0 = aus
 var _climb_icon: ActionIcon       # zu Fuß: Klettern (ersetzt Laufen)
 var _dash: Control                # dunkle Fläche hinter Tacho, Gang und Tank
 var _money_box: PanelContainer
@@ -176,7 +180,7 @@ func is_on_touch_control(pos: Vector2) -> bool:
 		var r := Rect2(b.global_position, b.texture_normal.get_size() * b.global_scale)
 		if r.grow(10.0).has_point(pos):
 			return true
-	for ic in [_run_icon, _climb_icon]:
+	for ic in [_run_icon, _climb_icon, _nitro_icon]:
 		if ic.is_visible_in_tree() and ic.get_global_rect().grow(10.0).has_point(pos):
 			return true
 	return false
@@ -238,6 +242,31 @@ func _draw_wanted() -> void:
 func set_repair_packs(n: int) -> void:
 	_packs.visible = n > 0
 	_packs.text = "Reparaturpaket x%d" % n
+
+
+## Nitro: Flaschen im Vorrat und Rest des laufenden Schubs (0..1), nur im Auto sichtbar
+func set_nitro(n: int, frac: float, driving: bool) -> void:
+	var show := driving and (n > 0 or frac > 0.0)
+	_nitro_bar.visible = show
+	_nitro_icon.visible = driving and n > 0
+	if n != _nitros or frac != _nitro_frac:
+		_nitros = n
+		_nitro_frac = frac
+		_nitro_bar.queue_redraw()
+
+
+func _draw_nitro() -> void:
+	var w := _nitro_bar.size.x
+	_nitro_bar.draw_style_box(_glass_style(Color(0.04, 0.05, 0.09, 0.62), Color(0.3, 0.7, 1.0, 0.5), 14), Rect2(Vector2.ZERO, _nitro_bar.size))
+	var cap := "NITRO" if _show_touch else "NITRO [N]"
+	_nitro_bar.draw_string(ThemeDB.fallback_font, Vector2(14, 22), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.75, 0.9, 1.0))
+	for k in Nitros.MAX:
+		var x := w - 20.0 - (Nitros.MAX - 1 - k) * 20.0
+		var col := Color(0.25, 0.7, 1.0) if k < _nitros else Color(1, 1, 1, 0.16)
+		_nitro_bar.draw_rect(Rect2(x - 5, 11, 10, 14), col)
+		_nitro_bar.draw_rect(Rect2(x - 2, 6, 4, 4), col)
+	if _nitro_frac > 0.0:
+		_nitro_bar.draw_rect(Rect2(12, _nitro_bar.size.y - 5, (w - 24) * _nitro_frac, 3), Color(0.45, 0.85, 1.0))
 
 
 func set_money(v: int) -> void:
@@ -364,6 +393,17 @@ func _build_labels() -> void:
 		# feine Trennlinie zwischen Tempo und Gang/Tank
 		_dash.draw_line(Vector2(222, 20), Vector2(222, _dash.size.y - 20), Color(1, 1, 1, 0.15), 2.0))
 	root.add_child(_dash)
+
+	_nitro_bar = Control.new()
+	_nitro_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_nitro_bar.offset_left = -50
+	_nitro_bar.offset_right = 130
+	_nitro_bar.offset_top = -162
+	_nitro_bar.offset_bottom = -128
+	_nitro_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nitro_bar.visible = false
+	_nitro_bar.draw.connect(_draw_nitro)
+	root.add_child(_nitro_bar)
 
 	_speed = _label(64, HORIZONTAL_ALIGNMENT_CENTER)
 	_speed.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -570,6 +610,7 @@ Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Leertaste oder Shift  (Touch: (P)-Symbol)
+Nitro zünden:  N  (Touch: blaues Flaschen-Symbol), Flaschen liegen auf den Straßen
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
 Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
@@ -774,6 +815,11 @@ func _build_touch() -> void:
 	_climb_icon.accent = Color(0.25, 0.65, 1.0)
 	_climb_icon.visible = false
 	_touch_root.add_child(_climb_icon)
+	_nitro_icon = ActionIcon.new("nitro", 116)
+	_nitro_icon.kind = "nitro"
+	_nitro_icon.accent = Nitros.COLOR
+	_nitro_icon.visible = false
+	_touch_root.add_child(_nitro_icon)
 	_stamina_bar = Control.new()
 	_stamina_bar.size = Vector2(140, 12)
 	_stamina_bar.visible = false
@@ -812,6 +858,8 @@ func _layout_touch() -> void:
 	_climb_icon.position = hb_pos + Vector2(8, 8)
 	_stamina_bar.position = Vector2(s.x - 140 - m + 18, s.y - 230 - m - 155 + 150)
 	_touch_buttons["door"].position = Vector2(s.x - 140 - m + 18 - 140, s.y - 230 - m - 150)
+	# Nitro links neben der Tür, über der Bremse gut mit dem Daumen erreichbar
+	_nitro_icon.position = _touch_buttons["door"].position + Vector2(-134, 34)
 	_layout_minimap()
 
 

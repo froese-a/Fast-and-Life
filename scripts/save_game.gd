@@ -39,6 +39,7 @@ var savings := 0.0              ## Sparkonto
 var stock_payout := 0           ## beim Laden für alte Aktien gutgeschrieben (nur für den Hinweis)
 var cars_stolen := 0
 var repair_packs := 0           ## gefundene Reparaturpakete
+var nitros := 0                 ## Nitro-Flaschen im Vorrat
 var fuel := {}                  ## Auto-ID -> Liter im Tank
 var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIRTS)
 var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills)
@@ -85,6 +86,7 @@ func load_game() -> void:
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
 	fuel = cfg.get_value("cars", "fuel", {})
 	repair_packs = cfg.get_value("cars", "repair_packs", 0)
+	nitros = clampi(cfg.get_value("cars", "nitros", 0), 0, Nitros.MAX)
 	shirts = cfg.get_value("player", "shirts", [0])
 	skills = cfg.get_value("player", "skills", {})
 	quests = cfg.get_value("quests", "data", {})
@@ -134,6 +136,7 @@ func save_game() -> void:
 	cfg.set_value("player", "cars_stolen", cars_stolen)
 	cfg.set_value("cars", "fuel", fuel)
 	cfg.set_value("cars", "repair_packs", repair_packs)
+	cfg.set_value("cars", "nitros", nitros)
 	cfg.set_value("player", "shirts", shirts)
 	cfg.set_value("player", "skills", skills)
 	cfg.set_value("quests", "data", quests)

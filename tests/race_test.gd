@@ -13,6 +13,8 @@ var bot_avg := []
 var results := []         ## [Platz, Preisgeld, Geld dazubekommen]
 var money_before := 0
 var fails := []
+var stuck_t := 0.0
+var resets := 0
 
 
 func _initialize() -> void:
@@ -53,6 +55,7 @@ func _physics_process(delta: float) -> bool:
 		if r.bot and r.done and not r.has("t"):
 			r["t"] = t
 			times.append(t)
+			print("   %s %.1f s" % [r.car.model_id, t])
 	if (times.size() == Race.BOTS and not results.is_empty()) or t > 600.0:
 		_check_race()
 		race._cleanup()
@@ -115,8 +118,23 @@ func _next_race() -> void:
 	main.race_ui._start.pressed.emit()
 	if not main.race.is_active() or main.race.stars != stars or main.save.race_stars != stars:
 		fails.append("Rennen mit %d Sternen startet nicht richtig" % stars)
+	_check_models()
 	if main.save.money != 5000 - Race.level(stars).fee:
 		fails.append("Startgeld bei %d Sternen falsch" % stars)
+
+
+## Gegner fahren verschiedene Autos, deren Seltenheit zu den Sternen passt
+func _check_models() -> void:
+	var seen := {}
+	for r in main.race.racers:
+		if r.bot == null:
+			continue
+		var id: String = r.car.model_id
+		seen[id] = true
+		if CarData.get_model(id).rarity != stars - 1 or CarData.is_bike(id) or id == main.car.model_id:
+			fails.append("Falsches Gegnerauto bei %d Sternen: %s" % [stars, id])
+	if seen.size() < Race.BOTS - 1:
+		fails.append("Zu wenig verschiedene Gegnerautos bei %d Sternen" % stars)
 
 
 func _check_race() -> void:
@@ -129,7 +147,8 @@ func _check_race() -> void:
 		sum += x
 	bot_avg.append(sum / times.size())
 	var lv := Race.level(stars)
-	print("%s: Bots %.1f bis %.1f s, Mittel %.1f s, Testfahrer Platz %d, Preisgeld %d" % [Race.stars_text(stars), times.min(), times.max(), bot_avg[-1], results[0], results[1]])
+	print("%s: Bots %.1f bis %.1f s, Mittel %.1f s, Testfahrer Platz %d, Preisgeld %d, %d mal zurückgesetzt" % [Race.stars_text(stars), times.min(), times.max(), bot_avg[-1], results[0], results[1], resets])
+	resets = 0
 	if results[1] != lv.prizes[results[0] - 1] or results[2] != results[1]:
 		fails.append("Preisgeld bei %d Sternen falsch" % stars)
 
@@ -141,6 +160,12 @@ func _drive() -> void:
 	for a in ["gas", "brake", "steer_left", "steer_right"]:
 		Input.action_release(a)
 	var off := track.offset_of(car.global_position)
+	# Neben der Strecke festgefahren: zurücksetzen, wie ein Spieler mit der Taste R
+	stuck_t = stuck_t + 1.0 / Engine.physics_ticks_per_second if absf(car.speed_kmh) < 3.0 and main.race.state != Race.State.COUNTDOWN else 0.0
+	if stuck_t > 4.0:
+		stuck_t = 0.0
+		resets += 1
+		car.place_at(track.sample(off).pos, track.sample(off).dir)
 	var to := car.to_local(track.sample(off + 10.0 + absf(car.speed_kmh) * 0.12).pos)
 	var steer := clampf(atan2(to.x, to.z) * 2.5, -1.0, 1.0)
 	Input.action_press("steer_left" if steer > 0.0 else "steer_right", absf(steer))

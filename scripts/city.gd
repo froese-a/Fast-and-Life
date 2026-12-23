@@ -733,6 +733,8 @@ func _add_node(p: Vector3) -> int:
 
 
 func _add_edge(a: int, b: int, pts2: PackedVector2Array, kind: String, bridge: Vector2, col: int) -> int:
+	if bridge.x >= 0.0:
+		pts2 = _densify_ramps(pts2, bridge)
 	var cum := PackedFloat32Array()
 	cum.resize(pts2.size())
 	var s := 0.0
@@ -753,6 +755,31 @@ func _add_edge(a: int, b: int, pts2: PackedVector2Array, kind: String, bridge: V
 	node_edges[b].append(ei)
 	e.lanes = [_lane(ei, true), _lane(ei, false)]
 	return ei
+
+
+## An den Brückenauffahrten alle 1 m einen Stützpunkt einfügen. Sonst ist die Auffahrt nur
+## aus wenigen geraden Stücken (alle 4 bis 5 m) mit Knicken gebaut, und an einem Knick prallt
+## ein schnelles Auto wie an einer Wand zurück.
+static func _densify_ramps(pts2: PackedVector2Array, bridge: Vector2) -> PackedVector2Array:
+	var zones := [Vector2(bridge.x - BRIDGE_RAMP - 2.0, bridge.x + 2.0), Vector2(bridge.y - 2.0, bridge.y + BRIDGE_RAMP + 2.0)]
+	var out := PackedVector2Array()
+	out.append(pts2[0])
+	var s := 0.0
+	for k in range(1, pts2.size()):
+		var a := pts2[k - 1]
+		var b := pts2[k]
+		var seg := a.distance_to(b)
+		var in_ramp := false
+		for z: Vector2 in zones:
+			if s < z.y and s + seg > z.x:
+				in_ramp = true
+		if in_ramp and seg > 1.0:
+			var n := ceili(seg / 1.0)
+			for i in range(1, n):
+				out.append(a.lerp(b, float(i) / n))
+		out.append(b)
+		s += seg
+	return out
 
 
 static func _bridge_y(b: Vector2, s: float) -> float:

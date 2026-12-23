@@ -30,8 +30,8 @@ var _sel_radius := 14.0
 var _has_sel := false
 
 const KIND_TEXT := {
-	"exchange": "Börse und Bank", "garage": "Tuning, Lack und Reparatur", "police": "Polizei",
-	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Dein Autohaus",
+	"bank": "Bank: Sparkonto", "garage": "Tuning, Lack und Reparatur", "paint": "Lackiererei: neuer Lack bei Polizeijagd", "police": "Polizei",
+	"casino": "Kasino", "fence": "Hehler: geklaute Autos verkaufen", "home": "Deine Garage",
 	"dealer": "Autohaus: Neuwagen", "hotel": "Hotel", "office": "Bürogebäude",
 	"parking": "Parkplatz", "park": "Park",
 	"airport": "Flughafen: Jets und Hubschrauber", "hangar": "Dein Hangar: Boote behalten oder verkaufen", "harbor": "Hafen: Jetskis, Boote, Wasserflugzeuge",

@@ -32,11 +32,11 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Phase 3 (neu):**
 - **StVO-Modus** (Taste V oder Button „StVO“): Tempolimits (Stadt 50, Zubringer 70, außerorts 100, Rennstrecke frei), Blitzer, rote Ampeln, Blinkerpflicht beim Abbiegen. Bußgelder nach deutschem Katalog, Punkte in „Flensburg“, ab 8 Punkten 3 Minuten Fahrverbot in der Stadt. Wer sauber fährt, bekommt einen kleinen Bonus.
 - **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit und Tank in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
-- **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Der Literpreis hängt am Kurs der Dune-Oil-Aktie. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
+- **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Ein Liter kostet 1,60 $. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
-- **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
-- **Vegas Exchange:** Börse mit sechs erfundenen Firmen und einem Indexfonds. Kurse schwanken, Nachrichten und deine Taten (zum Beispiel Diebstähle oder Rennsiege) bewegen sie. Dividenden, Ordergebühr, Kursdiagramm mit deinem Kaufpreis. Dazu ein **Sparkonto mit Zinseszins** und „Wusstest du?“-Tipps.
+- **Deine Garage:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
+- **Vegas Bank:** Sparkonto mit Zinseszins: Geld einzahlen, abheben und wachsen lassen.
 
 **Taxi per Handy (neu):**
 - Handy antippen, App **Taxi**, Ziel wählen (Orte, dein Auto, dein Navi-Ziel oder ein Punkt auf der Karte). Das Taxi kommt zu dir, du steigst mit der Tür-Taste ein und wirst gefahren.
@@ -69,11 +69,17 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
+- **Lackiererei „Blitzlack“** (Lichtsäule mit Farbroller): Fährst du während einer Polizeijagd mit deinem eigenen Auto langsam hinein, bekommt es einen anderen Lack und die Polizei verliert dich. Der Lack ist nur geliehen: Ist die Jagd vorbei, ist nach dem Pausieren oder Neuladen dein alter Lack wieder da.
 - **Polizeiaufmerksamkeit:** Wer Menschen oder Autos anfährt, füllt den nächsten Stern. Autos zählen fast doppelt so viel wie Menschen, ein harter Aufprall (ab 70 km/h) bringt sofort einen Stern. Fährst du eine Weile brav, sinkt sie wieder. Im Rennen zählt Rempeln nicht. In einem schwachen Auto verfolgt dich die Polizei auch langsamer.
 - Keine unsichtbaren Hindernisse mehr an Häusern: Die Kollision folgt den echten Wänden der Gebäudemodelle, nicht mehr einem Quader um alles (Vordächer, Durchgänge, Einbuchtungen).
 
+**Nitro zum Einsammeln (neu):**
+- **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt und auf der Rennstrecke, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 3 passen in den Vorrat.
+- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Geht auch im Rennen.
+- Auf der Rennstrecke kommt eine Flasche nach 20 Sekunden an derselben Stelle wieder, in der Stadt nach 40 Sekunden an einer anderen.
+
 **Missionen und Tagesaufgaben (neu):**
-- **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Aktien mit Gewinn verkaufen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
+- **Tagesaufgaben:** Jeden Tag 3 neue Aufgaben aus über 30 Vorlagen mit wechselnden Zielen (zum Beispiel Rennen fahren, Autos beim Hehler verkaufen, Polizei abhängen, im Kasino gewinnen, Boot fahren, schwimmen, klettern, driften, springen, durchs Gelände fahren). Nie zweimal am Stück dieselbe. Alle 3 geschafft: Tagesbonus, der mit jedem Tag am Stück (Serie) steigt.
 - **Missionen:** Auftraggeber stehen als goldene Lichtsäule mit Stern in der Stadt und auf der Karte. 12 Missionen nacheinander: Eilpaket, Taxi zum Kasino, Fahrschule im StVO-Modus, seltenes Auto für Rusty Joe, Lieferung ins Bergwerk, die große Flucht, Bootsrennen durch Bojen, VIP ohne Kratzer zur Rennstrecke, Glückssträhne im Kasino und der Große Preis von Vegas.
 - **Sprungweite:** Nach jedem Sprung mit dem Auto steht kurz die Weite in Metern neben dem Stern. Der weiteste Sprung wird gemerkt.
 - **Fußgänger anfahren:** Wer angefahren wird, fliegt weg, bleibt kurz liegen, steht auf und rennt davon. Das macht die Polizei etwas aufmerksamer, der dritte bringt einen Stern. Nur jeder Zweite springt noch rechtzeitig zur Seite.
@@ -85,6 +91,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.
 
+**Profil und Google-Konto (neu):**
+- **Profil** oben links im Startmenü: Benutzername und Profilbild (acht Bilder aus dem Spiel oder ein eigenes Foto).
+- **Mit Google anmelden** (auf der Startseite oder im Profil): Der ganze Spielstand liegt dann im Konto statt nur im Browser und ist auf jedem Gerät derselbe. Der bisherige Fortschritt wird beim ersten Anmelden übernommen. Gibt es schon einen anderen Stand im Konto, fragt das Spiel, welcher bleibt.
+- Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
+- Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |
@@ -92,9 +104,10 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Gas | W / Pfeil hoch | Pedal „GAS“ rechts unten | rechter Trigger |
 | Bremse, im Stand Rückwärts | S / Pfeil runter | Pedal „BREMSE“ | linker Trigger |
 | Lenken | A / D oder Pfeile | Buttons links unten | linker Stick |
-| Handbremse (Drift) | Leertaste | (P)-Symbol | A |
+| Handbremse (Drift) | Shift | (P)-Symbol | A |
+| Nitro zünden | Leertaste | blaues Flaschen-Symbol (nur mit Nitro im Vorrat) | Steuerkreuz unten |
 | Tür: aus-/einsteigen, Auto klauen | G | Tür-Symbol neben der Handbremse (nur am/im Auto) | rechter Stick drücken |
-| Zu Fuß rennen | Leertaste | Läufer-Symbol | A |
+| Zu Fuß rennen | Leertaste oder Shift | Läufer-Symbol | A |
 | Klettern | B | Kletter-Symbol (ersetzt das Läufer-Symbol, wenn Klettern geht) | linker Stick drücken |
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |
@@ -122,6 +135,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scenes/main.tscn` | Startszene |
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
 | `web/index.html` | Startseite mit der Grafikauswahl (normal oder einfach) |
+| `web/konto.js` | Google-Anmeldung, Spielstand im Konto, Profil-Fenster |
+| `scripts/profile_card.gd` | Profil oben links im Startmenü |
+| `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |
+| `tests/profile_test.gd` | Test: Profil ändern, speichern und anzeigen |
+| `tests/konto_test.js` | Test: Anmelden, Übernahme, zwei Geräte, ohne Netz (Anleitung in der Datei) |
 | `scripts/gfx.gd` | Licht, Himmel, Materialien und die einfache Grafik |
 | `scripts/car.gd` | Auto und Fahrphysik (Werte oben in der Datei zum Feintunen) |
 | `scripts/ride.gd` | Grundlage für alles, was kein Auto ist (Boot, Jetski, Flugzeug) |
@@ -143,12 +161,13 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
 | `scripts/showroom.gd` | 3D-Drehscheibe für Autos in Menüs |
 | `scripts/garage_ui.gd` | Tuning-Garage |
+| `scripts/nitros.gd` | Nitro-Flaschen zum Einsammeln |
 | `scripts/tuning.gd` | Tuning-Teile, Reifen, Preise |
 | `scripts/fuel_stations.gd` | Tankstellen |
 | `scripts/car_model.gd` | lädt die 3D-Automodelle und den Lack |
-| `scripts/home_ui.gd` | dein eigenes Autohaus (Sammlung) |
-| `scripts/market.gd` | Börse und Sparkonto (Kurse, Nachrichten, Zinsen) |
-| `scripts/exchange_ui.gd` | Menü der Börse |
+| `scripts/home_ui.gd` | deine eigene Garage (Sammlung) |
+| `scripts/bank.gd` | Sparkonto mit Zinsen, regelmäßiges Speichern |
+| `scripts/bank_ui.gd` | Menü der Bank |
 | `scripts/stvo.gd` | StVO-Modus: Tempolimits, Blitzer, Ampeln, Punkte |
 | `scripts/crime.gd` | geparkte Autos, Diebstahl, Polizei, Hehler |
 | `scripts/crack_ui.gd` | Schloss-knacken-Spiel |
@@ -165,10 +184,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tools/build_sounds.py`, `tools/build_music.py` | erzeugen Geräusche, Motoren und Musik |
 | `tools/build_race_engines.py` | macht aus echten Aufnahmen die Motoren der legendären Autos |
 | `tests/audio_test.gd` | Test: Motorklang, Musikwechsel, Lautstärke, Sirene |
-| `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Börse, Autoverkauf |
+| `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Sparkonto, Autoverkauf |
 | `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
+| `tests/nitro_test.gd` | Test: Nitro einsammeln, Vorrat voll, zünden, Schub, Wiederkommen |
 | `tests/foot_test.gd` | Test: Aussteigen, Laufen, Einsteigen, Auto mit Fahrer klauen |
 | `tests/attention_test.gd` | Test: Polizeiaufmerksamkeit beim Anfahren, Fähigkeiten kaufen |
 | `tests/walk_test.gd` | Test: Joystick, Rennen mit Ausdauer, Klettern |
@@ -177,13 +197,16 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/bridge_test.gd` | Test: auf einer Brücke kein Rauswurf aus dem Auto und kein Schwimmen |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
+| `tests/stock_payout_test.gd` | Test: Aktien aus alten Spielständen werden einmal als Geld gutgeschrieben |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |
 | `tests/face_cam_test.gd` | Test: zu Fuß dreht sich die Figur beim Loslaufen in Kamerarichtung |
 | `tests/park_test.gd` | Test: quer durch alle Parks fahren, ohne an Hügeln hängen zu bleiben |
 | `tests/door_pick_test.gd` | Test: bei mehreren Autos nebeneinander wird das Auto vor der Figur gewählt |
 | `tests/drag_scroll_test.gd` | Test: Autohaus-Liste mit dem Finger auf den Einträgen scrollen, ohne etwas auszuwählen |
 | `tests/crack_test.gd` | Test: Schloss knacken hält die Welt an, Zeiger läuft gleichmäßig, drei Treffer klauen das Auto |
+| `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
+| `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |
@@ -196,7 +219,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
-| `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Börse |
+| `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigener Garage und Bank |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |
 
 ## Selbst am Computer öffnen (optional)

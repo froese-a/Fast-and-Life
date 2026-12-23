@@ -30,12 +30,12 @@ func _process(_d: float) -> bool:
 			if d < 2.5:
 				fails.append("Joystick bewegt die Figur nicht (%.1f m)" % d)
 			# Rennen: Ausdauer sinkt
-			Input.action_press("handbrake", 1.0)
+			Input.action_press("run", 1.0)
 		180:
 			print("Ausdauer nach Rennen: %.2f" % main.walker.stamina)
 			if main.walker.stamina > 0.9:
 				fails.append("Ausdauer sinkt beim Rennen nicht")
-			Input.action_release("handbrake")
+			Input.action_release("run")
 			main.hud.joystick.value = Vector2.ZERO
 			# Mauer 1 m hoch vor die Figur stellen
 			var wall := StaticBody3D.new()

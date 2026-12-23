@@ -4,7 +4,7 @@ extends Node3D
 ## Statt eines strengen Rasters ist das Straßennetz ein Graph mit geschwungenen
 ## Straßen, Kreuzungen mit Ampeln, T-Kreuzungen und Brücken über den Fluss, der
 ## durch die Stadt fließt. Dazu Hochhäuser, Parks, Parkplätze, Rampen zum
-## Springen und die besonderen Orte (Börse, Garage, Kasino ...).
+## Springen und die besonderen Orte (Bank, Garage, Kasino ...).
 ## Eine Zubringerstraße führt nach Süden zur Rennstrecke, eine nach Westen zum Bergwerk.
 
 const AREA := Rect2(-470, -1090, 1230, 670)   # muss zu Terrain.FLAT[0] passen
@@ -56,7 +56,7 @@ var fuel_spots: Array = []
 ## Ort des Autohändlers (Parkplatz)
 var dealer_pos := Vector3.ZERO
 ## Alle Gebäude: {name, kind, rect (Rect2 in x/z um die Mitte, Größe ungedreht), rot (Drehung), color, model}
-## kind: "dealer", "exchange", "garage", "police", "casino", "hotel", "office", "park", "parking", "stunt", ...
+## kind: "dealer", "bank", "garage", "police", "casino", "hotel", "office", "park", "parking", "stunt", ...
 var buildings: Array = []
 ## Parkplätze {c (Mitte), half, rot} und markierte Stellplätze {pos, dir}
 var parking_lots: Array = []
@@ -69,13 +69,14 @@ const PALM_TRUNK_RADIUS := 0.45
 const LIGHT_RESPAWN_TIME := 45.0
 ## Besondere Orte: Name und Art
 const LANDMARKS := [
-	["home", "Dein Autohaus", "home"],
-	["exchange", "Vegas Exchange (Börse & Bank)", "exchange"],
+	["home", "Deine Garage", "home"],
+	["bank", "Vegas Bank (Sparkonto)", "bank"],
 	["casino", "Golden Dune Casino", "casino"],
 	["garage", "Turbo Garage (Tuning)", "garage"],
 	["police", "Polizeipräsidium", "police"],
 	["fence", "Rusty Joe's Schrottplatz (Hehler)", "fence"],
 	["clothes", "Neon Threads (Kleiderladen)", "clothes"],
+	["paint", "Blitzlack (Lackiererei)", "paint"],
 ]
 const NAME_A := ["Golden", "Silver", "Neon", "Desert", "Lucky", "Royal", "Sunset", "Crystal", "Cactus",
 	"Coyote", "Diamond", "Velvet", "Starlight", "Copper", "Flamingo", "Comet", "Mesa", "Oasis", "Canyon", "Jackpot"]
@@ -1163,7 +1164,7 @@ func _limit_casinos(keep: int) -> void:
 			b.name = "%s Hotel" % NAME_A[_rng.randi() % NAME_A.size()]
 
 
-## Die besonderen Orte (Börse, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
+## Die besonderen Orte (Bank, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
 ## nicht alle nebeneinander. Die Lichtsäule davor baut main.gd (entrance_spot).
 func _assign_landmarks() -> void:
 	var cands := []
@@ -1186,7 +1187,10 @@ func _assign_landmarks() -> void:
 			for o in taken:
 				if o.distance_to(c) < 170.0:
 					ok = false
-			if lm[2] in ["garage", "fence", "clothes", "home"] and b.height > 45.0:
+			if lm[2] in ["garage", "fence", "clothes", "home", "paint"] and b.height > 45.0:
+				ok = false
+			# In die Lackiererei fährt man auf der Flucht: die Lichtsäule muss an der Straße stehen
+			if ok and lm[2] == "paint" and road_dist(_entrance_edge(b)) > ROAD_W * 0.5 + 2.0:
 				ok = false
 			if not ok:
 				continue
@@ -1242,6 +1246,11 @@ func _sidewalk_free(q: Vector2) -> bool:
 ## Stelle für die Lichtsäule eines Ortes: vor der Seite, die zur nächsten Straße zeigt,
 ## auf dem Gehweg.
 func entrance_spot(b: Dictionary) -> Vector2:
+	return sidewalk_spot(_entrance_edge(b))
+
+
+## Straßenrand vor dem Eingang
+func _entrance_edge(b: Dictionary) -> Vector2:
 	var c: Vector2 = b.rect.get_center()
 	var rot: float = b.get("rot", 0.0)
 	var half: Vector2 = b.rect.size * 0.5
@@ -1260,7 +1269,7 @@ func entrance_spot(b: Dictionary) -> Vector2:
 		if road_dist(q) <= ROAD_W * 0.5 + 1.0:
 			break
 		out += 1.0
-	return sidewalk_spot(c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot))
+	return c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot)
 
 
 func _xf(c: Vector2, rot: float, l: Vector2, y := 0.0) -> Vector3:
@@ -1434,8 +1443,7 @@ func _build_dealer(cl: Dictionary) -> void:
 	var side := _road_side(c, rot, half)
 	var back := -side
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.5, 0.7, 0.85, 0.6)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.42, 0.62, 0.78)   # deckend, man sieht nicht hindurch
 	glass.metallic = 0.5
 	glass.roughness = 0.1
 	var show := MeshInstance3D.new()

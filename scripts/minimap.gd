@@ -16,6 +16,7 @@ var race: Race
 var crime: Crime
 var boats: Boats
 var fleet: AirFleet
+var nitros: Nitros
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -234,6 +235,13 @@ func _draw_top() -> void:
 			var am := Vector2(a.global_position.x, a.global_position.z)
 			if not a.is_player and _to_map(am).length() < rad - 10.0:
 				_edge_icon(c, am, _icon_key(CRAFT_ICONS[1 if a.is_heli() else 0]), 18.0)
+	# Nitro-Flaschen in der Nähe: kleine blaue Punkte (nur im Auto, zu Fuß nützen sie nichts)
+	if nitros and player is Car:
+		for b in nitros.bottles:
+			var nm := _to_map(Vector2(b.pos.x, b.pos.z))
+			if b.wait <= 0.0 and nm.length() < rad - 8.0:
+				_top.draw_circle(c + nm, 4.5, Color(0, 0, 0, 0.7))
+				_top.draw_circle(c + nm, 3.5, Color(0.3, 0.75, 1.0))
 	# Navi-Route
 	if nav and nav.has_target and nav.route.size() > 1:
 		for k in range(1, nav.route.size()):

@@ -43,9 +43,7 @@ const DAILY := [
 	["stolen_km", "crime", "Fahre %s km mit geklauten Autos", 2, 4, 1, 280, "steal"],
 	["casino_win", "casino", "Gewinne %s $ im Kasino", 300, 1500, 100, 0.9, "casino"],
 	["casino_play", "casino", "Setz dich %s mal an einen Spieltisch oder Automaten", 2, 4, 1, 160, "slot"],
-	["stock_profit", "bank", "Verkaufe %s mal Aktien mit Gewinn", 1, 2, 1, 550, "exchange"],
-	["stock_buy", "bank", "Kaufe Aktien für %s $", 500, 3000, 500, 0.3, "exchange"],
-	["savings", "bank", "Zahle %s $ aufs Sparkonto ein", 1000, 5000, 500, 0.15, "exchange"],
+	["savings", "bank", "Zahle %s $ aufs Sparkonto ein", 1000, 5000, 500, 0.15, "bank"],
 	["boat_km", "water", "Fahre %s km Boot", 1, 3, 1, 380, "boat"],
 	["swim_m", "water", "Schwimme %s m", 100, 300, 50, 3, "swim"],
 	["walk_m", "foot", "Laufe %s m zu Fuß", 500, 1500, 250, 0.6, "run"],
@@ -89,7 +87,7 @@ const STORY := [
 		"at": ["node", 9, 2], "to": ["building", "casino"], "reward": {"money": 1000, "paint": "pearl"}},
 	{"id": "s_school", "title": "Fahrschule", "giver": "Fahrschule Desert Drive", "type": "stvo", "icon": "stvo",
 		"desc": "Fahr im StVO-Modus durch die Stadt zum Ziel. Ein einziger Fehler oder die Stadt verlassen und die Prüfung ist vorbei.",
-		"at": ["node", 2, 6], "to": ["building", "exchange"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
+		"at": ["node", 2, 6], "to": ["building", "bank"], "reward": {"money": 1200, "coupon": {"kind": "garage", "pct": 20}}},
 	{"id": "s_order", "title": "Bestellung für Rusty Joe", "giver": "Rusty Joe", "type": "theft", "icon": "steal",
 		"desc": "Rusty Joe will ein seltenes Auto (Selten oder besser). Knacken, Polizei abhängen, abliefern.",
 		"at": ["building", "fence"], "rarity": 2, "reward": {"money": 3000, "glow": "blue"}},
@@ -176,7 +174,6 @@ var _casino_open := false
 var _casino_money := 0
 var _garage_open := false
 var _garage_money := 0
-var _exchange_open := false
 var _prev_savings := 0.0
 var _driven := {}             ## Auto -> Meter heute (für "verschiedene Autos")
 var _off_ride := 0.0          ## Bootsrennen: Zeit außerhalb des Boots
@@ -198,7 +195,6 @@ func _ready() -> void:
 	_prev_laps = main._laps
 	main.race.finished.connect(_on_race_finished)
 	main.stvo.fined.connect(_on_fined)
-	main.market.traded.connect(_on_traded)
 	main.pedestrians.knocked.connect(_on_knocked)
 	_refresh_givers()
 
@@ -226,6 +222,7 @@ func _ensure_day() -> void:
 	var q := Rewards.data(save)
 	var d: Dictionary = q.get("daily", {})
 	if d.get("date", "") == today():
+		_replace_retired()
 		return
 	var recent: Array = []
 	for t in d.get("tasks", []):
@@ -235,6 +232,36 @@ func _ensure_day() -> void:
 	_driven.clear()
 	_dirty = true
 	changed.emit()
+
+
+## Heutige Aufgaben, die es nicht mehr gibt (z. B. Aktien), gegen neue tauschen.
+## Geschaffte bleiben geschafft, damit der Tagesbonus nicht verloren geht.
+func _replace_retired() -> void:
+	var ts := tasks()
+	for i in ts.size():
+		if not template(ts[i].id).is_empty():
+			continue
+		var done: bool = ts[i].done
+		ts[i] = _make_task(_other_template(ts), _rng, Rewards.data(save))
+		if done:
+			ts[i].done = true
+			ts[i].progress = float(ts[i].target)
+		_dirty = true
+
+
+## Zufällige Vorlage, die heute noch nicht dabei ist, möglichst aus einer anderen Kategorie
+func _other_template(ts: Array) -> Array:
+	var used_ids := []
+	var used_cats := []
+	for t in ts:
+		used_ids.append(t.id)
+		var d := template(t.id)
+		if not d.is_empty():
+			used_cats.append(d[1])
+	var pool := DAILY.filter(func(d): return not used_ids.has(d[0]) and not used_cats.has(d[1]))
+	if pool.is_empty():
+		pool = DAILY.filter(func(d): return not used_ids.has(d[0]))
+	return pool[_rng.randi() % pool.size()]
 
 
 ## Tagesaufgaben für ein Datum erzeugen (gleiches Datum = gleiche Aufgaben)
@@ -286,16 +313,7 @@ func cancel_task(i: int) -> void:
 	var ts := tasks()
 	if i < 0 or i >= ts.size() or ts[i].done or swaps_left() <= 0:
 		return
-	var used_ids := []
-	var used_cats := []
-	for t in ts:
-		used_ids.append(t.id)
-		used_cats.append(template(t.id)[1])
-	var pool := DAILY.filter(func(d): return not used_ids.has(d[0]) and not used_cats.has(d[1]))
-	if pool.is_empty():
-		pool = DAILY.filter(func(d): return not used_ids.has(d[0]))
-	var d: Array = pool[_rng.randi() % pool.size()]
-	ts[i] = _make_task(d, _rng, Rewards.data(save))
+	ts[i] = _make_task(_other_template(ts), _rng, Rewards.data(save))
 	daily()["swaps"] = int(daily().get("swaps", 0)) + 1
 	_dirty = true
 	save.save_game()
@@ -804,8 +822,8 @@ func _track(delta: float) -> void:
 		_add("garage_spend", _garage_money - save.money)
 	_garage_open = in_garage
 	# Sparkonto: Einzahlungen (Zinsen sind kleiner und zählen nicht)
-	var in_exchange: bool = main.exchange_ui != null
-	if in_exchange and save.savings > _prev_savings + 50.0:
+	var in_bank: bool = main.bank_ui != null
+	if in_bank and save.savings > _prev_savings + 50.0:
 		_add("savings", save.savings - _prev_savings)
 	_prev_savings = save.savings
 
@@ -871,14 +889,10 @@ func _on_fined(_text: String, amount: int, _points: int) -> void:
 		_fail()
 
 
-func _on_traded(kind: String, amount: int, profit: int) -> void:
-	if kind == "buy":
-		_add("stock_buy", amount)
-	elif profit > 0:
-		_add("stock_profit", 1)
-
-
 # ---------------------------------------------------------------- Laufender Auftrag
+
+var _taxi_hint_t := 0.0
+
 
 func can_accept() -> bool:
 	return active.is_empty() and not main.race.is_active() and main.crime.stolen_car == null and main.crime.wanted == 0
@@ -983,7 +997,14 @@ func _update_active(delta: float) -> void:
 				_fail()
 		"taxi":
 			if active.phase == 0:
-				if _arrived(p, active.pickup) and not main.on_foot and absf(car.speed_kmh) < 20.0:
+				# Fahrgäste steigen nur in ein Auto (nicht aufs Motorrad, nicht ins Boot oder Flugzeug)
+				var in_car: bool = not main.on_foot and main.riding == null and not car.is_bike
+				if _arrived(p, active.pickup) and not main.on_foot and not in_car:
+					_taxi_hint_t -= get_process_delta_time()
+					if _taxi_hint_t <= 0.0:
+						_taxi_hint_t = 4.0
+						main.hud.show_toast("Der Fahrgast steigt nur in ein Auto ein", 2.5, Color(1, 0.6, 0.3))
+				if _arrived(p, active.pickup) and in_car and absf(car.speed_kmh) < 20.0:
 					# Fahrgast steigt ein
 					if _passenger:
 						_passenger.queue_free()

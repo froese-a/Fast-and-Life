@@ -14,6 +14,7 @@ var orbit_cam: Camera3D
 var orbit_center: Callable
 var _orbit_t := 0.0
 
+var profile_card: ProfileCard
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
 var _settings_scroll: ScrollContainer
@@ -53,6 +54,9 @@ func _ready() -> void:
 	panel.offset_right = 428
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(panel)
+	profile_card = ProfileCard.new()
+	profile_card.save = save
+	add_child(profile_card)
 	var holder := VBoxContainer.new()
 	panel.add_child(holder)
 
@@ -310,6 +314,7 @@ func _update_labels() -> void:
 
 func _show_settings() -> void:
 	_main_box.visible = false
+	profile_card.visible = false
 	_settings_scroll.visible = true
 	_back_btn.visible = true
 	_update_labels()
@@ -320,6 +325,7 @@ func _hide_settings() -> void:
 	_settings_scroll.visible = false
 	_back_btn.visible = false
 	_main_box.visible = true
+	profile_card.visible = true
 	refresh()
 
 

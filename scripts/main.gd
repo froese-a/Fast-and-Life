@@ -34,12 +34,13 @@ var person_health := 100.0
 var _hurt_cooldown := 0.0
 const PERSON_REGEN := 1.5          ## Lebenspunkte pro Sekunde, wenn man eine Weile nicht verletzt wurde
 const SAFE_EXIT_KMH := 15.0        ## bis zu diesem Tempo landet man unverletzt
-var market: Market
+var bank: Bank
 var walker: Walker
 var avatar: Node3D            ## Auto oder Spielfigur: das, was die Kamera verfolgt
 var on_foot := false
 var fuel: FuelStations
 var packs: RepairPacks
+var nitros: Nitros
 var start_menu: StartMenu
 var menu_cam: Camera3D
 var menu_person: Node3D
@@ -50,12 +51,13 @@ var _menu_t := 0.0
 var _fuel_save_t := 0.0
 var _tow_t := 0.0
 var home_ui: HomeUI
-var exchange_ui: ExchangeUI
+var bank_ui: BankUI
 var clothes_ui: ClothesUI
+var _garage_paint: Variant        # Lack beim Betreten der Turbo Garage
 var casino_ui: CasinoUI
 var poker_ui: PokerUI
 var pedestrians: Pedestrians
-var interior: Interior          ## Begehbarer Innenraum (Kasino, dein Autohaus) oder null
+var interior: Interior          ## Begehbarer Innenraum (Kasino, deine Garage) oder null
 var _interior_spot := {}
 var _outside_pos := Vector3.ZERO
 var crack_ui: CrackUI
@@ -197,10 +199,9 @@ func _ready() -> void:
 	add_child(theft)
 	theft.setup(self)
 	hangar.setup(self)
-	market = Market.new()
-	market.save = save
-	market.news.connect(_on_market_news)
-	add_child(market)
+	bank = Bank.new()
+	bank.save = save
+	add_child(bank)
 
 	# Tankstellen: an der Rennstrecke, am Zubringer und am Westrand der Stadt
 	fuel = FuelStations.new()
@@ -230,6 +231,15 @@ func _ready() -> void:
 	packs.player = avatar
 	packs.collected.connect(_on_pack_collected)
 	hud.set_repair_packs(save.repair_packs)
+	# Nitro-Flaschen in der Stadt und auf der Rennstrecke
+	nitros = Nitros.new()
+	nitros.name = "Nitros"
+	add_child(nitros)
+	nitros.player = avatar
+	nitros.count = save.nitros
+	nitros.setup(city, track)
+	nitros.collected.connect(_on_nitro_collected)
+	nitros.full.connect(func(): hud.show_toast("Nitro ist voll (%d Flaschen)" % Nitros.MAX, 1.5, Nitros.COLOR.lightened(0.4)))
 	# Orte für Karten und Navi
 	markers = [
 		{"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke", "kind": "race"},
@@ -241,7 +251,7 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["exchange", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
+		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes", "paint"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
@@ -256,6 +266,7 @@ func _ready() -> void:
 	hud.minimap.crime = crime
 	hud.minimap.boats = boats
 	hud.minimap.fleet = fleet
+	hud.minimap.nitros = nitros
 	hud.set_money(save.money)
 	taxi = TaxiService.new()
 	taxi.name = "TaxiService"
@@ -303,6 +314,7 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.model_id = model_id
 	car.roads = self
 	car.tune = save.tuning.get(model_id, {})
+	car.disguise = _disguises.get(model_id, Color(0, 0, 0, 0))
 	car.damage = save.damage.get(model_id, 0.0)
 	car.damaged.connect(_on_car_damaged)
 	car.rammed.connect(_on_car_rammed)
@@ -337,6 +349,8 @@ func _set_player_refs() -> void:
 		pedestrians.player = avatar
 	if packs:
 		packs.player = avatar
+	if nitros:
+		nitros.player = avatar
 	if race:
 		race.player = car
 	if hud.minimap:
@@ -571,6 +585,7 @@ func _process(_delta: float) -> void:
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress(), crime.attention)
 	_update_fuel(_delta)
+	hud.set_nitro(save.nitros, car.nitro_left / Car.NITRO_TIME, avatar == car)
 	_update_person_health(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
 	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
@@ -585,6 +600,8 @@ func _process(_delta: float) -> void:
 		hud.show_toast("Fahrverbot! Du darfst gerade nicht in die Stadt.", 3.0)
 		var s0 := track.sample(track.length - 25.0)
 		car.place_at(s0.pos, s0.dir)
+	if Input.is_action_just_pressed("nitro"):
+		_use_nitro()
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
@@ -616,10 +633,12 @@ func _process(_delta: float) -> void:
 			_near_building = _beacon_building(p)
 			var kind: String = _near_building.get("kind", "")
 			var busy := crime.stolen_car != null or crime.wanted > 0
-			if kind in ["dealer", "garage", "home", "exchange", "casino", "clothes", "hangar"] and not busy:
+			if kind in ["dealer", "garage", "home", "bank", "casino", "clothes", "hangar"] and not busy:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
+			elif kind == "paint" and can_respray() and Vector2(p.x, p.z).distance_to(_near_building.pillar) < RESPRAY_R:
+				_respray()
 			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
 			_steal_target = null
 			if not busy and (on_foot or absf(car.speed_kmh) < 4.0):
@@ -639,9 +658,9 @@ func _process(_delta: float) -> void:
 				if gd2 < other:
 					_zone = "mission"
 	if _zone == "fuel":
-		var ppl := FuelStations.price_per_liter(market)
+		var ppl := FuelStations.PRICE_PER_LITER
 		var need := car.fuel_capacity - car.fuel
-		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [ExchangeUI._d(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
+		hud.set_banner(FuelStations.NAME, "%s pro Liter  ·  Tank %d von %d Liter  ·  Volltanken %s" % [SaveGame.fmt_decimal(ppl) + " $", int(car.fuel), int(car.fuel_capacity), SaveGame.fmt_money(int(ceil(need * ppl)))], FuelStations.COLOR, need > 0.5, "Tanken", "", "fuel")
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		var bike := CarData.is_bike(sid)
@@ -664,8 +683,8 @@ func _process(_delta: float) -> void:
 			_open_garage()
 		elif _zone == "home":
 			_enter_interior("home")
-		elif _zone == "exchange":
-			_open_exchange()
+		elif _zone == "bank":
+			_open_bank()
 		elif _zone == "clothes":
 			_open_clothes()
 		elif _zone == "casino":
@@ -683,7 +702,6 @@ func _process(_delta: float) -> void:
 			var pay := crime.sell_to_fence()
 			save.money += pay
 			save.cars_stolen += 1
-			market.game_event("car_stolen")
 			save.save_game()
 			hud.set_money(save.money)
 		else:
@@ -699,7 +717,93 @@ func _on_car_damaged(_amount: float) -> void:
 	save.save_game()
 
 
+# ---------------------------------------------------------------- Lackiererei
+
+const RESPRAY_KMH := 40.0      ## schneller rauscht man nur durch die Lichtsäule
+const RESPRAY_R := 7.0         ## dicht an der Lichtsäule vorbei (nahe Fahrspur), nicht schon ab BANNER_R
+const RESPRAY_TIME := 0.7      ## so lange steht die Farbwolke, bevor der neue Lack drauf ist
+## Tarnlack: Auto-ID -> Farbe. Absichtlich nicht im Spielstand: nach dem Neuladen ist
+## der eigene Lack wieder da. Beim Pausieren kommt er zurück, wenn die Jagd vorbei ist.
+var _disguises := {}
+var _respraying := false
+
+
+## Nur bei Polizeijagd und nur mit dem eigenen Auto
+func can_respray() -> bool:
+	return crime.wanted > 0 and crime.stolen_car == null and not on_foot and riding == null \
+		and not _respraying and absf(car.speed_kmh) < RESPRAY_KMH
+
+
+## Einfahren: Farbwolke, anderer Lack, die Polizei erkennt das Auto nicht mehr
+func _respray() -> void:
+	_respraying = true
+	var c := car
+	var now := c.disguise if c.disguise.a > 0.0 else c.own_paint()
+	# Deutlich anderer Farbton als jetzt
+	var col := Color.from_hsv(fposmod(now.h + randf_range(0.3, 0.7), 1.0), randf_range(0.7, 0.9), randf_range(0.7, 0.95))
+	_paint_cloud(c, col)
+	await get_tree().create_timer(RESPRAY_TIME, false).timeout
+	_respraying = false
+	# Inzwischen erwischt oder Auto weg?
+	if not is_instance_valid(c) or c != car or crime.wanted == 0:
+		return
+	_disguises[c.model_id] = col
+	c.set_disguise(col)
+	crime.set_wanted(0)
+
+
+func _paint_cloud(c: Car, col: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.5
+	p.amount = 30 if Gfx.low else 70
+	p.lifetime = 1.3
+	p.local_coords = true
+	p.position = Vector3(0, 0.8, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(1.2, 0.6, 2.4)
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3(0, 0.4, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.2
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.2, Color(1, 1, 1, 0.6))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0.0))
+	p.color_ramp = ramp
+	var q := QuadMesh.new()
+	q.size = Vector2(1.6, 1.6)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = col
+	m.albedo_texture = Car._glow_texture()
+	q.material = m
+	p.mesh = q
+	c.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## Jagd vorbei: eigener Lack wieder drauf (beim Pausieren)
+func _restore_paint() -> void:
+	if _disguises.is_empty() or crime.wanted > 0 or _respraying:
+		return
+	_disguises.clear()
+	for c in [car, crime.own_car]:
+		if is_instance_valid(c) and c.disguise.a > 0.0:
+			c.set_disguise(Color(0, 0, 0, 0))
+
+
 func _open_garage() -> void:
+	# Wer sich in der Garage einen Lack kauft, soll ihn auch sehen
+	_garage_paint = save.tune(save.current).get("color")
 	car.controls_enabled = false
 	hud.set_banner("")
 	garage_ui = GarageUI.new()
@@ -714,6 +818,8 @@ func _close_garage() -> void:
 	if garage_ui:
 		garage_ui.queue_free()
 		garage_ui = null
+	if save.tune(save.current).get("color") != _garage_paint:
+		_disguises.erase(save.current)
 	hud.visible = true
 	# Auto mit neuem Tuning an derselben Stelle neu aufbauen
 	var pose := city.nearest_road_pose(car.global_position)
@@ -898,9 +1004,15 @@ func _to_foot() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
-	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
+	if b.kind == "paint":
+		if crime.stolen_car != null or on_foot:
+			return "Nur mit deinem eigenen Auto"
+		if crime.wanted > 0 and absf(car.speed_kmh) >= RESPRAY_KMH:
+			return "Fahr langsamer an der Säule vorbei"
+		return "Bei Polizeijagd dicht an die Säule fahren: neuer Lack, die Polizei verliert dich"
+	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Geschlossen, solange die Polizei dich sucht"
-	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "exchange", "casino", "clothes"]:
+	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Erst das geklaute Auto zum Hehler bringen"
 	match b.kind:
 		"fence":
@@ -911,8 +1023,8 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Deine Sammlung  ·  %d/%d Stellplätze" % [save.owned.size(), save.garage_slots]
 		"dealer":
 			return "Neuwagen kaufen und ansehen"
-		"exchange":
-			return "Börse und Bank  ·  Aktien und Sparkonto"
+		"bank":
+			return "Bank  ·  Sparkonto mit Zinsen"
 		"garage":
 			return "Tuning, Lack und Reparatur"
 		"police":
@@ -1037,7 +1149,6 @@ func _on_race_finished(place: int, prize: int) -> void:
 	save.money += prize
 	if place == 1:
 		save.races_won += 1
-		market.game_event("race_won")
 	save.save_game()
 	hud.set_money(save.money)
 
@@ -1069,7 +1180,6 @@ func _on_buy(id: String) -> void:
 	save.money -= price
 	Rewards.use_coupon(save, "dealer")
 	save.owned.append(id)
-	market.game_event("car_bought")
 	hud.set_money(save.money)
 	_on_select(id)
 
@@ -1148,7 +1258,7 @@ func _fmt(t: float) -> String:
 	return "%d:%05.2f" % [m, s]
 
 
-# ---------------------------------------------------------------- Eigenes Autohaus und Börse
+# ---------------------------------------------------------------- Eigene Garage und Bank
 
 func _building_pos(kind: String) -> Vector3:
 	for b in city.buildings:
@@ -1178,15 +1288,15 @@ func _close_home() -> void:
 	car.controls_enabled = true
 
 
-func _open_exchange() -> void:
+func _open_bank() -> void:
 	car.controls_enabled = false
 	hud.set_banner("")
-	exchange_ui = ExchangeUI.new()
-	exchange_ui.save = save
-	exchange_ui.market = market
-	exchange_ui.changed.connect(func(): hud.set_money(save.money))
-	exchange_ui.closed.connect(_close_exchange)
-	add_child(exchange_ui)
+	bank_ui = BankUI.new()
+	bank_ui.save = save
+	bank_ui.bank = bank
+	bank_ui.changed.connect(func(): hud.set_money(save.money))
+	bank_ui.closed.connect(_close_bank)
+	add_child(bank_ui)
 	hud.visible = false
 
 
@@ -1213,10 +1323,10 @@ func _close_clothes() -> void:
 	car.controls_enabled = true
 
 
-func _close_exchange() -> void:
-	if exchange_ui:
-		exchange_ui.queue_free()
-		exchange_ui = null
+func _close_bank() -> void:
+	if bank_ui:
+		bank_ui.queue_free()
+		bank_ui = null
 	hud.visible = true
 	car.controls_enabled = true
 
@@ -1241,16 +1351,10 @@ func _close_casino() -> void:
 	car.controls_enabled = true
 
 
-func _on_market_news(text: String, col: Color) -> void:
-	hud.set_money(save.money)
-	# Börsennachrichten kommen aufs Handy statt als Einblendung
-	hud.phone.add_news(text, col)
-
-
 # ---------------------------------------------------------------- Benzin
 
 func _refuel() -> void:
-	var ppl := FuelStations.price_per_liter(market)
+	var ppl := FuelStations.PRICE_PER_LITER
 	var need := car.fuel_capacity - car.fuel
 	var liters := minf(need, float(save.money) / ppl)
 	if liters < 0.5:
@@ -1303,6 +1407,7 @@ func _update_fuel(delta: float) -> void:
 func _open_start_menu() -> void:
 	if start_menu != null or ui_blocked() or race.is_active():
 		return
+	_restore_paint()
 	car.controls_enabled = false
 	hud.visible = false
 	start_menu = StartMenu.new()
@@ -1401,6 +1506,13 @@ func _start_practice() -> void:
 	hud.show_toast("StVO Practice: Tempolimits, Ampeln und Blinker beachten!", 4.0, Color(1, 0.85, 0.3))
 
 
+## Einmaliger Hinweis nach dem Laden eines alten Spielstands mit Aktien
+func _show_stock_payout() -> void:
+	if save.stock_payout > 0:
+		hud.show_toast("Die Börse hat geschlossen. Für deine Aktien bekommst du %s." % SaveGame.fmt_money(save.stock_payout), 8.0, Color(0.5, 1, 0.55))
+		save.stock_payout = 0
+
+
 func _close_start_menu(show_help: bool) -> void:
 	_close_pause_question()
 	get_tree().paused = false
@@ -1421,12 +1533,29 @@ func _close_start_menu(show_help: bool) -> void:
 	hud.apply_steer_mode()
 	car.controls_enabled = true
 	hud._help.visible = show_help
+	_show_stock_payout()
 
 
 func _on_pack_collected() -> void:
 	save.repair_packs += 1
 	save.save_game()
 	hud.set_repair_packs(save.repair_packs)
+
+
+func _on_nitro_collected() -> void:
+	_set_nitros(save.nitros + 1)
+	hud.show_toast("+1 Nitro", 1.2, Nitros.COLOR.lightened(0.4))
+
+
+func _use_nitro() -> void:
+	if avatar == car and save.nitros > 0 and car.use_nitro():
+		_set_nitros(save.nitros - 1)
+
+
+func _set_nitros(n: int) -> void:
+	save.nitros = n
+	nitros.count = n
+	save.save_game()
 
 
 func _on_car_exploded() -> void:
@@ -1542,7 +1671,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or exchange_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
@@ -1734,7 +1863,9 @@ var _other_tab_warned := false
 func _check_other_tab() -> void:
 	if SaveGame.other_tab and not _other_tab_warned:
 		_other_tab_warned = true
-		hud.show_toast("Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter.", 10.0, Color(1, 0.5, 0.4))
+		var where := "Du spielst mit deinem Konto auf einem anderen Gerät. Hier wird nicht mehr gespeichert. Lade die Seite neu, um hier weiterzuspielen." if SaveGame.other_device \
+			else "Das Spiel ist in einem anderen Tab offen. Dieser Tab speichert nicht mehr, spiel im neuen Tab weiter."
+		hud.show_toast(where, 10.0, Color(1, 0.5, 0.4))
 
 
 func _update_door() -> void:
@@ -2081,7 +2212,6 @@ func _carjack(tc: Node3D) -> void:
 	crime.parked.append(c)
 	crime.steal(c, true)
 	crime.set_wanted(2)
-	market.game_event("car_stolen")
 
 
 func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:
@@ -2099,7 +2229,7 @@ func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:
 
 # ---------------------------------------------------------------- Innenräume (zu Fuß)
 
-## Kasino oder dein Autohaus betreten: zu Fuß hinein, mit dem Auto steigst du vorher aus
+## Kasino oder deine Garage betreten: zu Fuß hinein, mit dem Auto steigst du vorher aus
 func _enter_interior(kind: String) -> void:
 	if interior != null:
 		return

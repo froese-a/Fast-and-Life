@@ -33,6 +33,12 @@ func _process(_d: float) -> bool:
 			_check(n, bc.pos)
 			if not bc.b.is_empty() and main.city._nearest_all(bc.pos)[0] < 12.0:
 				todo.append(bc)
+				if main.city.building_near(Vector3(bc.pos.x, 0, bc.pos.y), 0.5) != {}:
+					fails.append("Säule steht im Gebäude: " + n)
+				var l: Vector2 = (bc.pos - bc.b.rect.get_center()).rotated(-float(bc.b.get("rot", 0.0))).abs() - bc.b.rect.size * 0.5
+				var gap := Vector2(maxf(l.x, 0.0), maxf(l.y, 0.0)).length()
+				if gap > (45.0 if bc.b.kind in ["airport", "harbor"] else 28.0):   # große Gelände
+					fails.append("%s: Säule %.0f m vom Gebäude weg" % [n, gap])
 		if main.track.distance_to_center(main.race_pillar) < Track.ROAD_WIDTH * 0.5 + main.BEACON_R:
 			fails.append("Säule der Rennstrecke steht auf der Strecke")
 		for g in main.missions.givers:

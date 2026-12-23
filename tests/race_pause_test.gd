@@ -35,7 +35,9 @@ func _process(_d: float) -> bool:
 		30:
 			main._open_race()
 			main.race_ui.select(2)
-			main.race_ui._start.pressed.emit()
+			# Echter Tastendruck statt Signal: Eingaben kommen zwischen zwei Bildern an, und genau
+			# dann hat die Physik das Umstellen des Autos früher wieder überschrieben
+			_key(KEY_ENTER)
 		33:
 			_check_grid()
 			_shot("aufstellung")

@@ -1196,8 +1196,51 @@ func _assign_landmarks() -> void:
 			break
 
 
+## Freie Stelle mitten auf dem Gehweg, möglichst nah an p und auf derselben Straßenseite.
+## Nie auf einer Fahrbahn (auch nicht der Querstraße), einer Rampe, Brücke, Palme oder Ampel.
+## Gibt es in der Nähe keine Straße, bleibt p, wie es ist.
+func sidewalk_spot(p: Vector2) -> Vector2:
+	var n := _nearest(p, SEG_CELL)
+	if n[1] < 0 or n[0] > SEG_CELL:
+		return p
+	var e: Dictionary = edges[n[1]]
+	var cum: PackedFloat32Array = e.cum
+	var s0: float = lerpf(cum[n[2]], cum[n[2] + 1], n[3])
+	var ps0 := pose_at(n[1], s0)
+	var side := 1.0 if (p - Vector2(ps0.pos.x, ps0.pos.z)).dot(Vector2(ps0.right.x, ps0.right.z)) >= 0.0 else -1.0
+	var off := ROAD_W * 0.5 + SIDEWALK * 0.5
+	var br: Vector2 = e.bridge
+	for k in 40:
+		# Erst hier, dann abwechselnd vor und zurück, immer 2 m weiter
+		var s := s0 + ceilf(k * 0.5) * 2.0 * (1.0 if k % 2 == 0 else -1.0)
+		if s < 2.0 or s > e.len - 2.0:
+			continue
+		if br.x >= 0.0 and s > br.x - BRIDGE_RAMP - 2.0 and s < br.y + BRIDGE_RAMP + 2.0:
+			continue
+		var ps := pose_at(n[1], s)
+		for sd: float in [side, -side]:
+			var w: Vector3 = ps.pos + ps.right * off * sd
+			var q := Vector2(w.x, w.z)
+			if _sidewalk_free(q):
+				return q
+	return p
+
+
+func _sidewalk_free(q: Vector2) -> bool:
+	if _nearest(q, SEG_CELL)[0] < ROAD_W * 0.5 + 1.5 or ramp_near(Vector3(q.x, 0, q.y), 8.0):
+		return false
+	for t in palm_spots:
+		if Vector2(t.x, t.z).distance_to(q) < 2.2:
+			return false
+	for l in _lights:
+		var o: Vector3 = l.home.origin
+		if Vector2(o.x, o.z).distance_to(q) < 2.2:
+			return false
+	return true
+
+
 ## Stelle für die Lichtsäule eines Ortes: vor der Seite, die zur nächsten Straße zeigt,
-## am Rand der Straße (dort kann man mit dem Auto hineinfahren).
+## auf dem Gehweg.
 func entrance_spot(b: Dictionary) -> Vector2:
 	var c: Vector2 = b.rect.get_center()
 	var rot: float = b.get("rot", 0.0)
@@ -1217,7 +1260,7 @@ func entrance_spot(b: Dictionary) -> Vector2:
 		if road_dist(q) <= ROAD_W * 0.5 + 1.0:
 			break
 		out += 1.0
-	return c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot)
+	return sidewalk_spot(c + Vector2(best.x * (half.x + out), best.y * (half.y + out)).rotated(rot))
 
 
 func _xf(c: Vector2, rot: float, l: Vector2, y := 0.0) -> Vector3:

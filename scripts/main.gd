@@ -69,6 +69,7 @@ var pause_question: PauseQuestion
 var _giver := {}
 
 var race_zone := Vector3.ZERO
+var race_pillar := Vector3.ZERO   # Lichtsäule der Rennstrecke, neben der Fahrbahn
 var dealer_zone := Vector3.ZERO
 var _zone := ""          # "race", "dealer" oder ""
 var _near_building := {}
@@ -160,6 +161,7 @@ func _ready() -> void:
 	# Orte zum Hinfahren
 	var rz := track.sample(track.length - 60.0)
 	race_zone = rz.pos
+	race_pillar = rz.pos + rz.dir.cross(Vector3.UP).normalized() * (Track.ROAD_WIDTH * 0.5 + 2.5)
 	dealer_zone = city.dealer_pos
 	stvo = StVO.new()
 	stvo.city = city
@@ -443,25 +445,23 @@ func _build_ground() -> void:
 
 
 ## Lichtsäulen: eine zylindrische, leuchtende Säule vor jedem Ort mit Punkt auf der Karte,
-## darin schwebt das Symbol des Ortes. Das Banner kommt erst, wenn man in der Säule steht.
+## darin schwebt das Symbol des Ortes. Sie steht auf dem Gehweg, das Banner kommt schon beim
+## Vorbeifahren auf der Straße (BANNER_R).
 func _build_beacons() -> void:
 	_beacons.clear()
-	_add_beacon(Vector2(race_zone.x, race_zone.z), Color(0.3, 1, 0.4), "race", {})
+	_add_beacon(Vector2(race_pillar.x, race_pillar.z), Color(0.3, 1, 0.4), "race", {})
 	for b in city.buildings:
 		if not b.get("on_map", false):
 			continue
-		var spot: Vector2
-		if b.kind == "dealer":
-			spot = Vector2(dealer_zone.x, dealer_zone.z)
-		else:
-			spot = b.get("spot", Vector2.INF)
-			if spot == Vector2.INF:
-				spot = city.entrance_spot(b)
+		var spot: Vector2 = b.get("spot", Vector2.INF)
+		if spot == Vector2.INF:
+			spot = city.entrance_spot(b)
 		b["pillar"] = spot
 		_add_beacon(spot, b.color, BEACON_ICONS.get(b.kind, b.kind), b)
 
 
-const BEACON_R := 2.6          # Radius der Säule (m); darin erscheint das Banner
+const BEACON_R := 1.3          # Radius der Säule (m), passt auf den Gehweg
+const BANNER_R := 14.0         # so nah (m) erscheint das Banner: von beiden Fahrspuren aus
 const BEACON_ICONS := {"stunt": "jump"}
 var _beacons: Array = []        # [{pos: Vector2, b: Gebäude}]
 var _beacon_icons := {}         # "art|farbe" -> Textur
@@ -475,44 +475,27 @@ func _add_beacon(pos: Vector2, col: Color, icon: String, b: Dictionary) -> void:
 	var root := Node3D.new()
 	root.position = Vector3(pos.x, y, pos.y)
 	add_child(root)
-	# Lichtzylinder: innen hell, nach oben ausblendend (Shader-frei: zwei Schichten)
-	for layer in [[BEACON_R, 8.0, 0.4], [BEACON_R * 0.5, 9.0, 0.35]]:
-		var cm := CylinderMesh.new()
-		cm.top_radius = layer[0]
-		cm.bottom_radius = layer[0]
-		cm.height = layer[1]
-		cm.radial_segments = 24
-		cm.cap_top = false
-		cm.cap_bottom = false
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = Color(col.r, col.g, col.b, layer[2])
-		m.albedo_texture = _beacon_fade()
-		m.render_priority = -1
-		cm.material = m
-		var mi := MeshInstance3D.new()
-		mi.mesh = cm
-		mi.position.y = layer[1] * 0.5
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-	# Leuchtender Ring am Boden
-	var tm := TorusMesh.new()
-	tm.inner_radius = BEACON_R - 0.12
-	tm.outer_radius = BEACON_R + 0.12
-	tm.rings = 32
-	tm.ring_segments = 6
-	var rm := StandardMaterial3D.new()
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rm.albedo_color = col.lightened(0.2)
-	tm.material = rm
-	var ring := MeshInstance3D.new()
-	ring.mesh = tm
-	ring.position.y = 0.08
-	ring.scale = Vector3(1, 0.3, 1)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring)
+	# Ein dünner Lichtzylinder, nach oben ausblendend
+	var cm := CylinderMesh.new()
+	cm.top_radius = BEACON_R
+	cm.bottom_radius = BEACON_R
+	cm.height = 9.0
+	cm.radial_segments = 24
+	cm.cap_top = false
+	cm.cap_bottom = false
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(col.r, col.g, col.b, 0.5)
+	m.albedo_texture = _beacon_fade()
+	m.render_priority = -1
+	cm.material = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.position.y = cm.height * 0.5
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 	# Symbol des Ortes schwebt in der Säule und dreht sich zur Kamera
 	var sp := Sprite3D.new()
 	sp.texture = _beacon_icon(icon, col)
@@ -563,13 +546,17 @@ func _beacon_icon(icon: String, col: Color) -> Texture2D:
 	return tex
 
 
-## Ort, in dessen Lichtsäule p gerade steht (leer = keiner)
+## Ort, dessen Lichtsäule am nächsten bei p steht (leer = keine in Banner-Nähe)
 func _beacon_building(p: Vector3) -> Dictionary:
 	var q := Vector2(p.x, p.z)
+	var best := {}
+	var best_d := BANNER_R
 	for bc in _beacons:
-		if not bc.b.is_empty() and q.distance_to(bc.pos) < BEACON_R + 0.4:
-			return bc.b
-	return {}
+		var d: float = q.distance_to(bc.pos)
+		if not bc.b.is_empty() and d < best_d:
+			best_d = d
+			best = bc.b
+	return best
 
 
 # ---------------------------------------------------------------- Spielablauf
@@ -623,7 +610,7 @@ func _process(_delta: float) -> void:
 		return
 	if not race.is_active():
 		var p := avatar.global_position
-		if not on_foot and Vector2(p.x, p.z).distance_to(Vector2(race_zone.x, race_zone.z)) < BEACON_R + 0.4:
+		if not on_foot and Vector2(p.x, p.z).distance_to(Vector2(race_pillar.x, race_pillar.z)) < BANNER_R:
 			_zone = "race"
 		else:
 			_near_building = _beacon_building(p)
@@ -643,8 +630,14 @@ func _process(_delta: float) -> void:
 				_zone = "fuel"
 			# Auftraggeber (goldene oder blaue Lichtsäule)
 			_giver = missions.giver_near(p) if missions.can_accept() else {}
+			# Was näher ist, gewinnt: sonst verdeckt der Auftrag Hehler, Tankstelle oder Auto
 			if not _giver.is_empty():
-				_zone = "mission"
+				var gd2 := Vector2(p.x, p.z).distance_to(Vector2(_giver.pos.x, _giver.pos.z))
+				var other := 8.0 if _zone in ["fuel", "steal"] else INF
+				if not _near_building.is_empty() and _zone == _near_building.kind:
+					other = Vector2(p.x, p.z).distance_to(_near_building.pillar)
+				if gd2 < other:
+					_zone = "mission"
 	if _zone == "fuel":
 		var ppl := FuelStations.price_per_liter(market)
 		var need := car.fuel_capacity - car.fuel

@@ -105,7 +105,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Steuerknüppel zur Seite | linker Stick |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
-| Betreten, Tanken, Rennen starten usw. | Enter oder F (in der Lichtsäule) | Symbol links am Ortsfenster | B |
+| Betreten, Tanken, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
 | Hilfe | F1 oder Esc | „?“ | Start |

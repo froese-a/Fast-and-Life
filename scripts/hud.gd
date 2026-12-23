@@ -103,7 +103,10 @@ func _process(delta: float) -> void:
 	elif car:
 		car.touch_steer = 0.0
 	if visible and Input.is_action_just_pressed("help"):
-		_help.visible = not _help.visible
+		if minimap and minimap.race and minimap.race.is_active():
+			pause_pressed.emit()          # im Rennen: Pause statt Hilfe
+		else:
+			_help.visible = not _help.visible
 	if _help.visible and (Input.is_action_pressed("gas") or (car and car.touch_gas > 0.0)):
 		_help.visible = false
 	if car == null:
@@ -618,7 +621,7 @@ Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten, Tanken usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
-Diese Hilfe:  F1 oder Esc
+Diese Hilfe:  F1 oder Esc  (im Rennen: Pause)
 
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 

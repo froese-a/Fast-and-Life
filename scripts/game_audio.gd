@@ -5,7 +5,7 @@ extends Node
 ##
 ## - Eigener Motor: Aufnahmen unter Gas und im Schub, nach Drehzahl überblendet (siehe EngineSound).
 ## - Auspuff: einzelne Knaller mit zufälligem Abstand, siehe _exhaust().
-## - Andere Fahrzeuge: die nächsten paar bekommen eine Stimme im Raum, dazu Sirenen und der Polizei-Heli.
+## - Andere Fahrzeuge: die nächsten paar bekommen eine Stimme im Raum, dazu Sirenen.
 ## - Musik: ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
 
 const FX := "res://assets/audio/fx/%s.wav"
@@ -53,7 +53,6 @@ var _hit_pause := 0.0
 # Andere Fahrzeuge: [{"player", "node", "sound"}]
 var _voices: Array = []
 var _sirens: Array = []
-var _heli: AudioStreamPlayer3D
 var _pick_t := 0.0
 
 # Musik
@@ -96,8 +95,6 @@ func _ready() -> void:
 		var s := _player3d(SIREN_HEAR, 16.0)
 		s.stream = load(FX % "siren")
 		_sirens.append({"player": s, "node": null})
-	_heli = _player3d(300.0, 22.0)
-	_heli.stream = load(FX % "heli")
 	_boom = _player3d(500.0, 40.0)
 	_boom.stream = load(FX % "explosion")
 	_music = _player(self, BUS_MUSIC)
@@ -453,12 +450,6 @@ func _update_voices(delta: float) -> void:
 			continue
 		v.player.global_position = v.node.global_position + Vector3.UP * 1.5
 		_set_loop(v.player, -5.0)
-	var heli: PoliceHeli = main.crime.heli
-	if heli and heli.active:
-		_heli.global_position = heli.global_position
-		_set_loop(_heli, -1.0)
-	else:
-		_set_loop(_heli, SILENT)
 
 
 ## Drehzahl eines fremden Autos aus dem Tempo: in jedem Gang steigt sie an

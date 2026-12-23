@@ -113,7 +113,6 @@ func _process(_d: float) -> bool:
 			_next()
 		4:
 			if wait == 300:
-				main.hud.phone.open_app("taxi")
 				_shot("2_anfahrt")
 			if t.cab.state == TaxiCab.WAIT:
 				var d: float = t.cab.global_position.distance_to(main.walker.global_position)

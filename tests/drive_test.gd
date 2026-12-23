@@ -297,20 +297,9 @@ func _finish() -> bool:
 
 
 func _economy_test() -> void:
-	# Börse: kaufen, Kurs bewegen, verkaufen
-	var m: Market = main.market
+	# Bank: einzahlen, Zinsen bekommen
+	var m: Bank = main.bank
 	main.save.money = 100000
-	var p0 := m.price("VRTX")
-	if not m.buy("VRTX", 10):
-		fails.append("Aktienkauf ging nicht")
-	log_data["stock_bought_cost"] = 100000 - main.save.money
-	for i in 50:
-		m.tick()
-	log_data["stock_price_before_after"] = [snappedf(p0, 0.01), snappedf(m.price("VRTX"), 0.01)]
-	log_data["index_price"] = snappedf(m.price(Market.INDEX), 0.01)
-	m.sell("VRTX", 10)
-	if m.owned("VRTX") != 0:
-		fails.append("Aktienverkauf ging nicht")
 	m.deposit(10000)
 	var before: float = main.save.savings
 	m._process(60.0)

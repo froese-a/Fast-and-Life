@@ -45,6 +45,13 @@ static func _read_small_map() -> bool:
 	return OS.get_cmdline_user_args().has("--karte=klein")
 
 
+## Was es auf dieser Karte gibt. Die kleine Karte hat nur Stadt, Stunt-Park und Hügel.
+static var has_track := not small_map       ## Rennstrecke und Rennen
+static var has_airport := not small_map     ## Flughafen, Flugzeuge und Hubschrauber
+static var has_harbor := not small_map      ## Hafen, Hangar und Bootsdiebstahl
+static var has_mine := not small_map        ## Bergwerk mit Tagebau
+
+
 ## Sichtweite einer Kamera in der Spielwelt
 static func view_distance(normal: float) -> float:
 	return minf(normal, LOW_VIEW_DIST) if low else normal

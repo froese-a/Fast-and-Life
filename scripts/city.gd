@@ -16,6 +16,7 @@ const RAMP_W := 3.6
 const STOP_DIST := 10.0       # Haltelinie: Abstand von der Kreuzungsmitte
 const CONNECTOR_X := 80.0     # Zubringer zur Rennstrecke (Ende an der Strecke)
 const CONNECTOR_Z_END := -150.0
+const CONNECTOR_Z_END_SMALL := -250.0        # kleine Karte: endet am Stunt-Park
 const MINE_END := Vector2(-530, -560)
 const AIRPORT_GATE := Vector2(-300, -368)    # Ende der Zufahrt zum Flughafen
 const HARBOR_GATE := Vector2(352, -300)      # Ende der Zufahrt zum Hafen
@@ -130,6 +131,30 @@ func _ready() -> void:
 	_flush_buildings()
 	_build_palms()
 	_build_traffic_lights()
+	Terrain.BUILT = _built_circles() if Gfx.small_map else []
+
+
+## Alles Gebaute als Kreise [Mitte, Radius], daneben beginnen auf der kleinen Karte die Hügel
+func _built_circles() -> Array:
+	var out: Array = []
+	for b in buildings:
+		var r: Rect2 = b.rect
+		# Lange Flächen (Stunt-Park) aus mehreren Kreisen
+		var n := Vector2i((r.size / 40.0).ceil())
+		var part := r.size / Vector2(n)
+		for i in n.x:
+			for j in n.y:
+				var l := -r.size * 0.5 + part * Vector2(i + 0.5, j + 0.5)
+				out.append([r.get_center() + l.rotated(b.get("rot", 0.0)), part.length() * 0.5])
+	for e in edges:
+		for k in range(0, e.pts.size(), 4):
+			out.append([Vector2(e.pts[k].x, e.pts[k].z), ROAD_W * 0.5 + SIDEWALK])
+	for n in nodes:
+		out.append([Vector2(n.x, n.z), ROAD_W])
+	if connector_edge >= 0:
+		# Tankstelle am Zubringer
+		out.append([Vector2(CONNECTOR_X + 24.0, -280.0), 16.0])
+	return out
 
 
 # ---------------------------------------------------------------- Abfragen
@@ -574,7 +599,10 @@ func _build_network() -> void:
 	if best >= 0:
 		var p0 := Vector2(nodes[best].x, nodes[best].z)
 		var pts := _bezier(p0, p0 + Vector2(0, 80), Vector2(CONNECTOR_X, -320), Vector2(CONNECTOR_X, CONNECTOR_Z_END))
-		var end := _add_node(Vector3(CONNECTOR_X, 0, CONNECTOR_Z_END))
+		if not Gfx.has_track:
+			while pts[-1].y > CONNECTOR_Z_END_SMALL:
+				pts.remove_at(pts.size() - 1)
+		var end := _add_node(Vector3(pts[-1].x, 0, pts[-1].y))
 		connector_edge = _add_edge(best, end, pts, "connector", Vector2(-1, -1), -1)
 	# Straße zum Bergwerk: vom westlichsten passenden Knoten
 	best = -1
@@ -585,17 +613,15 @@ func _build_network() -> void:
 		if d < bd and p.z > -605.0 and p.z < -515.0:
 			bd = d
 			best = n
-	if best >= 0:
+	if best >= 0 and Gfx.has_mine:
 		var p0 := Vector2(nodes[best].x, nodes[best].z)
 		var pts := _bezier(p0, p0 + Vector2(-45, 0), MINE_END + Vector2(35, 0), MINE_END)
 		var end := _add_node(Vector3(MINE_END.x, 0, MINE_END.y))
 		mine_edge = _add_edge(best, end, pts, "mine", Vector2(-1, -1), -1)
-	if Gfx.small_map:
-		# Der Knoten liegt weiter östlich: nördlich am Stunt-Park vorbei
-		_site_road(AIRPORT_GATE, Vector2(-110, 10), Vector2(0, -70), "site")
-	else:
+	if Gfx.has_airport:
 		_site_road(AIRPORT_GATE, Vector2(0, 40), Vector2(0, -30), "site")
-	_site_road(HARBOR_GATE, Vector2(10, 70), Vector2(-50, 0), "site")
+	if Gfx.has_harbor:
+		_site_road(HARBOR_GATE, Vector2(10, 70), Vector2(-50, 0), "site")
 	for n in nodes.size():
 		if node_edges[n].size() >= 3:
 			light_nodes.append(n)
@@ -1885,6 +1911,16 @@ func _neon_box(size: Vector3, col: Color) -> MeshInstance3D:
 
 
 ## Palmen am Zubringer, entlang des "Strip" (Hauptstraße durch die Stadt) und in den Parks
+## Steht hier nichts im Weg? Neben der einen Straße kann schon die Fahrbahn der nächsten sein
+## (Einmündung, Kreuzung, Rennstrecke).
+func _off_roads(p: Vector3) -> bool:
+	var free := ROAD_W * 0.5 + 1.5
+	var v := Vector2(p.x, p.z)
+	if _nearest(v, SEG_CELL)[0] < free or (Gfx.has_track and p.z > CONNECTOR_Z_END - 25.0):
+		return false
+	return not nodes.any(func(n: Vector3): return Vector2(n.x, n.z).distance_to(v) < free)
+
+
 func _build_palms() -> void:
 	var spots: Array[Vector3] = []
 	var off := ROAD_W * 0.5 + 2.0
@@ -1905,7 +1941,7 @@ func _build_palms() -> void:
 				var ps := pose_at(ei, s)
 				for side in [-1.0, 1.0]:
 					var p: Vector3 = ps.pos + ps.right * off * side
-					if Terrain.height(p.x, p.z) > -0.3 and not ramp_near(p, 8.0):
+					if Terrain.height(p.x, p.z) > -0.3 and not ramp_near(p, 8.0) and _off_roads(p):
 						spots.append(Vector3(p.x, 0, p.z))
 			s += 17.0
 	# Palmen aus dem Kenney Nature Kit (CC0), zwei Sorten abwechselnd

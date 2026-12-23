@@ -6,7 +6,7 @@ var last_tf := -1
 var fails := []
 var boat: Boat
 var start := Vector3.ZERO
-var lake := Vector3(560, 0, -250)
+var lake := Vector3(-190, 0, -1005) if Gfx.small_map else Vector3(560, 0, -250)
 
 
 func _initialize() -> void:
@@ -36,7 +36,10 @@ func _process(_d: float) -> bool:
 			main.walker.global_position = lake + Vector3(0, 1.0, 0)
 		30:
 			# Kollision stimmt mit der Höhenfunktion überein
-			for pt in [Vector2(0, 0), Vector2(700, 700), Vector2(-700, 500), Vector2(-560, 250), Vector2(900, -900), Vector2(-800, -1000)]:
+			var pts := [Vector2(0, 0), Vector2(700, 700), Vector2(-700, 500), Vector2(-560, 250), Vector2(900, -900), Vector2(-800, -1000)]
+			if Gfx.small_map:
+				pts = [Vector2(-300, -600), Vector2(600, -700), Vector2(200, -120), Vector2(470, -480), Vector2(-300, -150), Vector2(545, -400)]
+			for pt in pts:
 				var hc := _ray_h(pt.x, pt.y)
 				var hf := Terrain.height(pt.x, pt.y)
 				print("Gelände %s: Kollision %.2f  Funktion %.2f" % [str(pt), hc, hf])
@@ -55,7 +58,7 @@ func _process(_d: float) -> bool:
 				fails.append("Figur kommt schwimmend nicht voran")
 			main.hud.joystick.value = Vector2.ZERO
 			# Leihboot daneben und einsteigen
-			boat = main.boats.rental_near(Vector3(560, 0, -250), 400.0)
+			boat = main.boats.rental_near(lake, 400.0)
 			if boat == null:
 				fails.append("kein Leihboot")
 			else:
@@ -94,7 +97,7 @@ func _process(_d: float) -> bool:
 			main.crime.set_wanted(0)
 			# Auto im See
 			main._enter_own_car()
-			main.car.place_at(Vector3(540, 0, -250), Vector3(0, 0, 1))
+			main.car.place_at(lake + Vector3(-20, 0, 0), Vector3(0, 0, 1))
 		1900:
 			# Im Wasser fliegt man aus dem Auto und schwimmt
 			print("Auto im Wasser: zu Fuß %s, schwimmt %s" % [str(main.on_foot), str(main.walker != null and main.walker.swimming)])

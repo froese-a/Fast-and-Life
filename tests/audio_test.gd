@@ -100,6 +100,10 @@ func _process(_d: float) -> bool:
 			main._exit_car()
 		1800:
 			check(main.on_foot and playing(a._on + a._off) == 0, "Motor läuft zu Fuß weiter")
+			if main.fleet == null:      # Karte ohne Flughafen
+				print("FEHLER: ", fails if not fails.is_empty() else "keine")
+				quit()
+				return false
 			var heli: Aircraft
 			for c in main.fleet.list:
 				if c.is_heli():

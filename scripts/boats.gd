@@ -35,13 +35,13 @@ func _ready() -> void:
 		var jc: Vector2 = jl[0]
 		_spawn("jetski", _water_spot(jc + Vector2(-jl[1] * 0.5, 15.0)), _colour())
 	# Ausflugsboote und Polizeiboote
-	for k in 6:
-		var l: Array = Terrain.LAKES[k % Terrain.LAKES.size()]
+	for k in (1 if Gfx.small_map else 6):
+		var l: Array = Terrain.LAKES[1 if Gfx.small_map else k % Terrain.LAKES.size()]
 		var c: Vector2 = l[0]
 		var off := Vector2(_rng.randf_range(-0.5, 0.5) * l[1], _rng.randf_range(-0.5, 0.5) * l[2])
 		_spawn("civil", _water_spot(c + off), _colour())
-	for k in 3:
-		var l: Array = Terrain.LAKES[k]
+	for k in (1 if Gfx.small_map else 3):
+		var l: Array = Terrain.LAKES[1 if Gfx.small_map else k]
 		var c: Vector2 = l[0]
 		_spawn("police", _water_spot(c - Vector2(l[1] * 0.3, 0)), Color.WHITE)
 

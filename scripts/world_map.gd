@@ -14,7 +14,9 @@ var crime: Crime
 var markers: Array = []
 
 const MARKER_PX := 30.0   ## Größe der Orts-Symbole auf der Karte
-const WORLD := Rect2(-800, -1120, 1600, 2020)   # x, z Bereich der Karte
+## x, z Bereich der Karte
+static var WORLD := Rect2(Terrain.X0, Terrain.Z0, Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) if Gfx.small_map \
+	else Rect2(-800, -1120, 1600, 2020)
 
 var _canvas: Control
 var _hint: Label
@@ -42,7 +44,7 @@ func _ready() -> void:
 	_opened_ms = Time.get_ticks_msec()
 	layer = 6
 	var n := 200
-	for k in n + 1:
+	for k in (n + 1 if Gfx.has_track else 0):
 		var p: Vector3 = track.sample(track.length * k / n).pos
 		_track_pts.append(Vector2(p.x, p.z))
 	var bg := ColorRect.new()
@@ -471,7 +473,8 @@ func _draw_map() -> void:
 	var pts := PackedVector2Array()
 	for p in _track_pts:
 		pts.append(_to_screen(p))
-	_canvas.draw_polyline(pts, road, road_w)
+	if pts.size() >= 2:
+		_canvas.draw_polyline(pts, road, road_w)
 	# Route
 	if nav.has_target and nav.route.size() > 1:
 		var rp := PackedVector2Array()

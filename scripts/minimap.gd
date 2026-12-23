@@ -30,7 +30,7 @@ var _top: Control            ## Route, Symbole, Ring, Pfeil
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	if track:
+	if track and Gfx.has_track:
 		var n := 160
 		for k in n + 1:
 			var p: Vector3 = track.sample(track.length * k / n).pos

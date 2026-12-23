@@ -70,11 +70,14 @@ func _process(_d: float) -> bool:
 			else:
 				dist["traffic_0"] = Vector2(w.global_position.x - start.x, w.global_position.z - start.z).length()
 				# davor stellen: Klauen muss gehen
+				# eigenes Auto ein Stück weg, sonst steigt man dort ein
 				main.car.linear_velocity = Vector3.ZERO
+				main.car.global_position = start - main.car.global_basis.z * 25.0 + Vector3.UP * 0.5
 				main._exit_car()
 				main.walker.global_position = w.global_position + w.global_basis.x * 2.0 + Vector3.UP * 0.3
 				main.walker.look_at(w.global_position, Vector3.UP)
 				main.walker.rotate_y(PI)
+				main.crime.wanted = 0       # Hat die Polizei zugesehen, geht Klauen sonst nicht
 				var cand: Dictionary = main._door_candidate()
 				print("Kandidat am Wrack: ", cand.get("type", "keins"))
 				if cand.get("node") != w:

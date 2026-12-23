@@ -20,7 +20,7 @@ var spots := [
 
 
 static func on_ground(p: Vector2) -> bool:
-	return RUNWAY.has_point(p) or TAXI.has_point(p) or APRON.has_point(p)
+	return Gfx.has_airport and (RUNWAY.has_point(p) or TAXI.has_point(p) or APRON.has_point(p))
 
 
 func _ready() -> void:

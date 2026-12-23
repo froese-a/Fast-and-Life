@@ -110,6 +110,11 @@ func start(star_count := DEFAULT_STARS) -> void:
 	_countdown_shown = 4
 
 
+## Nach dem Zieleinlauf: Rennen ohne Wartezeit schließen
+func close() -> void:
+	_cleanup()
+
+
 func abort() -> void:
 	_cleanup()
 	hud.show_toast("Rennen abgebrochen", 2.0)
@@ -200,6 +205,11 @@ func _sorted() -> Array:
 
 
 func _update_hud() -> void:
+	hud.set_race_text("RENNEN  ·  " + status_text())
+
+
+## Sterne, Runde und Platz des Spielers
+func status_text() -> String:
 	var list := _sorted()
 	var me := -1
 	for k in list.size():
@@ -207,8 +217,7 @@ func _update_hud() -> void:
 			me = k
 	var pl: Dictionary = list[me]
 	var lap := clampi(pl.lap, 1, LAPS)
-	var t := "RENNEN  ·  %s  ·  Runde %d/%d  ·  Platz %d/%d" % [stars_text(stars), lap, LAPS, me + 1, list.size()]
-	hud.set_race_text(t)
+	return "%s  ·  Runde %d/%d  ·  Platz %d/%d" % [stars_text(stars), lap, LAPS, me + 1, list.size()]
 
 
 ## Steuert ein Bot-Auto um die Strecke (Rennlinie = Straßenmitte mit Versatz).

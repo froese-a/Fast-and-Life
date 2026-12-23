@@ -53,6 +53,14 @@ func hold_view(turn: float) -> void:
 	_dir = _dir.rotated(Vector3.UP, turn)
 
 
+## Sofort gerade hinter das Ziel, auch wenn vorher gewischt wurde
+func snap_behind() -> void:
+	look_yaw = 0.0
+	look_pitch = 0.0
+	_since_drag = 99.0
+	snap()
+
+
 func snap() -> void:
 	if target == null:
 		return

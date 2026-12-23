@@ -15,7 +15,7 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 **Phase 2 (neu):**
 - **Downtown Las Vegas** (erfundene Version) nördlich der Rennstrecke: Straßenraster mit Hochhäusern, Neon, Kasino-Schriftzügen und Palmen. Eine Zubringerstraße verbindet Stadt und Rennstrecke.
 - **Verkehr und Ampeln:** KI-Autos, Taxis und Stretch-Limos fahren auf ihrer Spur, halten an roten Ampeln, biegen ab und halten Abstand.
-- **Rennen gegen Bots:** am grünen Ring vor der Ziellinie starten. 3 Runden gegen 5 Bots, vorher wählst du **1 bis 5 Sterne**. Mehr Sterne heißt schnellere Gegner (ab 4 Sternen mit Tuning), mehr Startgeld (50 bis 1.000 $) und mehr Preisgeld (1.500 bis 20.000 $ für den Sieg).
+- **Rennen gegen Bots:** am grünen Ring vor der Ziellinie starten. 3 Runden gegen 5 Bots, vorher wählst du **1 bis 5 Sterne**. Mehr Sterne heißt schnellere Gegner (ab 4 Sternen mit Tuning), mehr Startgeld (50 bis 1.000 $) und mehr Preisgeld (1.500 bis 20.000 $ für den Sieg). Dein Auto wird automatisch in Fahrtrichtung auf den Startplatz gestellt. Mit der Pause-Taste (oder Esc) hältst du das Rennen an und kannst weiterfahren oder abbrechen (das Startgeld ist dann weg).
 - **Geld und Autokauf:** Startkapital 3.000 $ mit einem Pico Città (Kleinwagen). Im Autohaus „Sunset Motors“ (blauer Ring in der Stadt) gibt es 4 erfundene Autos bis zum Vortex Apex für 140.000 $. Neue Bestzeit auf der Strecke bringt 250 $.
 - **Minikarte** mit Strecke, Stadt, Zielen und deinem Auto. Der Spielstand wird im Browser gespeichert.
 
@@ -121,7 +121,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Betreten, Tanken, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
-| Hilfe | F1 oder Esc | „?“ | Start |
+| Hilfe (im Rennen: Pause) | F1 oder Esc | „?“, im Rennen die Pause-Taste | Start |
 
 **Rückwärtsfahren:** Bremse einfach gedrückt halten. Das Auto bremst bis zum Stillstand und fährt dann von selbst rückwärts. Mit Gas im Stand geht es wieder vorwärts.
 
@@ -155,6 +155,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/skills.gd` | Fähigkeiten der Figur: Gesundheit, Ausdauer, Polizeiaufmerksamkeit |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |
 | `scripts/race.gd` | Rennen gegen Bots, Schwierigkeit und Preisgeld für 1 bis 5 Sterne |
+| `scripts/race_pause.gd` | Pause im Rennen: weiterfahren oder abbrechen |
 | `scripts/race_ui.gd` | Auswahl der Sterne vor dem Rennen |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
@@ -195,6 +196,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/bridge_test.gd` | Test: auf einer Brücke kein Rauswurf aus dem Auto und kein Schwimmen |
+| `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/stock_payout_test.gd` | Test: Aktien aus alten Spielständen werden einmal als Geld gutgeschrieben |

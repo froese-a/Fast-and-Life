@@ -67,6 +67,7 @@ var markers: Array = []
 var missions: Missions
 var missions_ui: MissionsUI
 var race_ui: RaceUI
+var race_pause: RacePause
 var pause_question: PauseQuestion
 var _giver := {}
 
@@ -1123,6 +1124,27 @@ func _close_race() -> void:
 	car.controls_enabled = true
 
 
+## Pause im Rennen: alles steht still, weiterfahren oder abbrechen
+func _open_race_pause() -> void:
+	race_pause = RacePause.new()
+	race_pause.race = race
+	race_pause.resumed.connect(_close_race_pause)
+	race_pause.aborted.connect(func():
+		_close_race_pause()
+		race.abort())
+	add_child(race_pause)
+	hud.visible = false
+	get_tree().paused = true
+
+
+func _close_race_pause() -> void:
+	if race_pause:
+		race_pause.queue_free()
+		race_pause = null
+	get_tree().paused = false
+	hud.visible = true
+
+
 func _race_allowed() -> bool:
 	if crime.stolen_car != null or crime.wanted > 0:
 		hud.show_toast("Mit geklautem Auto oder Fahndung kein Rennen!", 2.5)
@@ -1143,6 +1165,7 @@ func _start_race(stars := Race.DEFAULT_STARS) -> void:
 	hud.set_money(save.money)
 	_lap_running = false
 	race.start(stars)
+	cam.snap_behind()      # sonst schwenkt die Kamera erst um das Auto herum
 	hud.set_banner("")
 
 
@@ -1406,7 +1429,12 @@ func _update_fuel(delta: float) -> void:
 # ---------------------------------------------------------------- Totalschaden
 
 func _open_start_menu() -> void:
-	if start_menu != null or ui_blocked() or race.is_active():
+	if start_menu != null or ui_blocked():
+		return
+	if race.state == Race.State.DONE:
+		race.close()
+	elif race.is_active():
+		_open_race_pause()
 		return
 	_restore_paint()
 	car.controls_enabled = false
@@ -1672,7 +1700,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or hangar_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or race_pause != null or hangar_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer

@@ -49,6 +49,7 @@ signal explode
 var exploded := false
 var _smoke: Array[CPUParticles3D] = []
 var _last_gas_input := 0.0
+var engine_load := 0.0         ## 0..1: wie stark der Motor gerade zieht, auch rückwärts (für den Motorklang)
 var _scale := 1.0
 var _height := 1.4
 var _police_red: MeshInstance3D
@@ -94,6 +95,10 @@ var _susp: Dictionary = {}       ## Werte des eingebauten Fahrwerks (Tuning.SUSP
 var offroad_skill := 0.0         ## 0..1: wie gut das Auto im Gelände fährt (Auto + Fahrwerk)
 var _lift := 0.0                 ## Höherlegung in Metern (Auto + Fahrwerk)
 var _kit_lamp: StandardMaterial3D   ## Lichtleiste auf dem Dach
+var _style: Dictionary = {}     ## Anbauteile der Jeeps und Pickups nach Seltenheit (CarData.offroad_style)
+var _wheel_spots: Array = []    ## [Radmitte im Auto, Radius, vorne] aus dem Modell, für Anbauteile
+var _tire_drop := 0.0           ## größere Reifen: so viel tiefer liegt der Aufstandspunkt
+var _bed: Dictionary = {}       ## Pickup: Lage der Ladefläche (CarModel.make_pickup)
 var _real_lamps := false        ## Blinker sind leuchtende Kopien der Modell-Leuchten (an/aus = sichtbar)
 var _mat_brake_on: StandardMaterial3D
 var _mat_brake_off: StandardMaterial3D
@@ -171,8 +176,11 @@ func _ready() -> void:
 	center_of_mass = Vector3(0, 0.18, 0.05)
 	angular_damp = 0.6
 	continuous_cd = true
+	_style = CarData.offroad_style(model_id)
 	_build_body()
 	_build_wheels()
+	if not _style.is_empty() and CarModel.is_real(_model):
+		_build_offroad_style()
 	_build_smoke()
 	_build_glow()
 	# Steht das Auto still (Autohaus, Garage), zeigt sich die Höherlegung nicht von selbst:
@@ -203,7 +211,7 @@ func set_simple(on: bool) -> void:
 
 ## Wie weit das Auto im Stand höher steht (für Ausstellung im Autohaus)
 func show_lift() -> float:
-	return _lift
+	return _lift + _tire_drop
 
 
 # ---------------------------------------------------------------- Aufbau
@@ -336,6 +344,7 @@ func _build_body() -> void:
 	_mat_blink_on.emission_energy_multiplier = 4.0
 
 	if not pickup_info.is_empty():
+		_bed = pickup_info
 		_build_bed(pickup_info, box, float(m.pickup.get("depth", 0.35)))
 
 	# Links ist im Auto +X (das Auto fährt in Richtung +Z).
@@ -354,8 +363,11 @@ func _build_body() -> void:
 				_blinker_r.append_array([bf, br])
 			_add_spot(Vector3(side * _hw * 0.55, ly, _hl + 0.1))
 
-	if real and not m.get("kit", []).is_empty():
-		_build_kit(m.kit, model_key)
+	var kit: Array = m.get("kit", []).duplicate()
+	if _style.get("winch", false):
+		kit.erase("bullbar")    # die Seilwinden-Stoßstange ersetzt den Rammschutz
+	if real and not kit.is_empty():
+		_build_kit(kit, model_key)
 
 	# Blaulicht auf dem Dach für Streifenwagen
 	if model_id == "police":
@@ -522,11 +534,7 @@ func _build_kit(kit: Array, path: String) -> void:
 		_add_box(Vector3(lw, 0.1, 0.1), Vector3(0, ly2, lz), metal)
 		_add_box(Vector3(0.05, 0.08, 0.05), Vector3(lw * 0.4, ly2 - 0.08, lz), metal)
 		_add_box(Vector3(0.05, 0.08, 0.05), Vector3(-lw * 0.4, ly2 - 0.08, lz), metal)
-		_kit_lamp = StandardMaterial3D.new()
-		_kit_lamp.albedo_color = Color(1, 1, 0.95)
-		_kit_lamp.emission_enabled = true
-		_kit_lamp.emission = Color(1, 0.98, 0.9)
-		_update_kit_lamp()
+		_ensure_kit_lamp()
 		for i in 5:
 			_add_box(Vector3(lw * 0.15, 0.07, 0.02), Vector3(-lw * 0.4 + lw * 0.2 * i, ly2, lz + 0.05), _kit_lamp)
 	if kit.has("bullbar"):
@@ -566,6 +574,193 @@ func _build_kit(kit: Array, path: String) -> void:
 		for sx in [1.0, -1.0]:
 			_add_box(Vector3(0.04, 0.18, 0.12), Vector3(sx * ww * 0.32, wy - 0.1, wz + 0.02), metal)
 			_add_box(Vector3(0.03, 0.14, 0.34), Vector3(sx * ww * 0.5, wy + 0.03, wz), metal)
+
+
+## Jeeps und Pickups: Anbauteile je nach Seltenheit. Gewöhnlich bleibt schlicht, legendär bekommt
+## alles: große Geländereifen, Kotflügelverbreiterungen, Trittbretter, Seilwinden-Stoßstange mit
+## Nebelscheinwerfern, Unterfahrschutz, dunkle Felgen, schwarzes Dach, LED-Tagfahrlicht.
+func _build_offroad_style() -> void:
+	var st := _style
+	var path := String(CarData.get_model(model_id).mesh)
+	var xf := _model.transform
+	var prof := CarModel.body_profile(CarModel.car_path(path, is_player or high_detail) + ("#pickup" if not _bed.is_empty() else ""), _model)
+	var roof: AABB = xf * (prof.roof as AABB)
+	var hood_y: float = (xf * Vector3(0, prof.hood, 0)).y
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color(0.05, 0.05, 0.055)
+	plastic.roughness = 0.8
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.06, 0.06, 0.07)
+	steel.metallic = 0.5
+	steel.roughness = 0.5
+	var silver := StandardMaterial3D.new()
+	silver.albedo_color = Color(0.62, 0.64, 0.66)
+	silver.metallic = 0.8
+	silver.roughness = 0.35
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.8, 0.05, 0.05)
+	red.roughness = 0.4
+	var fronts := _wheel_spots.filter(func(w): return w[2])
+	var rears := _wheel_spots.filter(func(w): return not w[2])
+	if fronts.is_empty() or rears.is_empty():
+		return
+	var wf: Vector3 = fronts[0][0]
+	var wr: Vector3 = rears[0][0]
+	var r: float = fronts[0][1]
+
+	# Kotflügelverbreiterungen: breite schwarze Bögen über den Rädern
+	if st.flares:
+		for spot in _wheel_spots:
+			var c: Vector3 = spot[0]
+			var sx := signf(c.x)
+			var rad: float = spot[1] * 1.22
+			for k in 6:
+				var a := PI * (0.06 + 0.88 * (k + 0.5) / 6.0)
+				var seg := 2.0 * rad * sin(PI * 0.88 / 12.0) + 0.02
+				var b := _add_box(Vector3(0.15, 0.05, seg), Vector3(sx * (_hw - 0.03), c.y + sin(a) * rad, c.z + cos(a) * rad), plastic)
+				b.rotation.x = -(a - PI * 0.5)
+
+	# Trittbretter zwischen den Rädern
+	if st.steps:
+		var z0 := wr.z + r * 1.25
+		var z1 := wf.z - r * 1.25
+		var sy := wf.y * 0.82
+		for sx in [1.0, -1.0]:
+			_add_box(Vector3(0.16, 0.05, z1 - z0), Vector3(sx * (_hw - 0.06), sy, (z0 + z1) * 0.5), steel if st.tier >= 3 else plastic)
+			if st.tier >= 3:
+				_add_box(Vector3(0.05, 0.05, z1 - z0), Vector3(sx * (_hw + 0.01), sy + 0.03, (z0 + z1) * 0.5), steel)
+
+	# Chromteile (Stoßstangen, Grill) dunkel, sobald die schwere Stoßstange dran ist
+	if st.winch:
+		var chrome := CarModel.real_material(_model, "Chrome_Satin")
+		if chrome:
+			chrome.albedo_color = Color(0.08, 0.08, 0.09)
+			chrome.metallic = 0.4
+
+	var wy := wf.y * 1.45
+	# Seilwinden-Stoßstange mit Nebelscheinwerfern und roten Abschlepphaken
+	if st.winch:
+		var bw := _hw * 2.0 - 0.04
+		_add_box(Vector3(bw, 0.2, 0.2), Vector3(0, wy, _hl - 0.03), steel)
+		_add_box(Vector3(bw - 0.5, 0.07, 0.08), Vector3(0, wy - 0.13, _hl - 0.03), steel)
+		_ensure_kit_lamp()
+		for sx in [1.0, -1.0]:
+			var fog := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.055
+			cyl.bottom_radius = 0.055
+			cyl.height = 0.03
+			fog.mesh = cyl
+			fog.material_override = _kit_lamp
+			fog.rotation.x = PI * 0.5
+			fog.position = Vector3(sx * _hw * 0.66, wy, _hl + 0.075)
+			fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(fog)
+			_add_box(Vector3(0.04, 0.07, 0.06), Vector3(sx * _hw * 0.36, wy - 0.06, _hl + 0.09), red)
+		# Winde in der Mitte
+		var drum := MeshInstance3D.new()
+		var dm := CylinderMesh.new()
+		dm.top_radius = 0.06
+		dm.bottom_radius = 0.06
+		dm.height = 0.3
+		drum.mesh = dm
+		drum.material_override = steel
+		drum.rotation.z = PI * 0.5
+		drum.position = Vector3(0, wy + 0.01, _hl + 0.09)
+		add_child(drum)
+		_add_box(Vector3(0.05, 0.05, 0.04), Vector3(0, wy - 0.03, _hl + 0.15), red)
+	if st.skid:
+		var sk := _add_box(Vector3(_hw * 1.2, 0.03, 0.45), Vector3(0, wy - 0.2, _hl - 0.2), silver)
+		sk.rotation.x = -0.35
+
+	# Hintere Stoßstange (schwarz), ab episch mit Anhängerkupplung
+	if st.rear_bumper:
+		var ry := wr.y + 0.02
+		_add_box(Vector3(_hw * 2.0 - 0.06, 0.18, 0.18), Vector3(0, ry, -_hl + 0.06), steel)
+		if st.tier >= 3:
+			_add_box(Vector3(0.08, 0.08, 0.2), Vector3(0, ry - 0.06, -_hl - 0.06), steel)
+			var ball := _add_box(Vector3(0.07, 0.07, 0.07), Vector3(0, ry - 0.01, -_hl - 0.14), silver)
+			ball.rotation.y = PI * 0.25
+
+	# Pickup: Überrollbügel hinter dem Fahrerhaus, ab episch mit Zusatzscheinwerfern
+	if st.sport_bar and not _bed.is_empty():
+		var bz: float = (xf * Vector3(0, 0, float(_bed.cut))).z - 0.2
+		var by: float = (xf * Vector3(0, float(_bed.belt), 0)).y
+		var top := roof.end.y - 0.04
+		var bx := _hw - 0.14
+		for sx in [1.0, -1.0]:
+			_add_box(Vector3(0.07, top - by, 0.07), Vector3(sx * bx, (top + by) * 0.5, bz), steel)
+			var h := top - by
+			var diag := _add_box(Vector3(0.06, 0.06, sqrt(h * h + 0.25)), Vector3(sx * bx, (top + by) * 0.5, bz - 0.25), steel)
+			diag.rotation.x = -atan2(h, 0.5)
+		_add_box(Vector3(bx * 2.0 + 0.07, 0.07, 0.07), Vector3(0, top, bz), steel)
+		if st.tier >= 3:
+			_ensure_kit_lamp()
+			for sx in [1.0, -1.0]:
+				_add_box(Vector3(0.16, 0.12, 0.1), Vector3(sx * bx * 0.55, top + 0.1, bz), steel)
+				_add_box(Vector3(0.13, 0.09, 0.02), Vector3(sx * bx * 0.55, top + 0.1, bz + 0.055), _kit_lamp)
+
+	# Dunkle Felgen (ab episch), legendär mit bronzefarbenem Ring
+	if st.dark_rims:
+		var rim := StandardMaterial3D.new()
+		rim.albedo_color = Color(0.1, 0.1, 0.11) if st.tier >= 4 else Color(0.22, 0.23, 0.25)
+		rim.metallic = 0.6
+		rim.roughness = 0.4
+		var ring := StandardMaterial3D.new()
+		ring.albedo_color = Color(0.55, 0.38, 0.16) if st.tier >= 4 else Color(0.12, 0.12, 0.13)
+		ring.metallic = 0.8
+		ring.roughness = 0.3
+		for w in front_wheels + rear_wheels:
+			for mi in w.find_children("*", "MeshInstance3D", true, false):
+				for si in mi.mesh.get_surface_count():
+					var sm: Material = mi.mesh.surface_get_material(si)
+					if sm == null:
+						continue
+					if sm.resource_name == "Steel_Wheel":
+						mi.set_surface_override_material(si, rim)
+					elif sm.resource_name == "Chrome":
+						mi.set_surface_override_material(si, ring)
+
+	# Schwarzes Dach
+	if st.black_roof:
+		var top_mat := CarModel.real_material(_model, "Paint_White")
+		if top_mat:
+			top_mat.albedo_color = Color(0.05, 0.05, 0.06)
+			top_mat.roughness = 0.6
+
+	# Lufteinlass auf der Motorhaube
+	if st.hood_vent:
+		var hz := (_hl - 0.3 + roof.end.z) * 0.5
+		_add_box(Vector3(0.62, 0.07, 0.4), Vector3(0, hood_y + 0.02, hz), plastic)
+		for k in 4:
+			_add_box(Vector3(0.52, 0.015, 0.035), Vector3(0, hood_y + 0.06, hz - 0.13 + 0.087 * k), steel)
+
+	# Legendär: LED-Tagfahrlicht über der Stoßstange und orange Positionsleuchten am Dach
+	if st.drl:
+		var led := StandardMaterial3D.new()
+		led.albedo_color = Color(0.9, 0.95, 1)
+		led.emission_enabled = true
+		led.emission = Color(0.85, 0.92, 1)
+		led.emission_energy_multiplier = 3.0
+		_add_box(Vector3(_hw * 2.0 - 0.5, 0.025, 0.02), Vector3(0, wy + 0.07, _hl + 0.075), led)
+	if st.roof_markers:
+		var amber := StandardMaterial3D.new()
+		amber.albedo_color = Color(1, 0.55, 0.1)
+		amber.emission_enabled = true
+		amber.emission = Color(1, 0.5, 0.05)
+		amber.emission_energy_multiplier = 2.5
+		for k in 5:
+			_add_box(Vector3(0.07, 0.035, 0.05), Vector3((k - 2) * roof.size.x * 0.18, roof.end.y + 0.015, roof.end.z - 0.03), amber)
+
+
+func _ensure_kit_lamp() -> void:
+	if _kit_lamp:
+		return
+	_kit_lamp = StandardMaterial3D.new()
+	_kit_lamp.albedo_color = Color(1, 1, 0.95)
+	_kit_lamp.emission_enabled = true
+	_kit_lamp.emission = Color(1, 0.98, 0.9)
+	_update_kit_lamp()
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -646,13 +841,19 @@ func _build_wheels() -> void:
 	var radius := 0.3 * sc
 	var real := CarModel.is_real(_model)
 	var rest := 0.16
+	# Jeeps und Pickups höherer Stufe: größere, breitere Geländereifen
+	var tire: float = _style.get("tire", 1.0) if real else 1.0
 	for node in _model.get_children():
 		if not String(node.name).begins_with("wheel"):
 			continue
 		var wn := node as Node3D
+		var wbox := CarModel.aabb(wn)
 		if real:
-			radius = CarModel.aabb(wn).size.y * 0.5 * sc
+			radius = wbox.size.y * 0.5 * sc
 		var mp: Vector3 = _model.transform * wn.position
+		_wheel_spots.append([mp, radius, mp.z > 0.0])
+		var extra_rest := (tire - 1.0) * radius * 0.5
+		_tire_drop = extra_rest + (tire - 1.0) * radius
 		var front: bool = mp.z > 0.0
 		var w := VehicleWheel3D.new()
 		# Physik-Rad etwas weiter außen als das sichtbare Rad: stabiler
@@ -661,8 +862,8 @@ func _build_wheels() -> void:
 		# Höherlegung: längere Feder, das Rad hängt tiefer unter der Karosserie
 		var mount_y := (mp.y + rest * 0.55) if real else (radius + rest)
 		w.position = Vector3(px, mount_y, mp.z)
-		w.wheel_radius = radius
-		w.wheel_rest_length = maxf(rest + _lift, 0.06)
+		w.wheel_radius = radius * tire
+		w.wheel_rest_length = maxf(rest + _lift + extra_rest, 0.06)
 		# Geländewagen haben von Haus aus mehr Federweg und weichere Federn
 		var off_base := float(CarData.get_model(model_id).get("offroad", 0.0))
 		w.suspension_travel = _susp.travel + 0.1 * off_base
@@ -679,7 +880,9 @@ func _build_wheels() -> void:
 		var b := wn.basis
 		_model.remove_child(wn)
 		w.add_child(wn)
-		wn.transform = Transform3D(b.scaled(Vector3.ONE * sc), Vector3(mp.x - px, 0, 0))
+		var wide := tire + (tire - 1.0) * 0.8
+		var out_x := signf(mp.x) * wbox.size.x * sc * (wide - 1.0) * 0.5
+		wn.transform = Transform3D(b.scaled(Vector3(wide, tire, tire) * sc), Vector3(mp.x - px + out_x, 0, 0))
 		for cal in wn.get_children():
 			if String(cal.name).begins_with("caliper"):
 				(cal as Node3D).top_level = true
@@ -767,6 +970,17 @@ static func _soft_puff() -> GradientTexture2D:
 	return _soft_tex
 
 
+## Wie stark die Reifen gerade quietschen (0..1): Rutschen, Handbremse oder Durchdrehen
+func skid_level() -> float:
+	if rear_wheels.is_empty() or not rear_wheels[0].is_in_contact():
+		return 0.0
+	var spd := linear_velocity.length()
+	if spd < 4.0:
+		return 0.7 if _last_gas_input > 0.9 and absf(speed_kmh) < 12.0 and engine_force_max > 9000.0 else 0.0
+	var side := absf(linear_velocity.dot(global_basis.x))
+	return clampf(maxf((side - 2.5) / 5.0, 0.6 if _handbrake_now and controls_enabled else 0.0), 0.0, 1.0)
+
+
 func _update_smoke() -> void:
 	if _smoke.is_empty():
 		return
@@ -813,6 +1027,7 @@ func _physics_process(delta: float) -> void:
 		_stop_hold_time = 0.0
 	else:
 		_update_reverse_logic(gas, brake_in, absf(v_fwd))
+	engine_load = brake_in if reverse_mode else gas
 
 	# --- Antrieb und Bremse ---
 	var drive := 0.0

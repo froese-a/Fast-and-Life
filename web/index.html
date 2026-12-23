@@ -45,13 +45,15 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(14px, 2.
 h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 .text p { margin: 4px 0 0; color: var(--soft); font-size: 16px; }
 .zuletzt h2::after { content: "zuletzt gespielt"; display: inline-block; margin-left: 10px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 481px) {
   main { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 760px) and (orientation: portrait) {
   main { grid-template-columns: 1fr; }
 }
 @media (max-height: 480px) {
+  header, main { max-width: none; }
+  main { gap: 12px; }
   body { font-size: 15px; }
   .text { padding: 8px 14px 10px; }
   .text p { font-size: 14px; }

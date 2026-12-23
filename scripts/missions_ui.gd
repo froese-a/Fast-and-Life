@@ -103,6 +103,8 @@ func refresh() -> void:
 	var ns := missions.next_story()
 	if ns.is_empty():
 		right.add_child(_small("Alle Missionen geschafft! Kurier- und Taxifahrten gibt es weiter.", Color(0.5, 1, 0.55)))
+	elif not Missions.playable(ns):
+		right.add_child(_small("Die nächste Mission startet in der Stadt. Wähle dafür auf der Startseite eine Karte mit Stadt.", Color(0.8, 0.82, 0.9)))
 	for g in missions.givers:
 		var def: Dictionary = g.def
 		if def.id == missions.active.get("id", ""):

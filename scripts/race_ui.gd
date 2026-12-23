@@ -115,7 +115,7 @@ func _card(stars: int) -> Button:
 	card.add_child(box)
 	box.add_child(StarRow.new(stars))
 	_centered(box, lv.name, 28, Color.WHITE)
-	_centered(box, lv.info, 17, GREY)
+	_centered(box, lv.info, 17, CarData.RARITY_COLORS[stars - 1])
 	_gap(box)
 	_centered(box, "Sieg", 17, GREY)
 	_centered(box, SaveGame.fmt_money(lv.prizes[0]), 32, GOLD)

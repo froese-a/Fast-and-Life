@@ -20,15 +20,15 @@
     ".fenster{max-width:820px}.oben{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.oben h2{flex:1;margin:0;min-width:0;overflow-wrap:anywhere}" +
     "@media(max-width:600px){.oben h2{flex:1 0 100%;order:-1}}" +
     "h3{margin:24px 0 10px;padding-top:18px;border-top:1px solid #3b3158;font-size:19px}" +
-    ".fenster input,.fenster select,.fenster textarea{display:block;width:100%;min-height:48px;padding:10px 12px;font:inherit;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
-    "select:focus-visible,textarea:focus-visible{outline:3px solid #ffcc4d;outline-offset:2px}" +
+    ".fenster input,.fenster select{display:block;width:100%;min-height:48px;padding:10px 12px;font:inherit;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
+    "select:focus-visible{outline:3px solid #ffcc4d;outline-offset:2px}" +
     ".liste{display:grid;gap:8px;margin-top:12px}.spieler{display:flex;gap:14px;align-items:center;width:100%;padding:10px 14px;text-align:left;background:#231c38;border:2px solid #3b3158;border-radius:10px}" +
     ".spieler:hover{border-color:#ff59cc}.spieler img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover}.spieler span{flex:1;min-width:0;overflow-wrap:anywhere}" +
     "small{display:block;color:#b9b0cf;font-size:15px}.wartet{color:#ffcc4d}" +
     ".felder{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:12px}.felder label{color:#b9b0cf;font-size:15px}.felder input{margin-top:4px;font-size:18px}" +
     ".zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #2b2342}.zeile span{flex:1;min-width:180px}" +
     ".reihe{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.reihe>input,.reihe>select{flex:1;width:auto;min-width:200px}" +
-    ".rot{border-color:#b3453a;color:#ffb3a6}pre{max-height:220px;overflow:auto;padding:12px;background:#0d0a18;border-radius:10px;font-size:13px;user-select:all;-webkit-user-select:all}" +
+    ".post{white-space:pre-wrap;overflow-wrap:anywhere}.rot{border-color:#b3453a;color:#ffb3a6}pre{max-height:220px;overflow:auto;padding:12px;background:#0d0a18;border-radius:10px;font-size:13px;user-select:all;-webkit-user-select:all}" +
     "ol{margin:0 0 14px;padding-left:24px;color:#b9b0cf}li{margin-bottom:8px}a{color:#ffcc4d}.meldung{min-height:26px;margin:12px 0 0;color:#8cf09a}.meldung.fehler{color:#ff9d8a;display:block}";
 
   // ------------------------------------------------------------ Spielstand lesen (Godot ConfigFile)
@@ -124,7 +124,7 @@
 
   window.AdminBereich = function (k) {
     var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [] };
-    var spieler = [], offen = null, suche = "";
+    var spieler = [], post = [], alteRegeln = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
     w.appendChild(stil);
@@ -173,7 +173,12 @@
     }
 
     async function lade() {
-      var d = await Promise.all([alle("spielstaende"), alle("auftraege")]);
+      alteRegeln = false;
+      var d = await Promise.all([alle("spielstaende"), alle("auftraege"), alle("post").catch(function (e) {
+        if (e.status !== 403) throw e;
+        alteRegeln = true;       // in der Konsole stehen noch Regeln ohne Nachrichten
+        return [];
+      })]);
       spieler = d[0].map(function (x) {
         var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [] };
         try { p.stand = vereinfache(liesSpielstand((f.text || {}).stringValue || "")); }
@@ -189,6 +194,11 @@
         p.wartet.forEach(function (x) { p.stand = fuehreAus(p.stand, x.a); });
         p.name = p.stand.name || p.google || "Ohne Namen";
       });
+      post = d[2].map(function (x) {
+        var uid = x.fields.uid.stringValue, p = spieler.find(function (s) { return s.uid === uid; });
+        return { id: x.name.split("/").pop(), uid: uid, spieler: p, text: x.fields.text.stringValue, zeit: new Date(x.createTime) };
+      }).sort(function (a, b) { return b.zeit - a.zeit; });
+      k.post(post.length);
     }
 
     var nr = 0;
@@ -228,6 +238,20 @@
       return /^\d+$/.test(t) && +t >= min && +t <= max ? +t : null;
     }
 
+    // ---------------------------------------------------------- Nachrichten von Spielern
+
+    // liste: diese Nachrichten zeigen. mitName: Name und "Antworten" dazu (in der Spielerliste)
+    function zeigePost(liste, mitName) {
+      return liste.map(function (n) {
+        return el("div.zeile", "", {}, [
+          el("span.post", n.text, {}, [el("small", (mitName ? (n.spieler ? n.spieler.name : "Unbekannter Spieler") + "  ·  " : "") + n.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }))]),
+          mitName && n.spieler ? knopf("Antworten", function () { offen = n.uid; zeigeSpieler(n.uid, true); }) : null,
+          knopf("Löschen", function () {
+            tu(function () { return k.anfrage(":commit", { writes: [{ delete: k.dokumente + "/post/" + n.id }] }); }, "Nachricht gelöscht.");
+          })]);
+      });
+    }
+
     // ---------------------------------------------------------- Liste
 
     function kopf(titel, zurueck) {
@@ -259,6 +283,9 @@
       function anAlle(a) { return function () { return auftrag(spieler.map(function (p) { return [p.uid, a]; })); }; }
       zeige([kopf("Spieler (" + spieler.length + ")"),
         el("p", "Hier stehen alle, die sich mit Google angemeldet haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
+        alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Damit Spieler dir schreiben können, fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
+        post.length ? el("h3", "Nachrichten an dich (" + post.length + ")") : null].concat(zeigePost(post, true), [
+        post.length ? el("h3", "Alle Spieler") : null,
         feld, liste, el("h3", "An alle Spieler"),
         el("div.reihe", "", {}, [geld, knopf("Geld schenken", async function () {
           var n = liesZahl(geld, 1, MAX_GELD);
@@ -269,7 +296,7 @@
           var t = text.value.trim();
           if (!t) return melde("Schreib zuerst eine Nachricht.", true);
           if (await sicher("An alle senden?", t, "Senden")) tu(anAlle({ art: "nachricht", text: t }), "Nachricht ist unterwegs.");
-        })])]);
+        })])]));
     }
 
     // ---------------------------------------------------------- Ein Spieler
@@ -283,10 +310,10 @@
       }[a.art] || a.art;
     }
 
-    function zeigeSpieler(uid) {
+    function zeigeSpieler(uid, antworten) {
       var p = spieler.find(function (x) { return x.uid === uid; });
       if (!p) { offen = null; return zeigeListe(); }
-      var s = p.stand, felder = {};
+      var s = p.stand, felder = {}, briefe = post.filter(function (n) { return n.uid === uid; });
       var werte = el("div.felder", "", {}, FELDER.map(function (f) {
         var e = felder[f[0]] = el("input", "", { inputMode: "numeric", autocomplete: "off", value: zahl(s[f[0]]) });
         return el("label", f[1], {}, [e]);
@@ -334,7 +361,8 @@
         el("h3", "Autos (" + s.autos.length + ")")], autos, [
         wahl.options.length ? el("div.reihe", "", {}, [wahl, knopf("Auto schenken", function () { aendere(p, [{ art: "auto_dazu", auto: wahl.value }], autoName(wahl.value) + " ist geschenkt."); })]) : null,
         el("div.reihe", "", {}, [knopf("Alle Autos reparieren und volltanken", function () { aendere(p, [{ art: "reparieren" }], "Autos repariert."); })]),
-        el("h3", "Nachricht"), el("div.reihe", "", {}, [text, knopf("Senden", function () {
+        el("h3", briefe.length ? "Nachrichten von " + p.name : "Nachricht an " + p.name)], zeigePost(briefe), [
+        el("div.reihe", "", {}, [text, knopf("Senden", function () {
           var t = text.value.trim();
           if (!t) return melde("Schreib zuerst eine Nachricht.", true);
           aendere(p, [{ art: "nachricht", text: t }], "Nachricht ist unterwegs.");
@@ -346,6 +374,7 @@
           knopf("Ganzen Spielstand zurücksetzen", async function () {
             if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
           }, ".rot")])]));
+      if (antworten) { text.scrollIntoView({ block: "center" }); text.focus(); }
     }
 
     // ---------------------------------------------------------- Einrichten
@@ -358,14 +387,16 @@
       var schritt2 = el("li", "Öffne ");
       schritt2.appendChild(ziel);
       schritt2.appendChild(document.createTextNode(", lösche dort alles, füge den Text ein und tippe auf „Veröffentlichen“."));
-      zeige([el("div.oben", "", {}, [el("h2", "Admin einrichten"), knopf("Schließen", zu)]),
-        el("p", "Dieses Google-Konto ist noch kein Admin. Das geht nur mit Zugang zum Firebase-Projekt des Spiels:"),
+      zeige([el("div.oben", "", {}, [el("h2", k.istAdmin() ? "Regeln erneuern" : "Admin einrichten"), knopf("Schließen", zu)]),
+        el("p", k.istAdmin() ? "Der Admin-Bereich kann etwas Neues und braucht dafür neue Regeln in Firebase:" : "Dieses Google-Konto ist noch kein Admin. Das geht nur mit Zugang zum Firebase-Projekt des Spiels:"),
         el("ol", "", {}, [el("li", "Tippe auf „Regeln kopieren“. Deine Nutzer-ID steht schon drin."), schritt2, el("li", "Komm hierher zurück und tippe auf „Fertig, prüfen“.")]),
         el("div.reihe", "", {}, [knopf("Regeln kopieren", function () {
           navigator.clipboard.writeText(regeln).then(function () { melde("Kopiert."); }, function () { melde("Kopieren ging nicht. Markiere den Text unten und kopiere ihn von Hand.", true); });
         }, ".haupt"), knopf("Fertig, prüfen", async function () {
           melde("Einen Moment …");
-          if (await k.pruefeAdmin()) start(); else melde("Noch kein Admin. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
+          var da = await k.pruefeAdmin();
+          if (da) await k.anfrage("/post?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
+          if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }
 

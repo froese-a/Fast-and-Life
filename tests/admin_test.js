@@ -39,7 +39,7 @@ await A.waitForTimeout(600);ok(await A.locator('#admin').isHidden(),'ohne Regeln
 await A.goto(B+'?admin');await A.locator('#admin').click();
 const text=await A.locator('pre').innerText();await bild(A,'einrichten');
 ok(!text.includes('ADMIN_NUTZER_ID'),'Regeln enthalten die Nutzer-ID');
-await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Noch kein Admin').waitFor();
+await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Noch nicht freigeschaltet').waitFor();
 await regeln(text);
 await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.locator('.spieler').first().waitFor();
 await A.goto(B);await A.locator('#admin').waitFor();await bild(A,'startseite');ok(true,'Admin-Knopf auf der Startseite');
@@ -78,10 +78,28 @@ ok(await P.evaluate(()=>!JSON.parse(localStorage.getItem(Object.keys(localStorag
 // An alle
 await A.getByRole('button',{name:'Zurück',exact:true}).click();await A.getByLabel('Geld für alle').fill('5000');await A.getByRole('button',{name:'Geld schenken'}).click();await A.locator('.wahl button').first().click();await A.getByText('Alle bekommen 5.000 $.').waitFor();
 await Q.waitForFunction('bekommen.length===1');await P.waitForFunction('bekommen.length===2');ok(true,'Geld an alle kommt an');
+// Nachrichten an den Admin
+const schreibe=async(p,t)=>{await p.evaluate(()=>Konto.schreibeAdmin());await p.locator('textarea').fill(t);await p.getByRole('button',{name:'Senden'}).click()};
+await schreibe(P,'   ');ok(await P.getByText('Schreib zuerst').isVisible(),'leere Nachricht geht nicht');await P.getByRole('button',{name:'Abbrechen'}).click();
+await P.evaluate(()=>Konto.schreibeAdmin());await P.locator('textarea').fill('Mein Auto <b>klemmt</b>!');await bild(P,'schreiben');await P.getByRole('button',{name:'Senden'}).click();await P.getByText('Deine Nachricht ist beim Admin').waitFor();await P.getByRole('button',{name:'OK'}).click();
+for(let i=2;i<=5;i++){await schreibe(P,'Nachricht '+i);await P.getByRole('button',{name:'OK'}).click()}
+await schreibe(P,'zu viel');await P.getByText('Du hast schon 5 Nachrichten').waitFor();ok(true,'höchstens 5 ungelöschte Nachrichten');await P.getByRole('button',{name:'Abbrechen'}).click();
+await A.goto(B);await A.getByRole('button',{name:'Admin (5)'}).click();await A.getByText('Nachrichten an dich (5)').waitFor();await bild(A,'post');
+const brief=A.locator('.zeile',{hasText:'Mein Auto <b>klemmt</b>!'});ok((await brief.innerText()).includes('Mia'),'Nachricht kommt mit Namen an');
+await brief.getByRole('button',{name:'Antworten'}).click();await A.keyboard.type('Ist repariert');await A.getByRole('button',{name:'Senden'}).click();await A.getByText('Nachricht ist unterwegs.').waitFor();
+await P.waitForFunction('bekommen.some(a=>a.text==="Ist repariert")');ok(true,'Antwort kommt im Spiel an');
+await brief.getByRole('button',{name:'Löschen'}).click();await A.getByText('Nachricht gelöscht.').waitFor();
+await schreibe(P,'wieder Platz');await P.getByText('Deine Nachricht ist beim Admin').waitFor();ok(true,'nach dem Löschen geht wieder eine');
+// Regeln von vorher, ohne Nachrichten: Admin-Bereich geht weiter und bietet die neuen an
+await regeln(text.replace('match /post/','match /altepost/'));await A.goto(B);await A.locator('#admin').click();await A.locator('.spieler').first().waitFor();
+await schreibe(Q,'Hallo');await Q.getByText('noch nicht freigeschaltet').waitFor();
+await A.getByRole('button',{name:'Regeln erneuern'}).click();await bild(A,'erneuern');await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Noch nicht freigeschaltet').waitFor();
+await regeln(await A.locator('pre').innerText());await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Nachrichten an dich (5)').waitFor();ok(true,'Regeln erneuern');
+const gastSeite=await dev('gast','Gast');await start(gastSeite);await gastSeite.evaluate(()=>Konto.schreibeAdmin());await gastSeite.getByRole('button',{name:'Zur Anmeldung'}).click();ok(await gastSeite.locator('.google').isVisible(),'ohne Konto zur Anmeldung');
 // Andere Spieler haben keine Rechte
 const rechte=await Q.evaluate(async([FS,mia])=>{const u=firebase.auth().currentUser,h={Authorization:'Bearer '+await u.getIdToken(),'Content-Type':'application/json'},D='projects/demo-fal/databases/(default)/documents';
   const g=async p=>(await fetch(FS+'v1/'+D+p,{headers:h})).status, c=async w=>(await fetch(FS+'v1/'+D+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:[w]})})).status;
-  return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),admin:await g('/admin/zugang'),
+  return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),post:await g('/post'),fremdePost:await c({update:{name:D+'/post/fremd_0',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),falscherName:await c({update:{name:D+'/post/'+u.uid+'_1',fields:{uid:{stringValue:'fremd'},text:{stringValue:'x'}}}}),zuViel:await c({update:{name:D+'/post/'+u.uid+'_5',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),admin:await g('/admin/zugang'),
     anlegen:await c({update:{name:D+'/auftraege/x',fields:{uid:{stringValue:u.uid},text:{stringValue:'{"art":"geld_plus","wert":9}'}}}}),
     rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS]);
 ok(Object.values(rechte).every(s=>s===403),'Spieler ohne Rechte: '+JSON.stringify(rechte));

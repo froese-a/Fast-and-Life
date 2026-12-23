@@ -1,0 +1,92 @@
+// Test für den Admin-Bereich (web/admin.js) mit nachgestellten Google-Konten, kein echtes Konto.
+// 1. firebase emulators:start --project demo-fal   (Auth auf 9099, Firestore auf 8080, Regeln: web/firebase/firestore.rules)
+// 2. node tests/admin_test.js [ordner für bilder]   (braucht Playwright mit Chromium)
+// Das Spiel ist hier nur eine kleine Seite, die Aufträge zählt. Wie sie wirken, prüft tests/admin_test.gd.
+const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
+const WEB=path.join(__dirname,'..','web'),BILDER=process.argv[2];
+const AUTOS=path.join(require('os').tmpdir(),'fal_autos.json');
+execFileSync('python3',[path.join(__dirname,'..','tools','build_admin_data.py'),AUTOS]);
+const CONFIG='window.FIREBASE_CONFIG={apiKey:"fake",authDomain:"demo-fal.firebaseapp.com",projectId:"demo-fal",testAuth:"http://127.0.0.1:9099",testFirestore:"http://127.0.0.1:8080",testTakt:1500};';
+const SPIEL=`<!DOCTYPE html><meta charset=utf-8><canvas id=canvas></canvas><script src="firebase-config.js"></script><script src="konto.js"></script><script>
+window.gestartet=false;window.bekommen=[];window.hole=()=>{const a=JSON.parse(Konto.auftraege());if(a.length){bekommen.push(...a);Konto.speichern(Konto.laden().slice(5)+"\\n[test]\\n\\nn"+Date.now()+"=1\\n")}};
+Konto.starten({startGame:async()=>{hole();Konto.beiAuftrag(hole);window.gestartet=true}},{});</script>`;
+http.createServer((q,a)=>{const n=q.url.split('?')[0].slice(1)||'index.html';
+  if(n==='mini.html'){a.setHeader('Content-Type','text/html');return a.end(SPIEL)}
+  a.setHeader('Content-Type',n.endsWith('.js')?'text/javascript':n.endsWith('.html')?'text/html':n.endsWith('.jpg')?'image/jpeg':'text/plain');
+  if(n==='firebase-config.js')return a.end(CONFIG);
+  fs.readFile(n==='autos.json'?AUTOS:path.join(WEB,path.normalize('/'+n)),(e,d)=>{if(e)a.statusCode=404;a.end(d)})}).listen(8012,'127.0.0.1');
+const {chromium}=require('playwright');const B='http://127.0.0.1:8012/',FS='http://127.0.0.1:8080/';
+let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FEHLER ')+m);if(!c)bad++};
+// Ein Spielstand, wie Godot ihn schreibt
+const S=(geld,name)=>`[player]\n\nmoney=${geld}\nowned=["pico", "ranger", "vortex_gt"]\ncurrent="ranger"\nraces_won=2\nshirts=[0, 3]\nskills={\n"health": 2\n}\nprofile={\n"bild": "",\n"name": "${name}"\n}\n\n[laps]\n\nbest=-1.0\n\n[cars]\n\ntuning={\n"ranger": {\n"color": Color(0.1, 0.2, 0.3, 1),\n"power": 3,\n"tires": "standard",\n"tires_owned": ["standard"]\n}\n}\ngarage_slots=4\n\n[bank]\n\nsavings=1234.5\n\n[quests]\n\ndata={\n"text": "Er sagt \\"Hallo\\" = [x]\nzweite Zeile",\n"list": Array[int]([1, 2]),\n"leer": null\n}\n`;
+const stub=(id,name)=>`window.addEventListener('load',()=>{const t=setInterval(()=>{if(window.firebase&&firebase.auth&&firebase.auth.Auth){clearInterval(t);firebase.auth.Auth.prototype.signInWithPopup=function(){return this.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:'${id}',email:'${id}@test.de',name:'${name} Test',email_verified:true})))}}},20)})`;
+const regeln=async t=>{const r=await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-fal:securityRules',{method:'PUT',body:JSON.stringify({rules:{files:[{name:'firestore.rules',content:t}]}})});if(!r.ok)throw new Error('Regeln: '+await r.text())};
+(async()=>{
+await fetch(FS+'emulator/v1/projects/demo-fal/databases/(default)/documents',{method:'DELETE'});
+const vorlage=fs.readFileSync(path.join(WEB,'firebase','firestore.rules'),'utf8');await regeln(vorlage);
+const b=await chromium.launch(),z=Date.now();
+const dev=async(id,name,opt)=>{const c=await b.newContext(opt);c.setDefaultTimeout(9000);await c.addInitScript(stub(id+z,name));const p=await c.newPage();p.on('pageerror',e=>{console.log('PAGEERR',e.message);bad++});if(process.env.V)p.on('console',m=>console.log('  >',m.text()));return p};
+const start=async p=>{await p.goto(B+'mini.html');await p.waitForFunction('window.gestartet',null,{timeout:15000})};
+const spieler=async(id,name,geld)=>{const p=await dev(id,name);await start(p);await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.locator('.google').click();await p.locator('.raus').waitFor();await p.locator('.haupt').click();await p.evaluate(t=>Konto.speichern(t),S(geld,name));return p};
+const bild=async(p,n)=>{if(BILDER)await p.screenshot({path:path.join(BILDER,n+'.png')})};
+const P=await spieler('p','Mia',5000),Q=await spieler('q','Ben',777000);
+const lade=p=>p.evaluate(()=>Konto.laden());
+await P.waitForTimeout(2500);
+// Admin: Startseite, erst ohne Rechte
+const A=await dev('admin','Andi',{viewport:{width:1024,height:768},deviceScaleFactor:2});
+await A.goto(B);await A.locator('#konto').click();await A.locator('.google').click();await A.locator('.raus').waitFor();await A.locator('.haupt').click();
+await A.waitForTimeout(600);ok(await A.locator('#admin').isHidden(),'ohne Regeln kein Admin-Knopf');
+await A.goto(B+'?admin');await A.locator('#admin').click();
+const text=await A.locator('pre').innerText();await bild(A,'einrichten');
+ok(!text.includes('ADMIN_NUTZER_ID'),'Regeln enthalten die Nutzer-ID');
+await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Noch kein Admin').waitFor();
+await regeln(text);
+await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.locator('.spieler').first().waitFor();
+await A.goto(B);await A.locator('#admin').waitFor();await bild(A,'startseite');ok(true,'Admin-Knopf auf der Startseite');
+await A.locator('#admin').click();await A.locator('.spieler').first().waitFor();
+const l=await A.locator('.liste').innerText();await bild(A,'liste');
+ok(l.includes('Mia')&&l.includes('777.000 $')&&l.includes('3 Autos')&&l.includes('(du)'),'Liste: '+l.replace(/\n/g,' | '));
+await A.locator('.spieler',{hasText:'Mia'}).click();
+await A.getByLabel('Geld ($)').fill('abc');await A.getByRole('button',{name:'Werte speichern'}).click();ok(await A.getByText('Geld ($): Erlaubt sind').isVisible(),'falsche Eingabe wird erklärt');
+await A.getByLabel('Geld ($)').fill('123.456.789');await A.getByLabel('Gesundheit (Stufe)').fill('4');
+await A.getByRole('button',{name:'Werte speichern'}).click();await A.getByText('Gespeichert.').waitFor();
+await P.waitForFunction('bekommen.length===2');
+ok(JSON.stringify(await P.evaluate('bekommen'))==='[{"art":"wert","feld":"geld","wert":123456789},{"art":"wert","feld":"health","wert":4}]','laufendes Spiel bekommt beide Änderungen in Reihenfolge');
+await P.waitForTimeout(3500);ok(await P.evaluate('bekommen.length')===2,'jede nur einmal');
+await start(P);ok(await P.evaluate('bekommen.length')===0,'auch nach Neuladen nicht noch einmal');
+ok((await lade(P)).includes('[test]'),'Spielstand nach der Änderung liegt im Konto');
+// Spieler nicht da: Änderung wartet, Zurücknehmen geht
+await P.goto('about:blank');
+await A.getByRole('button',{name:'Zurück',exact:true}).click();await A.locator('.spieler',{hasText:'Mia'}).click();
+const loesche=async n=>{await A.locator('.zeile',{hasText:n}).getByRole('button',{name:'Löschen'}).click();await A.locator('.wahl button').first().click();await A.getByText(n+' ist gelöscht.').waitFor()};
+await bild(A,'spieler');
+await loesche('Ranger Tourer');await loesche('Vortex GT');
+ok(await A.getByText('Autos (1)').isVisible()&&await A.locator('.zeile',{hasText:'Ranger Tourer löschen'}).isVisible(),'gelöschte Autos weg, Änderung wartet');
+await bild(A,'wartet');
+await A.locator('.zeile',{hasText:'Vortex GT löschen'}).getByRole('button',{name:'Zurücknehmen'}).click();await A.getByText('Zurückgenommen.').waitFor();
+ok(await A.getByText('Autos (2)').isVisible(),'zurückgenommen, Auto wieder da');
+// Browser geht direkt nach dem Ausführen zu: trotzdem nur einmal
+await P.route('**:commit',r=>r.abort());await P.goto(B+'mini.html');await P.waitForFunction('bekommen.length===1');
+ok(await P.evaluate('bekommen[0].art+bekommen[0].auto')==='auto_wegranger','beim nächsten Start ausgeführt');
+await P.unroute('**:commit');await start(P);ok(await P.evaluate('bekommen.length')===0,'ohne Netz beim Speichern: nicht doppelt');
+// Zurücknehmen kurz nachdem das Spiel den Auftrag schon hat: Speichern darf nicht hängen bleiben
+await P.route('**:commit',r=>r.abort());
+await A.getByRole('button',{name:'Alle Autos reparieren'}).click();await A.getByText('Autos repariert.').waitFor();
+await P.waitForFunction('bekommen.length===1');await A.locator('.zeile',{hasText:'reparieren'}).getByRole('button',{name:'Zurücknehmen'}).click();await A.getByText('Zurückgenommen.').waitFor();
+await P.unroute('**:commit');await P.waitForTimeout(2500);
+ok(await P.evaluate(()=>!JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('fl_konto_')))).schmutzig),'Speichern geht nach Zurücknehmen weiter');
+// An alle
+await A.getByRole('button',{name:'Zurück',exact:true}).click();await A.getByLabel('Geld für alle').fill('5000');await A.getByRole('button',{name:'Geld schenken'}).click();await A.locator('.wahl button').first().click();await A.getByText('Alle bekommen 5.000 $.').waitFor();
+await Q.waitForFunction('bekommen.length===1');await P.waitForFunction('bekommen.length===2');ok(true,'Geld an alle kommt an');
+// Andere Spieler haben keine Rechte
+const rechte=await Q.evaluate(async([FS,mia])=>{const u=firebase.auth().currentUser,h={Authorization:'Bearer '+await u.getIdToken(),'Content-Type':'application/json'},D='projects/demo-fal/databases/(default)/documents';
+  const g=async p=>(await fetch(FS+'v1/'+D+p,{headers:h})).status, c=async w=>(await fetch(FS+'v1/'+D+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:[w]})})).status;
+  return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),admin:await g('/admin/zugang'),
+    anlegen:await c({update:{name:D+'/auftraege/x',fields:{uid:{stringValue:u.uid},text:{stringValue:'{"art":"geld_plus","wert":9}'}}}}),
+    rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS]);
+ok(Object.values(rechte).every(s=>s===403),'Spieler ohne Rechte: '+JSON.stringify(rechte));
+await Q.goto(B);await Q.waitForFunction('Konto.angemeldet()');await Q.waitForTimeout(800);ok(await Q.locator('#admin').isHidden(),'anderer Spieler sieht keinen Admin-Knopf');
+const gast=(await fetch(FS+'v1/projects/demo-fal/databases/(default)/documents/spielstaende')).status;ok(gast===403,'ohne Anmeldung gesperrt');
+const H=await A.context().newPage();await H.setViewportSize({width:390,height:844});await H.goto(B);await H.locator('#admin').click();await H.locator('.spieler',{hasText:'Ben'}).click();
+ok(await H.evaluate(()=>document.documentElement.scrollWidth<=390),'passt aufs Handy');await bild(H,'handy');
+console.log('FEHLER:',bad||'keine');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('ABBRUCH',e.message);process.exit(1)});

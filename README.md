@@ -206,6 +206,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/crack_test.gd` | Test: Schloss knacken hält die Welt an, Zeiger läuft gleichmäßig, drei Treffer klauen das Auto |
 | `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
+| `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |

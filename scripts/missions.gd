@@ -877,6 +877,9 @@ func _on_fined(_text: String, amount: int, _points: int) -> void:
 
 # ---------------------------------------------------------------- Laufender Auftrag
 
+var _taxi_hint_t := 0.0
+
+
 func can_accept() -> bool:
 	return active.is_empty() and not main.race.is_active() and main.crime.stolen_car == null and main.crime.wanted == 0
 
@@ -980,7 +983,14 @@ func _update_active(delta: float) -> void:
 				_fail()
 		"taxi":
 			if active.phase == 0:
-				if _arrived(p, active.pickup) and not main.on_foot and absf(car.speed_kmh) < 20.0:
+				# Fahrgäste steigen nur in ein Auto (nicht aufs Motorrad, nicht ins Boot oder Flugzeug)
+				var in_car: bool = not main.on_foot and main.riding == null and not car.is_bike
+				if _arrived(p, active.pickup) and not main.on_foot and not in_car:
+					_taxi_hint_t -= get_process_delta_time()
+					if _taxi_hint_t <= 0.0:
+						_taxi_hint_t = 4.0
+						main.hud.show_toast("Der Fahrgast steigt nur in ein Auto ein", 2.5, Color(1, 0.6, 0.3))
+				if _arrived(p, active.pickup) and in_car and absf(car.speed_kmh) < 20.0:
 					# Fahrgast steigt ein
 					if _passenger:
 						_passenger.queue_free()

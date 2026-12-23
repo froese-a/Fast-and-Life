@@ -91,6 +91,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.
 
+**Profil und Google-Konto (neu):**
+- **Profil** oben links im Startmenü: Benutzername und Profilbild (acht Bilder aus dem Spiel oder ein eigenes Foto).
+- **Mit Google anmelden** (auf der Startseite oder im Profil): Der ganze Spielstand liegt dann im Konto statt nur im Browser und ist auf jedem Gerät derselbe. Der bisherige Fortschritt wird beim ersten Anmelden übernommen. Gibt es schon einen anderen Stand im Konto, fragt das Spiel, welcher bleibt.
+- Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
+- Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
+
 ## Steuerung
 
 | Aktion | Tastatur | Touch | Controller |
@@ -129,6 +135,11 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scenes/main.tscn` | Startszene |
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
 | `web/index.html` | Startseite mit der Grafikauswahl (normal oder einfach) |
+| `web/konto.js` | Google-Anmeldung, Spielstand im Konto, Profil-Fenster |
+| `scripts/profile_card.gd` | Profil oben links im Startmenü |
+| `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |
+| `tests/profile_test.gd` | Test: Profil ändern, speichern und anzeigen |
+| `tests/konto_test.js` | Test: Anmelden, Übernahme, zwei Geräte, ohne Netz (Anleitung in der Datei) |
 | `scripts/gfx.gd` | Licht, Himmel, Materialien und die einfache Grafik |
 | `scripts/car.gd` | Auto und Fahrphysik (Werte oben in der Datei zum Feintunen) |
 | `scripts/ride.gd` | Grundlage für alles, was kein Auto ist (Boot, Jetski, Flugzeug) |

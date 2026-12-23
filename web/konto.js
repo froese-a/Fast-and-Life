@@ -1,0 +1,542 @@
+// Google-Anmeldung, Spielstand im Konto und Profil-Fenster.
+// Läuft auf der Startseite (index.html) und im Spiel (spiel.html).
+//
+// Ohne Anmeldung speichert Godot wie immer selbst im Browser ("Gast").
+// Mit Anmeldung liegt der Spielstand in Firestore: spielstaende/<Nutzer-ID>. Im Browser bleibt
+// eine Kopie (localStorage), damit bei schlechtem Netz oder beim Schließen nichts verloren geht.
+// Godot ruft Konto.laden(), Konto.speichern(text) und Konto.oeffnen(profil) auf.
+(function () {
+  "use strict";
+  var HOCHLADEN_ALLE = 30000;      // ms zwischen zwei Uploads
+  var NETZ_WARTEN = 10000;         // ms, danach gilt das Netz als weg
+  var KEEPALIVE_MAX = 60000;       // Browser senden beim Schließen höchstens 64 KB
+  var DATEI = "fast_and_life.cfg"; // Name in scripts/save_game.gd
+  var cfg = window.FIREBASE_CONFIG;
+  var skript = document.currentScript.src;
+  var basis = skript.replace(/[^\/]*$/, "");
+  var version = (skript.match(/\?v=.*$/) || [""])[0];
+  var imSpiel = false;
+
+  var auth = null, nutzer = null, token = "";
+  var modus = "gast";              // "gast" oder "konto"
+  var kopie = null;                // {text, stand, schmutzig, seit}: Spielstand des Kontos
+  var gastText = "";               // Spielstand ohne Konto
+  var abgehaengt = false;          // ein anderes Gerät spielt jetzt mit diesem Konto
+  var gesperrt = false;            // Seite lädt gleich neu: nichts mehr speichern
+  var laeuft = null;               // laufender Upload
+  var zuletzt = 0;                 // Uhrzeit des letzten Uploads
+  var profilRueckruf = null;
+  var sitzung = zufall();
+  var geraet = lies("fl_geraet") || zufall();
+  schreib("fl_geraet", geraet);
+
+  function zufall() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  function lies(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function schreib(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function weg(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  // ------------------------------------------------------------ Firebase
+
+  function ladeSkript(name) {
+    return new Promise(function (ok, fehler) {
+      var s = document.createElement("script");
+      s.src = basis + "firebase/" + name + version;
+      s.onload = ok;
+      s.onerror = function () { fehler(new Error("Skript fehlt: " + name)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function mitFrist(p, ms) {
+    return Promise.race([p, new Promise(function (_, nein) {
+      setTimeout(function () { nein(new Error("Zeit abgelaufen")); }, ms);
+    })]);
+  }
+
+  async function starteFirebase() {
+    await ladeSkript("firebase-app-compat.js");
+    await ladeSkript("firebase-auth-compat.js");
+    firebase.initializeApp(cfg);
+    var a = firebase.auth();
+    a.languageCode = "de";
+    if (cfg.testAuth) a.useEmulator(cfg.testAuth, { disableWarnings: true });
+    await new Promise(function (ok) {
+      var ab = a.onAuthStateChanged(function (u) { ab(); nutzer = u; ok(); });
+    });
+    auth = a;
+  }
+
+  function server() { return (cfg.testFirestore || "https://firestore.googleapis.com") + "/v1/"; }
+  function dokumente() { return "projects/" + cfg.projectId + "/databases/(default)/documents"; }
+  function dokument() { return dokumente() + "/spielstaende/" + nutzer.uid; }
+
+  // Spielstand aus dem Konto: null, wenn es noch keinen gibt. Wirft bei Netzfehlern.
+  async function hole() {
+    token = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
+    var r = await mitFrist(fetch(server() + dokument(), { headers: { Authorization: "Bearer " + token }, cache: "no-store" }), NETZ_WARTEN);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Laden: " + r.status);
+    var d = await r.json(), f = d.fields || {};
+    return {
+      text: (f.text || {}).stringValue || "", stand: d.updateTime,
+      geraet: (f.geraet || {}).stringValue, sitzung: (f.sitzung || {}).stringValue
+    };
+  }
+
+  // Schreibt nur, wenn im Konto noch der Stand liegt, den wir kennen. Sonst false.
+  async function sende(text, stand, keepalive) {
+    if (!keepalive) token = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
+    var r = await mitFrist(fetch(server() + dokumente() + ":commit", {
+      method: "POST", keepalive: !!keepalive,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ writes: [{
+        update: { name: dokument(), fields: {
+          text: { stringValue: text }, geraet: { stringValue: geraet }, sitzung: { stringValue: sitzung }
+        } },
+        currentDocument: stand ? { updateTime: stand } : { exists: false }
+      }] })
+    }), NETZ_WARTEN);
+    if (r.ok) return (await r.json()).writeResults[0].updateTime;
+    if (r.status === 409 || r.status === 404) return false;
+    if (r.status === 400 && (await r.text()).indexOf("FAILED_PRECONDITION") >= 0) return false;
+    throw new Error("Speichern: " + r.status);
+  }
+
+  // ------------------------------------------------------------ Kopie und Upload
+
+  function merkeKopie() { schreib("fl_konto_" + nutzer.uid, JSON.stringify(kopie)); }
+
+  function setzeKopie(text, stand, schmutzig) {
+    kopie = { text: text, stand: stand, schmutzig: schmutzig, seit: Date.now() };
+    modus = "konto";
+    schreib("fl_angemeldet", "1");
+    merkeKopie();
+  }
+
+  // Lädt den Stand hoch. erzwingen: auch ohne Änderung, damit andere Geräte merken, dass jetzt hier gespielt wird.
+  function hochladen(erzwingen, keepalive) {
+    if (modus !== "konto" || abgehaengt || !kopie || (!kopie.schmutzig && !erzwingen)) return Promise.resolve();
+    if (laeuft && !keepalive) return laeuft;
+    var dieser = (async function () {
+      var text = kopie.text;
+      var neu = await sende(text, kopie.stand, keepalive);
+      if (neu === false) {
+        // Jemand hat inzwischen gespeichert: wir selbst (Antwort verpasst) oder ein anderes Gerät?
+        var c = await hole();
+        if (c && c.sitzung !== sitzung) { haengeAb(); return; }
+        neu = await sende(text, c ? c.stand : null);
+        if (neu === false) throw new Error("Speichern: zu viele Änderungen");
+      }
+      kopie.stand = neu;
+      if (kopie.text === text) kopie.schmutzig = false;
+      zuletzt = Date.now();
+      merkeKopie();
+      zeigeStatus();
+    })();
+    laeuft = dieser;
+    var fertig = function () { if (laeuft === dieser) laeuft = null; };
+    dieser.then(fertig, fertig);
+    return dieser;
+  }
+
+  function haengeAb() {
+    abgehaengt = true;
+    // Nur ein paar Sekunden Leerlauf nach dem Aufwachen: nicht als eigener Fortschritt werten
+    if (kopie.schmutzig && Date.now() - kopie.seit < 60000) { kopie.schmutzig = false; merkeKopie(); }
+    zeigeStatus();
+  }
+
+  function still(p) { p.catch(function (e) { console.warn("Konto:", e.message); zeigeStatus(); }); }
+
+  setInterval(function () { if (imSpiel) still(hochladen()); }, HOCHLADEN_ALLE);
+  document.addEventListener("visibilitychange", function () {
+    if (!imSpiel || modus !== "konto" || gesperrt) return;
+    if (document.visibilityState === "hidden") {
+      if (token && kopie) still(hochladen(false, new Blob([kopie.text]).size < KEEPALIVE_MAX));
+    } else if (!abgehaengt) {
+      still(hole().then(function (c) { if (c && c.sitzung !== sitzung) haengeAb(); }));
+    }
+  });
+
+  // ------------------------------------------------------------ Spielstand ohne Konto
+
+  // Godot legt Dateien in der IndexedDB "/userfs" ab. Nur lesen, nie anlegen.
+  function liesGastDatei() {
+    if (lies("fl_gast_uebernommen")) return Promise.resolve("");
+    return new Promise(function (ok) {
+      var r;
+      try { r = indexedDB.open("/userfs"); } catch (e) { return ok(""); }
+      r.onupgradeneeded = function () { r.transaction.abort(); };
+      r.onerror = function (e) { e.preventDefault(); ok(""); };
+      r.onsuccess = function () {
+        var db = r.result, text = "";
+        try {
+          var t = db.transaction("FILE_DATA", "readonly");
+          t.objectStore("FILE_DATA").openCursor().onsuccess = function (e) {
+            var c = e.target.result;
+            if (!c) return;
+            if (String(c.key).endsWith("/" + DATEI) && c.value.contents) text = new TextDecoder().decode(c.value.contents);
+            c.continue();
+          };
+          t.oncomplete = t.onabort = function () { db.close(); ok(text); };
+        } catch (e) { db.close(); ok(""); }
+      };
+    });
+  }
+
+  function info(text) {
+    var geld = text.match(/^money=(-?\d+)/m), autos = text.match(/^owned=\[([^\]]*)\]/m);
+    return {
+      geld: geld ? +geld[1] : 3000,
+      autos: autos ? autos[1].split(",").filter(function (s) { return s.trim(); }).length : 1
+    };
+  }
+
+  function lohnt(text) {
+    if (!text) return false;
+    var i = info(text);
+    return i.geld !== 3000 || i.autos > 1 || !/^races_won=0$/m.test(text);
+  }
+
+  function beschreibe(text) {
+    var i = info(text);
+    return i.geld.toLocaleString("de-DE") + " $ und " + (i.autos === 1 ? "1 Auto" : i.autos + " Autos");
+  }
+
+  // Bisherigen Fortschritt ins Konto legen
+  async function uebernimm(text, stand) {
+    var neu = await sende(text, stand);
+    if (neu === false) throw new Error("Im Konto hat sich gerade etwas geändert");
+    setzeKopie(text, neu, false);
+    zuletzt = Date.now();
+    schreib("fl_gast_uebernommen", "1");
+  }
+
+  // ------------------------------------------------------------ Start
+
+  async function bestimmeStand() {
+    gastText = await liesGastDatei();
+    if (!cfg) return;
+    try {
+      await mitFrist(starteFirebase(), NETZ_WARTEN);
+    } catch (e) {
+      console.warn("Konto:", e.message);
+      if (imSpiel && lies("fl_angemeldet") && await frageOhneNetz() === 0) { gesperrt = true; location.reload(); await new Promise(function () {}); }
+    }
+    if (!nutzer) return;
+    var alt = null;
+    try { alt = JSON.parse(lies("fl_konto_" + nutzer.uid)); } catch (e) {}
+    for (;;) {
+      try {
+        var c = await hole();
+        if (!c) {
+          if (alt) { alt.stand = null; kopie = alt; kopie.schmutzig = true; modus = "konto"; merkeKopie(); }
+          else await uebernimm(gastText, null);
+        } else if (!alt || !alt.text) {
+          setzeKopie(c.text, c.stand, false);
+        } else if (c.stand === alt.stand || c.geraet === geraet) {
+          setzeKopie(alt.text, c.stand, alt.schmutzig);
+        } else if (!alt.schmutzig || c.text === alt.text) {
+          setzeKopie(c.text, c.stand, false);
+        } else {
+          var w = await frage("Zwei verschiedene Spielstände",
+            "Auf diesem Gerät liegt Fortschritt, der noch nicht im Konto ist. Inzwischen hast du auf einem anderen Gerät gespielt. Mit welchem Stand geht es weiter? Der andere wird ersetzt.",
+            ["Konto: " + beschreibe(c.text), "Dieses Gerät: " + beschreibe(alt.text)]);
+          if (w === 0) setzeKopie(c.text, c.stand, false); else setzeKopie(alt.text, c.stand, true);
+        }
+        return;
+      } catch (e) {
+        console.warn("Konto:", e.message);
+        if (alt) { kopie = alt; modus = "konto"; return; }   // ohne Netz mit der Kopie weiter
+        if (!imSpiel) return;
+        // Nie mit leerem Stand starten, der danach den im Konto überschreibt
+        if (await frageOhneNetz() === 1) { nutzer = null; return; }
+      }
+    }
+  }
+
+  function frageOhneNetz() {
+    return frage("Dein Spielstand lädt nicht", "Prüf deine Internetverbindung. Ohne Konto spielst du mit dem Spielstand, der nur auf diesem Gerät liegt.",
+      ["Noch mal versuchen", "Ohne Konto spielen"]);
+  }
+
+  var bereit = null;
+  function vorbereiten() { return bereit || (bereit = bestimmeStand()); }
+
+  // ------------------------------------------------------------ Anmelden und Abmelden
+
+  async function anmelden() {
+    var ergebnis = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    nutzer = ergebnis.user;
+    try {
+      var c = await hole();
+      if (!c) {
+        await uebernimm(gastText, null);
+      } else {
+        var w = 0;
+        if (lohnt(gastText) && gastText !== c.text) {
+          w = await frage("Welchen Fortschritt behalten?",
+            "In deinem Konto gibt es schon einen Spielstand. Der auf diesem Gerät ist ein anderer.",
+            ["Aus dem Konto: " + beschreibe(c.text), "Von diesem Gerät: " + beschreibe(gastText) + " (ersetzt den im Konto)"]);
+        }
+        if (w === 1) {
+          await uebernimm(gastText, c.stand);
+        } else {
+          gesperrt = imSpiel;
+          setzeKopie(c.text, c.stand, false);
+          if (imSpiel) location.reload();
+        }
+      }
+    } catch (e) {
+      nutzer = null; modus = "gast";
+      await auth.signOut();
+      throw e;
+    }
+  }
+
+  async function abmelden() {
+    if (!abgehaengt) {
+      if (laeuft) await laeuft;
+      await hochladen();
+    }
+    gesperrt = true;
+    weg("fl_konto_" + nutzer.uid);
+    weg("fl_angemeldet");
+    await auth.signOut();
+    location.reload();
+  }
+
+  // ------------------------------------------------------------ Fenster
+
+  var STIL = "" +
+    ":host{all:initial}*{box-sizing:border-box}[hidden]{display:none!important}" +
+    ".grund{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;padding:16px;background:rgba(6,4,14,.78);" +
+    "font:17px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f3effb;-webkit-text-size-adjust:100%}" +
+    ".fenster{margin:auto;width:100%;max-width:560px;padding:20px 22px;background:#1a1529;border:2px solid #3b3158;border-radius:14px}" +
+    "h2{margin:0 0 12px;font-size:24px;line-height:1.2}p{margin:0 0 14px;color:#b9b0cf}" +
+    "button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+    "button:focus-visible,input:focus-visible{outline:3px solid #ffcc4d;outline-offset:2px}button:disabled{opacity:.55;cursor:default}" +
+    ".knopf{min-height:48px;padding:10px 18px;background:#2b2342;border:2px solid #4a3f6e;border-radius:10px;font-weight:600}" +
+    ".haupt{background:#ff59cc;border-color:#ff59cc;color:#1c0716}" +
+    ".wahl .knopf{display:block;width:100%;margin-top:10px;text-align:left}" +
+    ".kopf{display:flex;gap:16px;align-items:center;margin-bottom:16px}.kopf img{width:84px;height:84px;border-radius:50%;border:3px solid #ff59cc;object-fit:cover}" +
+    ".kopf label{flex:1;min-width:0;color:#b9b0cf;font-size:15px}" +
+    "input[type=text]{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-size:18px;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
+    ".bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px;margin-bottom:12px}" +
+    ".bilder button{padding:0;aspect-ratio:1;background:none;border:3px solid transparent;border-radius:50%;overflow:hidden}.bilder button[aria-pressed=true]{border-color:#ffcc4d}" +
+    ".bilder img{display:block;width:100%;height:100%;border-radius:50%}" +
+    ".konto{margin:18px 0;padding-top:16px;border-top:1px solid #3b3158}.konto p{margin-bottom:10px}.fehler{color:#ff9d8a}.fehler:empty{display:none}" +
+    ".google{display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:0 18px 0 14px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:10px;font-weight:600}" +
+    ".google svg{width:22px;height:22px}.ende{display:flex;justify-content:flex-end}";
+
+  var G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+  function fenster(html, titel) {
+    var halter = document.createElement("div");
+    var wurzel = halter.attachShadow({ mode: "open" });
+    wurzel.innerHTML = "<style>" + STIL + '</style><div class="grund"><div class="fenster" role="dialog" aria-modal="true" aria-label="' + titel + '">' + html + "</div></div>";
+    // Tasten gehören dem Fenster, nicht dem Spiel dahinter
+    ["keydown", "keyup", "keypress"].forEach(function (n) { halter.addEventListener(n, function (e) { e.stopPropagation(); }); });
+    document.body.appendChild(halter);
+    return wurzel;
+  }
+
+  // Auswahl mit Knöpfen, liefert die Nummer
+  function frage(titel, text, knoepfe) {
+    return new Promise(function (ok) {
+      var w = fenster("<h2></h2><p></p><div class=wahl></div>", titel);
+      w.querySelector("h2").textContent = titel;
+      w.querySelector("p").textContent = text;
+      knoepfe.forEach(function (k, i) {
+        var b = document.createElement("button");
+        b.className = "knopf";
+        b.textContent = k;
+        b.onclick = function () { w.host.remove(); ok(i); };
+        w.querySelector(".wahl").appendChild(b);
+      });
+      w.querySelector(".wahl button").focus();
+    });
+  }
+
+  var offen = null;   // Wurzel des offenen Konto-Fensters
+
+  function kontoHtml() {
+    return '<div class="konto"' + (cfg ? "" : " hidden") + '><p class="status" role="status"></p>' +
+      '<p class="fehler" role="alert"></p><button class="google" hidden>' + G + "<span>Mit Google anmelden</span></button>" +
+      '<button class="knopf raus" hidden>Abmelden</button></div>';
+  }
+
+  function zeigeStatus() {
+    melde();
+    if (!offen) return;
+    var drin = modus === "konto", t;
+    if (!drin) t = "Melde dich an, dann liegt dein Fortschritt in deinem Konto und du kannst auf jedem Gerät weiterspielen. Was du bisher erreicht hast, bleibt erhalten.";
+    else {
+      t = "Angemeldet als " + (nutzer.email || nutzer.displayName) + ". ";
+      if (abgehaengt) t += "Du spielst gerade auf einem anderen Gerät, hier wird nicht mehr gespeichert.";
+      else if (kopie.schmutzig) t += "Der letzte Fortschritt ist noch nicht im Konto, er wird gleich hochgeladen.";
+      else t += "Dein Fortschritt ist im Konto gespeichert" + (zuletzt ? " (" + new Date(zuletzt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr)." : ".");
+    }
+    offen.querySelector(".status").textContent = t;
+    offen.querySelector(".google").hidden = drin;
+    offen.querySelector(".google").disabled = !auth;
+    offen.querySelector(".raus").hidden = !drin;
+  }
+
+  function verbindeKonto(w, danach) {
+    var fehler = w.querySelector(".fehler");
+    w.querySelector(".google").onclick = function () {
+      var b = this;
+      fehler.textContent = "";
+      b.disabled = true;
+      anmelden().then(function () { zeigeStatus(); if (!gesperrt && danach) danach(); }, function (e) {
+        b.disabled = false;
+        console.warn("Konto:", e.code || e.message);
+        if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
+        fehler.textContent = e.code === "auth/popup-blocked" ? "Der Browser hat das Google-Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch mal." :
+          e.code === "auth/unauthorized-domain" ? "Diese Internetadresse ist in Firebase noch nicht freigegeben." :
+          "Die Anmeldung hat nicht geklappt. Dein Fortschritt auf diesem Gerät ist unverändert. Prüf die Verbindung und versuch es noch mal.";
+      });
+    };
+    w.querySelector(".raus").onclick = function () {
+      var b = this;
+      b.disabled = true;
+      fehler.textContent = "";
+      abmelden().catch(function (e) {
+        console.warn("Konto:", e.message);
+        b.disabled = false;
+        fehler.textContent = "Dein letzter Fortschritt ist noch nicht im Konto. Prüf die Verbindung und melde dich dann ab.";
+      });
+    };
+  }
+
+  // Bild auf 128 x 128 verkleinern (Mitte), als JPEG in Base64
+  function verkleinere(quelle) {
+    return new Promise(function (ok, nein) {
+      var b = new Image();
+      b.onload = function () {
+        var s = Math.min(b.naturalWidth, b.naturalHeight), c = document.createElement("canvas");
+        c.width = c.height = 128;
+        c.getContext("2d").drawImage(b, (b.naturalWidth - s) / 2, (b.naturalHeight - s) / 2, s, s, 0, 0, 128, 128);
+        ok(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+      };
+      b.onerror = function () { nein(new Error("Bild nicht lesbar")); };
+      b.src = quelle;
+    });
+  }
+
+  var AVATARE = ["fahrerin", "fahrer", "pilot", "biker", "coupe", "limousine", "jeep", "superbike"];
+  var AVATAR_NAMEN = ["Fahrerin", "Fahrer", "Fahrer im Kapuzenpulli", "Fahrer im schwarzen Shirt", "Sportwagen", "Limousine", "Geländewagen", "Motorrad"];
+
+  // Profil im Spiel: profil = {"name": ..., "bild": Base64-JPEG}
+  function oeffneProfil(profilJson) {
+    if (offen) return;
+    var p = JSON.parse(profilJson);
+    var w = offen = fenster('<h2>Dein Profil</h2><div class="kopf"><img alt="Dein Profilbild"><label>Benutzername<input type="text" maxlength="16" autocomplete="off" spellcheck="false"></label></div>' +
+      '<div class="bilder"></div><button class="knopf foto">Eigenes Foto wählen</button><input type="file" accept="image/*" hidden><p class="fehler bildfehler" role="alert"></p>' +
+      kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Profil");
+    var gross = w.querySelector(".kopf img"), name = w.querySelector("input[type=text]"), datei = w.querySelector("input[type=file]");
+    var knoepfe = [];
+    function zeig() { gross.src = p.bild ? "data:image/jpeg;base64," + p.bild : basis + "avatare/fahrer.jpg" + version; }
+    function nimm(quelle, knopf) {
+      w.querySelector(".bildfehler").textContent = "";
+      return verkleinere(quelle).then(function (b) {
+        p.bild = b;
+        knoepfe.forEach(function (k) { k.setAttribute("aria-pressed", k === knopf); });
+        zeig();
+      }, function () { w.querySelector(".bildfehler").textContent = "Dieses Bild lässt sich nicht öffnen. Nimm ein anderes."; });
+    }
+    AVATARE.forEach(function (a, i) {
+      var b = document.createElement("button"), url = basis + "avatare/" + a + ".jpg" + version;
+      b.setAttribute("aria-label", AVATAR_NAMEN[i]);
+      b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<img alt="" src="' + url + '">';
+      b.onclick = function () { nimm(url, b); };
+      knoepfe.push(b);
+      w.querySelector(".bilder").appendChild(b);
+    });
+    name.value = p.name;
+    zeig();
+    w.querySelector(".foto").onclick = function () { datei.click(); };
+    datei.onchange = function () {
+      if (!datei.files[0]) return;
+      var url = URL.createObjectURL(datei.files[0]);
+      nimm(url, null).then(function () { URL.revokeObjectURL(url); });
+      datei.value = "";
+    };
+    function fertig() {
+      p.name = name.value.trim();
+      offen = null;
+      w.host.remove();
+      var canvas = document.getElementById("canvas");
+      if (canvas) canvas.focus();
+      if (profilRueckruf && !gesperrt) profilRueckruf(JSON.stringify(p));
+    }
+    w.querySelector(".haupt").onclick = fertig;
+    w.addEventListener("keydown", function (e) { if (e.key === "Escape" || (e.key === "Enter" && e.target === name)) fertig(); });
+    verbindeKonto(w, function () {
+      if (!name.value.trim() && nutzer.displayName) name.value = nutzer.displayName.split(" ")[0].slice(0, 16);
+    });
+    zeigeStatus();
+  }
+
+  // Startseite: nur Anmelden und Abmelden
+  function oeffneKonto() {
+    if (offen) return;
+    var w = offen = fenster("<h2>Dein Konto</h2>" + kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Konto");
+    var zu = function () { offen = null; w.host.remove(); };
+    w.querySelector(".haupt").onclick = zu;
+    w.addEventListener("keydown", function (e) { if (e.key === "Escape") zu(); });
+    verbindeKonto(w);
+    zeigeStatus();
+  }
+
+  var hoerer = [];
+  function melde() { hoerer.forEach(function (f) { f(); }); }
+
+  // ------------------------------------------------------------ Schnittstelle
+
+  window.Konto = {
+    /// Startseite
+    startseite: function (beiAenderung) {
+      hoerer.push(beiAenderung);
+      return vorbereiten().then(melde);
+    },
+    verfuegbar: !!cfg,
+    angemeldet: function () { return modus === "konto" ? (nutzer.displayName || nutzer.email || "Konto") : ""; },
+    oeffneKonto: oeffneKonto,
+
+    /// Spiel starten, sobald feststeht, welcher Spielstand gilt
+    starten: function (engine, optionen) {
+      imSpiel = true;
+      return vorbereiten().then(function () {
+        if (modus === "konto") still(hochladen(true));
+        return engine.startGame(optionen);
+      });
+    },
+
+    /// Aufrufe aus Godot. laden: "datei" = Godot liest seine eigene Datei, sonst "text:" + Spielstand
+    laden: function () {
+      if (modus === "konto") return "text:" + kopie.text;
+      return lies("fl_gast_uebernommen") ? "text:" : "datei";
+    },
+    /// 0 = Godot speichert selbst im Browser, 1 = im Konto, 2 = ein anderes Gerät hat übernommen
+    speichern: function (text) {
+      if (gesperrt) return 1;
+      if (modus !== "konto") {
+        gastText = text;
+        weg("fl_gast_uebernommen");
+        return 0;
+      }
+      if (abgehaengt) return 2;
+      if (text !== kopie.text) {
+        kopie.text = text;
+        if (!kopie.schmutzig) { kopie.schmutzig = true; kopie.seit = Date.now(); }
+        merkeKopie();
+      }
+      return 1;
+    },
+    oeffnen: oeffneProfil,
+    beiProfil: function (f) { profilRueckruf = f; }
+  };
+})();

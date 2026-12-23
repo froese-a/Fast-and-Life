@@ -51,6 +51,8 @@ jobs:
           ~/godot/godot --headless --import || true
           ~/godot/godot --headless --fixed-fps 120 -s tests/drive_test.gd | tee test.log
           grep -q "FEHLER: keine" test.log
+          # Skripte, die nicht laden, fallen im Test sonst nicht auf
+          ! grep -q "SCRIPT ERROR" test.log
 
       - name: Web-Version exportieren
         run: |

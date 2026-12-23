@@ -22,6 +22,15 @@ body {
 header, main { width: 100%; max-width: min(1080px, 145vh); margin: 0 auto; }
 h1 { margin: 0; color: var(--pink); font-size: clamp(28px, 6vh, 56px); line-height: 1.05; font-weight: 800; text-transform: uppercase; }
 header p { margin: 6px 0 0; color: var(--soft); }
+header { position: relative; }
+#konto {
+  min-height: 48px; margin-top: 12px; padding: 0 18px; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--text); background: #1a1529; border: 2px solid #3b3158; border-radius: 10px;
+}
+#konto:hover { border-color: var(--pink); }
+#konto:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+#konto[hidden] { display: none; }
+@media (min-width: 720px) { #konto { position: absolute; right: 0; top: 0; margin: 0; } }
 main { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2.4vw, 28px); }
 .wahl {
   display: flex; flex-direction: column; overflow: hidden;
@@ -51,6 +60,7 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 <header>
   <h1>Fast and Life</h1>
   <p>Mit welcher Grafik möchtest du spielen? Dein Spielstand ist in beiden derselbe.</p>
+  <button id="konto" type="button" hidden>Mit Google anmelden</button>
 </header>
 <main>
   <a class="wahl" data-grafik="normal" href="spiel.html?grafik=normal&amp;v=__VERSION__">
@@ -68,7 +78,18 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
     </div>
   </a>
 </main>
+<script src="firebase-config.js?v=__VERSION__"></script>
+<script src="konto.js?v=__VERSION__"></script>
 <script>
+// Anmeldung: der Knopf erscheint nur, wenn web/firebase-config.js ausgefüllt ist
+if (window.Konto && Konto.verfuegbar) {
+  var knopf = document.getElementById("konto");
+  knopf.onclick = Konto.oeffneKonto;
+  Konto.startseite(function () {
+    knopf.textContent = Konto.angemeldet() ? "Konto: " + Konto.angemeldet() : "Mit Google anmelden";
+    knopf.hidden = false;
+  });
+}
 // Merkt sich die letzte Wahl nur, um sie zu markieren. Gewählt wird jedes Mal neu.
 try {
   var zuletzt = localStorage.getItem("grafik");

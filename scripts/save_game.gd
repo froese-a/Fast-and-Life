@@ -1,7 +1,8 @@
 class_name SaveGame
 extends RefCounted
 ## Spielstand: Geld, gekaufte Autos, aktuelles Auto, Bestzeit.
-## Wird lokal gespeichert (im Browser im Speicher der Webseite).
+## Wird lokal gespeichert (im Browser im Speicher der Webseite). Wer sich mit Google anmeldet,
+## hat den Spielstand im Konto: dann übernimmt web/konto.js das Laden und Speichern.
 
 static var path := "user://fast_and_life.cfg"   ## Tests nehmen eine eigene Datei
 const START_MONEY := 3000
@@ -17,6 +18,8 @@ const TAB_KEY := "fast_and_life_tab"
 static var _tab_id := ""
 ## true, sobald ein anderer Tab das Spiel übernommen hat (dieser Tab speichert dann nicht mehr)
 static var other_tab := false
+## true, wenn mit demselben Konto auf einem anderen Gerät gespielt wird (other_tab gilt dann auch)
+static var other_device := false
 
 ## Kontostand: nie unter 0. Strafen, Abschleppen usw. ziehen höchstens ab, was da ist;
 ## ein alter Spielstand im Minus wird beim Laden auf 0 gesetzt.
@@ -44,6 +47,7 @@ var fuel := {}                  ## Auto-ID -> Liter im Tank
 var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIRTS)
 var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills)
 var hangar := Hangar.default_data()   ## eigener Hangar: Bootsplätze, Boote, Fluggeräte
+var profile := {"name": "", "bild": ""}   ## Benutzername und Profilbild (JPEG als Base64)
 var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
@@ -63,12 +67,36 @@ static func owns_tab() -> bool:
 	return v == null or str(v) == _tab_id
 
 
+## Die Webseiten-Seite der Speicherung (web/konto.js), außerhalb des Browsers null
+static func konto() -> JavaScriptObject:
+	return JavaScriptBridge.get_interface("Konto") if OS.has_feature("web") else null
+
+
+func _read(cfg: ConfigFile) -> int:
+	var k := konto()
+	if k != null:
+		var answer := str(k.laden())
+		if answer.begins_with("text:"):
+			return cfg.parse(answer.substr(5))
+	return cfg.load(path)
+
+
+func _write(cfg: ConfigFile) -> void:
+	var k := konto()
+	match int(k.speichern(cfg.encode_to_text())) if k != null else 0:
+		0:
+			cfg.save(path)
+		2:
+			other_tab = true
+			other_device = true
+
+
 func load_game() -> void:
 	if disabled:
 		return
 	claim_tab()
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK:
+	if _read(cfg) != OK:
 		return
 	money = cfg.get_value("player", "money", START_MONEY)
 	owned = cfg.get_value("player", "owned", ["pico"])
@@ -89,6 +117,7 @@ func load_game() -> void:
 	nitros = clampi(cfg.get_value("cars", "nitros", 0), 0, Nitros.MAX)
 	shirts = cfg.get_value("player", "shirts", [0])
 	skills = cfg.get_value("player", "skills", {})
+	profile = cfg.get_value("player", "profile", profile)
 	quests = cfg.get_value("quests", "data", {})
 	hangar = cfg.get_value("hangar", "data", Hangar.default_data())
 	for id in tuning:
@@ -139,9 +168,10 @@ func save_game() -> void:
 	cfg.set_value("cars", "nitros", nitros)
 	cfg.set_value("player", "shirts", shirts)
 	cfg.set_value("player", "skills", skills)
+	cfg.set_value("player", "profile", profile)
 	cfg.set_value("quests", "data", quests)
 	cfg.set_value("hangar", "data", hangar)
-	cfg.save(path)
+	_write(cfg)
 
 
 ## Tuning eines Autos (mit Standardwerten)

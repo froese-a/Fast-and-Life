@@ -1,11 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Der Admin. Die Nutzer-ID steht nur in der Firebase-Konsole, nicht hier:
+    // Startseite mit ?admin öffnen, dort lassen sich die fertigen Regeln kopieren.
+    function admin() {
+      return request.auth != null && request.auth.uid == 'ADMIN_NUTZER_ID';
+    }
+    // Spielstand: jeder nur seinen eigenen, der Admin darf alle lesen
     match /spielstaende/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.text is string
         && request.resource.data.text.size() < 500000;
+    }
+    // Änderungen vom Admin. Das Spiel des Spielers führt sie aus und löscht sie dann.
+    match /auftraege/{id} {
+      allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if admin()
+        && request.resource.data.uid is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() < 2000;
+      allow delete: if admin()
+        || (request.auth != null && (resource == null || resource.data.uid == request.auth.uid));
+    }
+    // Daran erkennt die Webseite, ob sie den Admin-Knopf zeigen soll
+    match /admin/{id} {
+      allow get: if admin();
     }
   }
 }

@@ -44,7 +44,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Kein Taxi gibt es im Rennen, mit Fahndung oder weit weg von einer Straße.
 
 **Musik und Sounds (neu):**
-- **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** V12 (Hypercars) oder Kompressor-V8 (Jeep, Pickup, Wüstenrenner) mit Fehlzündungen beim Gaswegnehmen. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
+- **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** V12 (Hypercars) oder Kompressor-V8 (Jeep, Pickup, Wüstenrenner) mit Knallen aus dem Auspuff (beim Gaswegnehmen, im Schub, beim Anfahren mit Vollgas und beim Schalten). Episch knallt seltener. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
 - **Umgebung:** Verkehr, Rennbots, Sirenen und Polizei-Heli hört man aus ihrer Richtung. Dazu Reifenquietschen, Schotter, Fahrtwind, Unfälle, Explosion und Hupe (H).
 - **Musik:** drei ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
 - Lautstärke von Musik und Geräuschen einzeln in den Einstellungen, ganz links ist aus.

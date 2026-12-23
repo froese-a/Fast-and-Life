@@ -3,7 +3,8 @@ extends Node
 ## Alle Geräusche und die Musik. Schaut jedes Bild nach, was der Spieler gerade fährt, und stellt
 ## die passenden Klänge ein. Das übrige Spiel muss davon nichts wissen (Ausnahme: explosion()).
 ##
-## - Eigener Motor: drei Aufnahmen je Motor werden nach Drehzahl überblendet (siehe EngineSound).
+## - Eigener Motor: Aufnahmen unter Gas und im Schub, nach Drehzahl überblendet (siehe EngineSound).
+## - Auspuff: einzelne Knaller mit zufälligem Abstand, siehe _exhaust().
 ## - Andere Fahrzeuge: die nächsten paar bekommen eine Stimme im Raum, dazu Sirenen und der Polizei-Heli.
 ## - Musik: ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
 
@@ -28,16 +29,23 @@ var _world: Node                 ## hält an, wenn das Spiel angehalten ist (die
 # Eigenes Fahrzeug
 var engine_kind := ""
 var engine_rpm := 0.0
-var _engine: Array[AudioStreamPlayer] = []
+var _on: Array[AudioStreamPlayer] = []       ## unter Gas
+var _off: Array[AudioStreamPlayer] = []      ## im Schub
 var _engine_gain := 0.0
 var _load := 0.0
 var _car: Car
 var _gear := 1
-var _pop_ready := false
+var pop_count := 0               ## so oft hat es schon geknallt (für den Test)
+var _heat := 0.0                 ## unverbrannter Sprit im heißen Auspuff 0..1: füllt sich unter Gas
+var _was_gas := false
+var _cut := 0.0                  ## Zugkraftpause beim Hochschalten (s)
+var _pop_gap := 0.0
+var _pops: Array[AudioStreamPlayer] = []
+var _next_pop := 0
 var _ride: AudioStreamPlayer
 var _ride_sound := ""
 var _loops := {}                 ## Name -> AudioStreamPlayer (Reifen, Wind, Schotter, Hupe)
-var _shot: AudioStreamPlayer     ## Auspuff: Fehlzündung, Knall, Turbo
+var _turbo: AudioStreamPlayer
 var _hit: AudioStreamPlayer
 var _boom: AudioStreamPlayer3D
 var _hit_pause := 0.0
@@ -68,10 +76,15 @@ func _ready() -> void:
 	_world = Node.new()
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world)
-	for k in 3:
-		_engine.append(_player(_world, BUS_FX))
+	for k in EngineSound.ON.size():
+		_on.append(_player(_world, BUS_FX))
+	for k in EngineSound.OFF.size():
+		_off.append(_player(_world, BUS_FX))
+	for k in 5:
+		_pops.append(_player(_world, BUS_FX))
 	_ride = _player(_world, BUS_FX)
-	_shot = _player(_world, BUS_FX)
+	_turbo = _player(_world, BUS_FX)
+	_turbo.stream = load(FX % "blowoff")
 	_hit = _player(_world, BUS_FX)
 	for n in ["skid", "wind", "gravel", "horn"]:
 		var p := _player(_world, BUS_FX)
@@ -164,7 +177,9 @@ func _update_own_engine(delta: float) -> void:
 		and not (car.fuel_enabled and car.fuel <= 0.0)
 	_engine_gain = move_toward(_engine_gain, 1.0 if on else 0.0, delta * 4.0)
 	if _engine_gain <= 0.0:
-		for p in _engine:
+		_heat = 0.0
+		_was_gas = false
+		for p in _on + _off:
 			_set_loop(p, SILENT)
 		return
 	if car == null:
@@ -174,9 +189,13 @@ func _update_own_engine(delta: float) -> void:
 		engine_kind = kind
 		engine_rpm = EngineSound.PROFILES[kind].idle
 		_gear = car.gear
-		for k in 3:
-			_engine[k].stop()
-			_engine[k].stream = EngineSound.stream(kind, EngineSound.TAGS[k])
+		_heat = 0.0
+		for k in _on.size():
+			_on[k].stop()
+			_on[k].stream = EngineSound.stream(kind, "on%d" % (k + 1))
+		for k in _off.size():
+			_off[k].stop()
+			_off[k].stream = EngineSound.stream(kind, "off%d" % (k + 1))
 	var prof := EngineSound.profile(kind)
 	var gas := car.engine_load
 	# Drehzahl: beim Anfahren schleift die Kupplung, durchdrehende Räder drehen höher
@@ -187,40 +206,91 @@ func _update_own_engine(delta: float) -> void:
 	var goal := EngineSound.to_rpm(kind, frac)
 	engine_rpm = lerpf(engine_rpm, goal, 1.0 - exp(-delta * (9.0 if goal > engine_rpm else 6.0)))
 	_exhaust(prof, car, gas, delta)
-	_load = lerpf(_load, gas, 1.0 - exp(-delta * 10.0))
+	_load = lerpf(_load, 0.0 if _cut > 0.0 else gas, 1.0 - exp(-delta * (30.0 if _cut > 0.0 else 14.0)))
 	# Kleine Unruhe, damit der Leerlauf nicht wie eine Schleife klingt
 	var t := Time.get_ticks_msec() / 1000.0
 	var rpm := engine_rpm * (1.0 + 0.006 * sin(t * 7.3) + 0.005 * sin(t * 11.9))
 	var span := clampf((rpm - prof.idle) / (prof.red - prof.idle), 0.0, 1.0)
-	var db: float = prof.db - 7.0 + 5.5 * _load + 4.0 * span + linear_to_db(_engine_gain)
+	var db: float = prof.db - 6.0 + 4.0 * span + linear_to_db(_engine_gain)
 	if main.ui_blocked():
 		db -= 8.0
-	var w := EngineSound.weights(kind, rpm)
-	for k in 3:
-		_set_loop(_engine[k], db + linear_to_db(maxf(w[k], 0.0001)) if w[k] > 0.02 else SILENT, rpm / prof.anchors[k])
+	# Im Leerlauf klingen Gas und Schub gleich, darüber entscheidet das Pedal
+	var pull := maxf(_load, 1.0 - span * 8.0)
+	_blend(_on, EngineSound.ON, kind, rpm, db - 4.0 * (1.0 - _load), sin(pull * PI * 0.5))
+	_blend(_off, EngineSound.OFF, kind, rpm, db - 6.0, cos(pull * PI * 0.5))
 
 
-## Auspuff-Geräusche der starken Autos: Knall beim Hochschalten, Fehlzündungen und Turbo beim Gaswegnehmen
-func _exhaust(prof: Dictionary, car: Car, gas: float, _delta: float) -> void:
-	var high: bool = engine_rpm > lerpf(prof.idle, prof.red, 0.5)
-	if car.gear > _gear and _gear >= 1 and gas > 0.6 and prof.get("snap", false):
-		_play_shot("shift", prof.db - 6.0)
+func _blend(players: Array[AudioStreamPlayer], at: Array[float], kind: String, rpm: float, db: float, share: float) -> void:
+	var w := EngineSound.weights(kind, at, rpm)
+	for k in players.size():
+		var g := w[k] * share
+		_set_loop(players[k], db + linear_to_db(g) if g > 0.02 else SILENT, rpm / EngineSound.anchor(kind, at[k]))
+
+
+## Knallen im Auspuff. Unter Gas sammelt sich unverbrannter Sprit (_heat), der zündet
+## - beim Gaswegnehmen: erst dicht hintereinander, dann seltener,
+## - im Schub, solange die Drehzahl hoch ist, und beim Runterschalten,
+## - beim Anfahren mit Vollgas und kurz vor dem Begrenzer,
+## - beim Hochschalten (ein harter Schlag, kurze Zugkraftpause).
+func _exhaust(prof: Dictionary, car: Car, gas: float, delta: float) -> void:
+	var span: float = clampf((engine_rpm - prof.idle) / (prof.red - prof.idle), 0.0, 1.0)
+	var pops: float = prof.pops
+	_cut = maxf(_cut - delta, 0.0)
+	_pop_gap = maxf(_pop_gap - delta, 0.0)
+	var up: bool = car.gear > _gear and _gear >= 1
+	var down: bool = car.gear < _gear and car.gear >= 1
 	_gear = car.gear
-	if gas > 0.7 and high:
-		_pop_ready = true
-	elif gas < 0.2 and _pop_ready:
-		_pop_ready = false
-		if prof.get("pops", false):
-			_play_shot("crackle_%d" % randi_range(1, 3), prof.db - 1.0)
-		elif prof.get("turbo", false):
-			_play_shot("blowoff", prof.db - 2.0)
+	if gas > 0.6:
+		_heat = minf(_heat + delta * (0.35 + 0.9 * span), 1.0)
+		if up:
+			_cut = 0.11
+			if pops >= 0.5:
+				_pop(prof.db - 3.0, 0.9)
+	var lifted := _was_gas and gas < 0.2
+	if gas > 0.6:
+		_was_gas = true
+	elif gas < 0.2:
+		_was_gas = false
+	if lifted and prof.get("turbo", false) and span > 0.35:
+		_turbo.volume_db = prof.db - 3.0
+		_turbo.pitch_scale = randf_range(0.93, 1.07)
+		_turbo.play()
+	if pops <= 0.0:
+		return
+	var rate := 0.0               # Knaller pro Sekunde
+	var power := 0.35
+	if gas < 0.2:
+		if down and span > 0.3:
+			_heat = maxf(_heat, 0.45)
+		if span > 0.12:
+			rate = pops * (_heat * 17.0 + (2.2 * span if span > 0.35 else 0.0))
+			power = 0.2 + 0.6 * _heat
+		if lifted and _heat * pops > 0.15:
+			_pop(prof.db - 3.0, 0.5 + 0.5 * _heat * pops)
+		_heat = maxf(_heat - delta * 0.75, 0.0)
+	elif gas > 0.9 and pops >= 0.5:
+		if car.gear == 1 and absf(car.speed_kmh) < 35.0:
+			rate = pops * 5.0
+		elif span > 0.93:
+			rate = pops * 3.5
+	if rate > 0.0 and _pop_gap <= 0.0 and randf() < 1.0 - exp(-rate * delta):
+		_pop(prof.db - 5.0, power)
 
 
-func _play_shot(sound: String, db: float) -> void:
-	_shot.stream = load(FX % sound)
-	_shot.volume_db = db
-	_shot.pitch_scale = randf_range(0.93, 1.07)
-	_shot.play()
+## Ein einzelner Knaller. power 0..1: leises Blubbern bis harter Schlag
+func _pop(db: float, power: float) -> void:
+	pop_count += 1
+	_pop_gap = randf_range(0.03, 0.07)
+	var p := _pops[_next_pop]
+	_next_pop = (_next_pop + 1) % _pops.size()
+	if randf() < power:
+		p.stream = load(FX % "bang_%d" % randi_range(1, 4))
+		p.volume_db = db + randf_range(-5.0, 1.0)
+	else:
+		p.stream = load(FX % "pop_%d" % randi_range(1, 6))
+		p.volume_db = db + randf_range(-9.0, -1.0)
+	p.pitch_scale = randf_range(0.82, 1.2)
+	p.play()
 
 
 func _on_damaged(amount: float) -> void:
@@ -262,11 +332,11 @@ func _update_ride() -> void:
 		if r.crashed:
 			db = SILENT
 	elif r is Jetski:
-		sound = EngineSound.PATH % ["bike4", "mid"]
+		sound = EngineSound.PATH % ["bike4", EngineSound.CRUISE]
 		pitch = 0.4 + minf(v / 110.0, 0.9)
 	elif r is TaxiCab:
-		sound = EngineSound.PATH % ["small", "mid"]
-		pitch = _cruise_rpm("small", v) / EngineSound.PROFILES.small.anchors[1]
+		sound = EngineSound.PATH % ["small", EngineSound.CRUISE]
+		pitch = _cruise_rpm("small", v) / EngineSound.anchor("small", EngineSound.ON[2])
 		db = -17.0
 	elif r is Boat and r.kind == "yacht":
 		pitch *= 0.7
@@ -369,11 +439,11 @@ func _update_voices(delta: float) -> void:
 		if v.sound == "":
 			v.sound = EngineSound.kind_for(n.model_id)
 			v.rpm = EngineSound.PROFILES[v.sound].idle
-			p.stream = EngineSound.stream(v.sound, "mid")
+			p.stream = EngineSound.stream(v.sound, EngineSound.CRUISE)
 		var kmh: float = absf(n.speed_kmh) if n is Car else n.speed * 3.6
 		v.rpm = lerpf(v.rpm, _cruise_rpm(v.sound, kmh), 1.0 - exp(-delta * 6.0))
 		p.global_position = n.global_position + Vector3.UP * 0.5
-		_set_loop(p, EngineSound.PROFILES[v.sound].db + 1.0, v.rpm / EngineSound.PROFILES[v.sound].anchors[1])
+		_set_loop(p, EngineSound.PROFILES[v.sound].db + 1.0, v.rpm / EngineSound.anchor(v.sound, EngineSound.ON[2]))
 	for v in _sirens:
 		if v.node == null:
 			continue

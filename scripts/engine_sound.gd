@@ -2,24 +2,28 @@ class_name EngineSound
 extends RefCounted
 ## Welcher Motor klingt wie? Ordnet jedem Automodell nach Seltenheit und Bauart einen Motorklang zu.
 ## Gewöhnliche Autos sind leise und brav, legendäre laut mit Fehlzündungen.
-## Die Klänge selbst erzeugt tools/build_sounds.py (drei Drehzahlen je Motor: low, mid, high).
+## Die Klänge selbst erzeugt tools/build_sounds.py: je Motor fünf Drehzahlen unter Gas (on1..on5)
+## und drei im Schub, also mit dem Fuß vom Gas (off1..off3).
 
 const PATH := "res://assets/audio/engine/%s_%s.wav"
-const TAGS := ["low", "mid", "high"]
+## Bei welcher Drehzahl (0 = Leerlauf, 1 = Begrenzer) aufgenommen wurde, wie in build_sounds.py
+const ON: Array[float] = [0.0, 0.22, 0.45, 0.72, 1.0]
+const OFF: Array[float] = [0.15, 0.45, 0.9]
+const CRUISE := "on3"          ## eine Aufnahme für Fahrzeuge, die nur nebenbei zu hören sind
 
-## anchors: Drehzahlen der drei Aufnahmen, idle/red: Leerlauf und Begrenzer im Spiel, db: Lautstärke
-## pops: Fehlzündungen beim Gaswegnehmen, turbo: Abblasventil, snap: Knall beim Hochschalten
+## idle/red: Leerlauf und Begrenzer (wie in build_sounds.py), db: Lautstärke
+## pops: wie gern es im Auspuff knallt (0..1), turbo: Abblasventil
 const PROFILES := {
-	"small": {"anchors": [1000.0, 2900.0, 5400.0], "idle": 850.0, "red": 5200.0, "db": -11.0},
-	"sport4": {"anchors": [1000.0, 3200.0, 6200.0], "idle": 900.0, "red": 6300.0, "db": -8.5},
-	"v6": {"anchors": [1000.0, 3300.0, 6600.0], "idle": 850.0, "red": 6900.0, "db": -6.0},
-	"v8": {"anchors": [900.0, 3200.0, 6800.0], "idle": 800.0, "red": 7200.0, "db": -3.5, "turbo": true, "snap": true},
-	"v12": {"anchors": [1200.0, 4200.0, 8600.0], "idle": 1100.0, "red": 9200.0, "db": 0.0, "pops": true, "snap": true},
-	"blower": {"anchors": [850.0, 3000.0, 6400.0], "idle": 780.0, "red": 6900.0, "db": 0.5, "pops": true, "snap": true},
-	"electric": {"anchors": [1000.0, 3700.0, 9100.0], "idle": 500.0, "red": 9500.0, "db": -8.0},
-	"bike1": {"anchors": [1400.0, 4000.0, 8200.0], "idle": 1300.0, "red": 8400.0, "db": -8.0},
-	"bike2": {"anchors": [900.0, 2400.0, 5200.0], "idle": 850.0, "red": 5400.0, "db": -4.5},
-	"bike4": {"anchors": [1500.0, 5500.0, 11500.0], "idle": 1400.0, "red": 12000.0, "db": -3.5, "snap": true},
+	"small": {"idle": 850.0, "red": 5200.0, "db": -11.0, "pops": 0.0},
+	"sport4": {"idle": 900.0, "red": 6300.0, "db": -8.5, "pops": 0.0},
+	"v6": {"idle": 850.0, "red": 6900.0, "db": -6.0, "pops": 0.15},
+	"v8": {"idle": 800.0, "red": 7200.0, "db": -3.5, "pops": 0.5, "turbo": true},
+	"v12": {"idle": 1100.0, "red": 9200.0, "db": 0.0, "pops": 1.0},
+	"blower": {"idle": 780.0, "red": 6900.0, "db": 0.5, "pops": 1.0},
+	"electric": {"idle": 500.0, "red": 9500.0, "db": -8.0, "pops": 0.0},
+	"bike1": {"idle": 1300.0, "red": 8400.0, "db": -8.0, "pops": 0.15},
+	"bike2": {"idle": 850.0, "red": 5400.0, "db": -4.5, "pops": 0.5},
+	"bike4": {"idle": 1400.0, "red": 12000.0, "db": -3.5, "pops": 0.6},
 }
 const BY_RARITY := ["small", "sport4", "v6", "v8", "v12"]
 
@@ -55,16 +59,27 @@ static func to_rpm(kind: String, frac: float) -> float:
 	return lerpf(p.idle, p.red, clampf(frac, 0.0, 1.0))
 
 
-## Wie laut die drei Aufnahmen bei dieser Drehzahl sind (gleichmäßig laut überblendet)
-static func weights(kind: String, rpm: float) -> Array[float]:
-	var a: Array = PROFILES[kind].anchors
-	if rpm <= a[0]:
-		return [1.0, 0.0, 0.0]
-	if rpm >= a[2]:
-		return [0.0, 0.0, 1.0]
-	var k := 0 if rpm < a[1] else 1
-	var t: float = log(rpm / a[k]) / log(a[k + 1] / a[k])
-	var w: Array[float] = [0.0, 0.0, 0.0]
-	w[k] = cos(t * PI * 0.5)
-	w[k + 1] = sin(t * PI * 0.5)
+## Drehzahl, mit der eine Aufnahme gemacht wurde (frac aus ON oder OFF)
+static func anchor(kind: String, frac: float) -> float:
+	return to_rpm(kind, frac)
+
+
+## Wie laut jede Aufnahme der Reihe at (ON oder OFF) bei dieser Drehzahl ist, gleichmäßig laut überblendet
+static func weights(kind: String, at: Array[float], rpm: float) -> Array[float]:
+	var w: Array[float] = []
+	w.resize(at.size())
+	w.fill(0.0)
+	var last := at.size() - 1
+	if rpm <= anchor(kind, at[0]):
+		w[0] = 1.0
+	elif rpm >= anchor(kind, at[last]):
+		w[last] = 1.0
+	else:
+		var k := 0
+		while rpm >= anchor(kind, at[k + 1]):
+			k += 1
+		var lo := anchor(kind, at[k])
+		var t := log(rpm / lo) / log(anchor(kind, at[k + 1]) / lo)
+		w[k] = cos(t * PI * 0.5)
+		w[k + 1] = sin(t * PI * 0.5)
 	return w

@@ -5,12 +5,13 @@ Aufruf: python3 tools/build_sounds.py      (braucht numpy)
 
 Motoren: Jede Zündung ist ein kurzer Druckstoß. Zylinderzahl und Zündabstände ergeben den Klang,
 danach formt der Auspuff (Resonanzen, Dämpfer, Verzerrung) den Ton. Gerechnet wird im Kreis (FFT),
-deshalb laufen die Schleifen ohne Knacken durch. Je Motor gibt es drei Drehzahlen (low, mid, high),
-das Spiel blendet dazwischen über und passt die Tonhöhe an.
+deshalb laufen die Schleifen ohne Knacken durch. Je Motor gibt es fünf Drehzahlen unter Gas (on1..on5)
+und drei im Schub (off1..off3), das Spiel blendet dazwischen über und passt die Tonhöhe an.
 """
 import os
 import struct
 import zlib
+from multiprocessing import Pool
 
 import numpy as np
 
@@ -77,89 +78,139 @@ def fire_angles(kind):
     raise ValueError(kind)
 
 
-# res: Auspuff-Resonanzen (Hz, Stärke, Güte), muffle: Dämpfer (Hz), drive: Verzerrung,
-# rough: Unruhe von Zündung zu Zündung, noise: Strömungsrauschen, tilt: Obertöne, bank: wie verschieden die Bänke klingen
+# Anteil zwischen Leerlauf und Begrenzer, bei dem aufgenommen wird: unter Gas und im Schub (Fuß vom Gas)
+ON = (0.0, 0.22, 0.45, 0.72, 1.0)
+OFF = (0.15, 0.45, 0.9)
+LOOP = 2.2                                 # Sekunden je Schleife
+
+# idle/red: Leerlauf und Begrenzer (wie in scripts/engine_sound.gd)
+# header/pipe: Laufzeit hin und zurück im Krümmer und in der ganzen Anlage (ms), refl: Rückwurf am Rohrende
+# muffle: Dämpfer (Hz), front: Anstieg des Druckstoßes (ms, klein = hart), sat: Übersteuern,
+# bite: wie stark die Obertöne herauskommen
+# rough: Streuung von Zündung zu Zündung, gas: Strömungsrauschen, intake: Ansauggeräusch, mech: Ventiltrieb
 ENGINES = {
-    # gewöhnlich: kleiner, braver Vierzylinder mit großem Schalldämpfer
-    "small": dict(fire="i4", rpm=(1000, 2900, 5400), res=[(95, 1.0, 2), (210, .7, 3), (480, .25, 3)],
-                  muffle=620, drive=0.7, rough=.06, noise=.05, bank=0, tilt=0.5, rms=.17),
-    # ungewöhnlich: Vierzylinder mit etwas mehr Biss
-    "sport4": dict(fire="i4", rpm=(1000, 3200, 6200), res=[(110, 1.0, 2), (260, 1.0, 3), (620, .6, 3), (1250, .25, 4)],
-                   muffle=1300, drive=1.4, rough=.08, noise=.07, bank=0, tilt=0.75, rms=.18),
-    # selten: V6, kehlig
-    "v6": dict(fire="v6", rpm=(1000, 3300, 6600), res=[(85, 1.0, 2), (190, 1.0, 3), (430, .9, 3), (980, .5, 4), (1900, .2, 4)],
-               muffle=2100, drive=2.0, rough=.10, noise=.08, bank=.25, tilt=1.0, rms=.19),
-    # episch: V8 mit Klappenauspuff
-    "v8": dict(fire="v8", rpm=(900, 3200, 6800), res=[(62, 1.3, 2), (125, 1.2, 3), (290, 1.0, 3), (720, .7, 4), (1700, .35, 4)],
-               muffle=2900, drive=3.0, rough=.15, noise=.10, bank=.55, tilt=1.25, rms=.20),
-    # legendär (Sportwagen): V12, schreit bis 9000
-    "v12": dict(fire="v12", rpm=(1200, 4200, 8600), res=[(80, 1.1, 2), (210, 1.0, 3), (520, 1.1, 4), (1150, 1.2, 5), (2400, .8, 5), (4200, .35, 5)],
-                muffle=6500, drive=3.6, rough=.10, noise=.12, bank=.35, tilt=1.15, rms=.21),
-    # legendär (Gelände und Pickup): Kompressor-V8, tief und brutal mit Heulen
-    "blower": dict(fire="v8", rpm=(850, 3000, 6400), res=[(48, 1.8, 2), (98, 1.6, 3), (230, 1.2, 3), (610, .9, 4), (1500, .55, 4), (3000, .25, 4)],
-                   muffle=4200, drive=5.0, rough=.18, noise=.12, bank=.7, tilt=1.25, rms=.21, whine=11.3),
-    "bike1": dict(fire="i1", rpm=(1400, 4000, 8200), res=[(140, 1.0, 2), (390, .8, 3), (900, .5, 3)],
-                  muffle=1700, drive=1.6, rough=.10, noise=.07, bank=0, tilt=0.6, rms=.17),
-    "bike2": dict(fire="v2", rpm=(900, 2400, 5200), res=[(70, 1.4, 2), (150, 1.2, 3), (360, .9, 3), (850, .45, 4)],
-                  muffle=2100, drive=3.0, rough=.16, noise=.09, bank=.3, tilt=0.8, rms=.20),
-    "bike4": dict(fire="i4", rpm=(1500, 5500, 11500), res=[(160, .9, 2), (420, 1.0, 3), (980, 1.1, 4), (2100, .8, 5), (3900, .3, 5)],
-                  muffle=5200, drive=2.8, rough=.08, noise=.10, bank=0, tilt=1.0, rms=.19),
+    "small": dict(fire="i4", idle=850, red=5200, header=2.6, pipe=15.5, refl=.45, muffle=650, front=.55, sat=.3,
+                  rough=.10, gas=.10, intake=.10, mech=.045, bite=0.6, rms=.16),
+    "sport4": dict(fire="i4", idle=900, red=6300, header=2.9, pipe=13.0, refl=.55, muffle=1300, front=.40, sat=.6,
+                   rough=.11, gas=.16, intake=.16, mech=.035, bite=0.75, rms=.17),
+    "v6": dict(fire="v6", idle=850, red=6900, header=3.1, pipe=12.0, refl=.58, muffle=2000, front=.32, sat=.8,
+               rough=.12, gas=.20, intake=.16, mech=.03, bite=0.85, rms=.18),
+    "v8": dict(fire="v8", idle=800, red=7200, header=3.6, pipe=11.5, refl=.62, muffle=2900, front=.26, sat=1.1,
+               rough=.15, gas=.26, intake=.18, mech=.025, bite=0.95, rms=.19),
+    "v12": dict(fire="v12", idle=1100, red=9200, header=1.9, pipe=7.4, refl=.62, muffle=6500, front=.13, sat=1.2,
+                rough=.11, gas=.30, intake=.24, mech=.03, bite=1.15, rms=.20),
+    "blower": dict(fire="v8", idle=780, red=6900, header=4.1, pipe=9.5, refl=.68, muffle=4300, front=.20, sat=1.6,
+                   rough=.19, gas=.34, intake=.18, mech=.02, bite=1.0, rms=.20, whine=11.3),
+    "bike1": dict(fire="i1", idle=1300, red=8400, header=3.0, pipe=6.0, refl=.5, muffle=1700, front=.30, sat=.7,
+                  rough=.13, gas=.18, intake=.16, mech=.06, bite=0.7, rms=.16),
+    "bike2": dict(fire="v2", idle=850, red=5400, header=3.8, pipe=7.5, refl=.6, muffle=2300, front=.28, sat=1.1,
+                  rough=.17, gas=.22, intake=.12, mech=.05, bite=0.8, rms=.19),
+    "bike4": dict(fire="i4", idle=1400, red=12000, header=2.1, pipe=4.6, refl=.6, muffle=5500, front=.15, sat=1.0,
+                  rough=.10, gas=.26, intake=.24, mech=.04, bite=1.0, rms=.18),
 }
 
 
-def engine_loop(e, rpm, seed):
+def outdoors(n, seed, tail=.09, wet=.35):
+    """Umgebung (Spektrum): Rückwurf vom Boden, von Wänden und ein kurzer Nachklang. Ohne klingt alles nach Synthesizer."""
     rng = np.random.default_rng(seed)
-    cycle = 120.0 / rpm                                  # Sekunden je Arbeitsspiel
-    cycles = max(4, round(1.5 / cycle))
-    n = round(cycles * cycle * SR)
+    h = np.zeros(n)
+    h[0] = 1
+    for ms, g in ((1.7, -.32), (4.9, .22), (11.3, .17), (19.7, .13), (31.0, .10)):
+        h[int(ms * SR / 1000)] += g
+    k = int(min(tail * 4, n / SR * .9) * SR)
+    t = np.arange(k) / SR
+    diff = rng.standard_normal(k) * np.exp(-t / tail) * np.minimum(t / .006, 1)
+    h[:k] += diff * wet / np.sqrt(np.sum(diff ** 2))
+    f = np.fft.rfftfreq(n, 1 / SR)
+    return np.fft.rfft(h) / np.sqrt(1 + (f / 9000) ** 2)
+
+
+def tube(f, ms, refl, damp):
+    """Offenes Rohr: der Druckstoß läuft hin und her, wird am Ende umgekehrt und jedes Mal dumpfer."""
+    return 1 / (1 + refl / (1 + 1j * f / damp) * np.exp(-2j * np.pi * f * ms / 1000))
+
+
+def engine_loop(e, frac, throttle, seed):
+    """Eine Schleife bei frac (0 Leerlauf .. 1 Begrenzer). throttle: 1 = Vollgas, 0 = Schub."""
+    rng = np.random.default_rng(seed)
+    rpm = e["idle"] + frac * (e["red"] - e["idle"])
+    cycles = max(6, round(LOOP * rpm / 120))
+    period = 120 / rpm * SR
+    n = round(cycles * period)
     period = n / cycles
-    t = np.arange(n) / SR
-    banks = [np.zeros(n), np.zeros(n)]
+    f = np.fft.rfftfreq(n, 1 / SR)
     fires = fire_angles(e["fire"])
-    cyl_gain = 1 + e["rough"] * rng.standard_normal(len(fires))
-    # Druckstoß: steiler Anstieg, Länge hängt teils an der Drehzahl
-    tau = 0.0005 + cycle * 0.008
-    pulse = (t / tau) * np.exp(1 - t / tau)
-    pulse -= 0.45 * np.roll(pulse, int(tau * 2.2 * SR))
-    fp = np.fft.rfft(pulse)
-    freqs = np.fft.rfftfreq(n, 1 / SR)
-    spec = [np.zeros(len(freqs), complex), np.zeros(len(freqs), complex)]
+    # Ohne Gas verbrennt es unregelmäßiger, manche Zündung fällt fast aus
+    uneven = e["rough"] * (1.0 if throttle else 2.6) * (1.5 if frac == 0 else 1.0)
+    cyl = 1 + .8 * e["rough"] * rng.standard_normal(len(fires))
+    cyl_at = rng.standard_normal(len(fires)) * 2.2                       # Grad: jeder Zylinder sitzt etwas anders
+    spec = np.zeros((2, 2, len(f)), complex)                             # [Bank][hart/weich]
+    puffs = np.zeros(n)
+    drift = np.cumsum(rng.standard_normal(cycles))
+    drift -= np.linspace(0, drift[-1], cycles)                           # Drehzahl schwankt leicht, schließt sich zum Kreis
+    drift *= .010 * period / max(1, np.max(np.abs(drift)))
     for c in range(cycles):
         for k, (ang, b) in enumerate(fires):
-            jitter = rng.standard_normal() * e["rough"] * 0.012 * period
-            at = (c + ang / 720.0) * period + jitter
-            amp = cyl_gain[k] * (1 + 0.6 * e["rough"] * rng.standard_normal())
-            spec[b] += amp * np.exp(-2j * np.pi * freqs * at / SR)
-    # Auspuff: Summe gedämpfter Resonanzen, zweite Bank mit etwas anderer Rohrlänge
-    def pipe(shift):
-        h = np.full(len(freqs), 0.25, complex)
-        for f0, g, q in e["res"]:
-            f0 = f0 * shift
-            h += g / (1 + 1j * q * (freqs / f0 - f0 / np.maximum(freqs, 1.0)))
-        return h
-    y = np.fft.irfft(fp * (spec[0] * pipe(1.0) + spec[1] * (1 - 0.35 * e["bank"]) * pipe(1 - 0.22 * e["bank"])), n)
-    # Obertöne anheben: kleine Lautsprecher (Handy, Tablet) geben unter 200 Hz fast nichts wieder
-    y = spectrum_filter(y, lambda f: (np.minimum(f, 9000.0) / 100.0) ** e["tilt"])
+            at = (c + (ang + cyl_at[k] + rng.standard_normal() * 14 * uneven) / 720) * period + drift[c]
+            amp = cyl[k] * np.exp(uneven * rng.standard_normal())
+            hard = np.clip(.5 + .35 * rng.standard_normal(), 0, 1)
+            w = amp * np.exp(-2j * np.pi * f * at / SR)
+            spec[b, 0] += hard * w
+            spec[b, 1] += (1 - hard) * w
+            puffs[int(at) % n] += amp
+    # Druckstoß: Auslassventil öffnet, Überdruck schlägt heraus, danach Unterdruck
+    t = np.arange(n) / SR
+    crank = 1 / rpm * 60 / 360                                           # Sekunden je Grad Kurbelwinkel
+    def blow(front, length):
+        y = (1 - np.exp(-t / front)) * np.exp(-t / length)
+        dip = (1 - np.exp(-t / (length * .8))) * np.exp(-t / (length * 1.9))
+        return np.fft.rfft(y - dip * y.sum() / dip.sum())
+    front = e["front"] / 1000 * (1.0 if throttle else 2.0)
+    length = front * 1.3 + 14 * crank
+    shapes = (blow(front, length), blow(front * 2.4, length * 1.5))
+    exhaust = np.zeros(len(f), complex)
+    for b in range(2):
+        s = sum(spec[b, i] * shapes[i] for i in range(2))
+        exhaust += s * tube(f, e["header"] * (1 + .17 * b), e["refl"], 3200) * np.exp(-2j * np.pi * f * .0009 * b)
+    exhaust *= tube(f, e["pipe"], e["refl"] * .8, 1500)
+    y = np.fft.irfft(exhaust, n)
+    # Weniger Wummern, mehr Biss: kleine Lautsprecher geben unter 150 Hz kaum etwas wieder
+    y = spectrum_filter(y, lambda q: (np.minimum(q, 6000) / 150) ** e["bite"])
     y /= np.sqrt(np.mean(y * y))
-    env = lowpass(np.abs(y), 60.0)
-    hiss = highpass(rng.standard_normal(n), 700.0)
-    y += hiss * np.maximum(env, 0) * e["noise"] * (0.5 + rpm / e["rpm"][2])
-    y = np.tanh(y * e["drive"] * 0.6) + 0.15 * y          # Verzerrung: rau und kräftig
-    y = lowpass(y, e["muffle"] * (0.75 + 0.5 * rpm / e["rpm"][2]))
-    if "whine" in e:                                       # Kompressor: heult mit der Drehzahl
-        order = round(e["whine"] * rpm / 60 * n / SR)      # ganze Schwingungen, damit die Schleife passt
-        ph = 2 * np.pi * order * np.arange(n) / n
-        wob = 1 + 0.15 * np.sin(2 * np.pi * np.arange(n) * cycles / n)
-        y += (np.sin(ph) + .5 * np.sin(2 * ph) + .22 * np.sin(3 * ph)) * wob * 0.17 * (rpm / e["rpm"][2])
-    y = highpass(y, 32.0)
-    return level(y, e["rms"])
+    # Strömungsrauschen schießt mit jedem Druckstoß heraus
+    kern = np.exp(-t / (length * 1.6)) * (1 - np.exp(-t / .0003))
+    gust = np.fft.irfft(np.fft.rfft(puffs) * np.fft.rfft(kern), n)
+    gust = np.maximum(gust, 0) / np.sqrt(np.mean(gust ** 2))
+    hiss = spectrum_filter(rng.standard_normal(n), lambda q: (q / 900) / (1 + (q / 900) ** 1.7))
+    hiss /= np.sqrt(np.mean(hiss ** 2))
+    y += hiss * gust * e["gas"] * (.45 + .8 * frac) * (1.0 if throttle else .75)
+    # Übersteuern, unsymmetrisch: die Überdruckseite staucht stärker
+    d = e["sat"] * (1.0 if throttle else .45)
+    y = np.where(y > 0, np.tanh(y * d) / d, y / (1 + .25 * d * np.abs(y)))
+    y = lowpass(y, e["muffle"] * (.7 + .5 * frac) * (1.0 if throttle else .62), 1)
+    y /= np.sqrt(np.mean(y * y))
+    if throttle:                                                         # Ansaugen: hohles Röhren aus dem Luftfilter
+        air = band(rng.standard_normal(n), 330, 170) * 6 + band(rng.standard_normal(n), 1050, 420) * 2
+        y += air / np.sqrt(np.mean(air ** 2)) * (.4 + gust * .6) * e["intake"] * (.3 + frac)
+    ticks = np.zeros(n)                                                  # Ventiltrieb: feines Ticken
+    per = len(fires) * 2
+    for c in range(cycles * per):
+        ticks[int((c + .12 * rng.standard_normal()) / per * period) % n] += rng.uniform(.4, 1)
+    ticks = band(ticks, 3600, 1500)
+    y += ticks / np.sqrt(np.mean(ticks ** 2)) * e["mech"] * (1.4 if frac < .3 else 1)
+    if "whine" in e:                                                     # Kompressor: Zahnräder heulen mit der Drehzahl
+        turns = round(e["whine"] * rpm / 60 * n / SR)
+        ph = 2 * np.pi * turns * np.arange(n) / n + .5 * np.sin(2 * np.pi * np.arange(n) * cycles / n)
+        y += (np.sin(ph) + .45 * np.sin(2 * ph + 1) + .3 * np.sin(3 * ph)) * (.03 + .19 * frac ** 1.3) * (1.0 if throttle else .4)
+    y = np.fft.irfft(np.fft.rfft(y) * outdoors(n, 99), n)
+    return level(highpass(y, 38), e["rms"], .9)
 
 
-def electric(rpm_frac, seed):
+def electric(frac, seed):
     """Elektromotor: Summen und feines Surren vom Umrichter."""
     rng = np.random.default_rng(seed)
     n = SR + SR // 2
-    base = (90, 330, 820)[rpm_frac]
+    base = 60 + 780 * frac
     ph = lambda f: 2 * np.pi * round(f * n / SR) * np.arange(n) / n
     y = np.sin(ph(base)) + .5 * np.sin(ph(base * 2.0)) + .35 * np.sin(ph(base * 3.01)) + .25 * np.sin(ph(base * 6.02) + .3 * np.sin(ph(9)))
     y += .12 * np.sin(ph(base * 9.0)) + .1 * lowpass(rng.standard_normal(n), 900) * 4
@@ -241,15 +292,15 @@ def jet():
 
 
 def prop():
-    e = dict(fire="v6", rpm=(1100, 2200, 2400), res=[(75, 1.4, 2), (160, 1.2, 3), (340, .8, 3), (800, .35, 3)],
-             muffle=1700, drive=3.0, rough=.12, noise=.16, bank=.4, tilt=.7, rms=.20)
-    return engine_loop(e, 2200, 12)
+    e = dict(fire="v6", idle=700, red=2400, header=3.4, pipe=6.5, refl=.55, muffle=1900, front=.3, sat=1.2,
+             rough=.14, gas=.35, intake=.1, mech=.03, bite=.8, rms=.20)
+    return engine_loop(e, .85, 1, 12)
 
 
 def boat():
-    e = dict(fire="v6", rpm=(900, 2600, 3000), res=[(70, 1.6, 2), (140, 1.1, 3), (320, .8, 3), (760, .3, 3)],
-             muffle=1000, drive=2.4, rough=.14, noise=.10, bank=.4, tilt=.6, rms=.17)
-    y = engine_loop(e, 2600, 13)
+    e = dict(fire="v6", idle=700, red=4200, header=3.6, pipe=9.0, refl=.55, muffle=1100, front=.4, sat=.8,
+             rough=.15, gas=.2, intake=.1, mech=.03, bite=.7, rms=.17)
+    y = engine_loop(e, .55, 1, 13)
     x = np.random.default_rng(14).standard_normal(len(y))
     return level(y + .5 * band(x, 700, 600) * (1 + .4 * np.sin(cyc(2, len(y)))), .19)
 
@@ -262,25 +313,31 @@ def fade_out(x, ms=30):
     return x
 
 
-def crackle(seed, count, spread):
-    """Fehlzündungen im Auspuff beim Gaswegnehmen."""
+def pop(seed, power, sec):
+    """Ein Knall aus dem Auspuff: unverbrannter Sprit zündet im heißen Rohr.
+    Stoßwelle (steil hoch, sofort Unterdruck), Fauchen der Flamme, Nachschwingen im Rohr, Echo der Umgebung.
+    power 0 = leises Blubbern .. 1 = harter Schlag."""
     rng = np.random.default_rng(seed)
-    n = int(SR * (spread + .3))
+    n = int(SR * sec)
+    t = np.arange(n) / SR
+    f = np.fft.rfftfreq(2 * n, 1 / SR)
     y = np.zeros(n)
-    t = np.arange(int(SR * .14)) / SR
-    at = 0.0
-    for k in range(count):
-        g = rng.uniform(.45, 1) * (1 - .5 * k / count)
-        body = np.sin(2 * np.pi * rng.uniform(75, 120) * t * (1 - t * 1.5)) * np.exp(-t * 34)
-        snap = rng.standard_normal(len(t)) * np.exp(-t * rng.uniform(70, 130))
-        i = int(at * SR)
-        m = min(len(t), n - i)
-        y[i:i + m] += g * (1.2 * body + .8 * snap)[:m]
-        at += rng.uniform(.035, .035 + 1.3 * spread / count)
-        if at > spread:
-            break
-    y = np.tanh(lowpass(y, 4200) * 2.4)
-    return fade_out(y / np.max(np.abs(y)) * .85)
+    for k in range(rng.integers(1, 3 if power < .6 else 4)):               # oft zünden zwei, drei Nester kurz nacheinander
+        s = 0 if k == 0 else rng.uniform(.004, .026)
+        tt = np.maximum(t - s, 0)
+        g = (1 if k == 0 else rng.uniform(.3, .7)) * (t >= s)
+        dur = rng.uniform(.0011, .0019) * (1.7 - .7 * power)
+        y += g * (1 - tt / dur) * np.exp(-tt / dur) * 2.2
+        fire = rng.standard_normal(n) * np.exp(-tt / rng.uniform(.006, .013)) * (1 - np.exp(-tt / .0004))
+        y += g * fire * (.25 + .5 * power)
+        y += g * .5 * power * np.sin(2 * np.pi * rng.uniform(58, 85) * tt * np.exp(-tt * 5)) * np.exp(-tt * 28)
+    head = tube(f, rng.uniform(3.2, 4.6), .62, 2600) * tube(f, rng.uniform(8, 11), .5, 1400)
+    head = head / np.sqrt(1 + (f / (1500 + 5500 * power)) ** 2)
+    y = np.fft.irfft(np.fft.rfft(y, 2 * n) * head, 2 * n)[:n]
+    y = np.tanh(y / np.max(np.abs(y)) * (1.2 + 2.2 * power))
+    y = np.fft.irfft(np.fft.rfft(y, 2 * n) * outdoors(2 * n, seed + 500, .05 + .07 * power, .28 + .25 * power), 2 * n)[:n]
+    y = highpass(np.concatenate([y, np.zeros(n)]), 45)[:n]
+    return fade_out(y / np.max(np.abs(y)) * .92, 60)
 
 
 def blowoff():
@@ -317,23 +374,27 @@ def explosion():
     return fade_out(y / np.max(np.abs(y)) * .95, 300)
 
 
-def shift():
-    """Gangwechsel bei Sportwagen: kurzer trockener Knall."""
-    return crackle(40, 1, .05)
+def build_engine(name):
+    for thr, tag, fracs in ((1, "on", ON), (0, "off", OFF)):
+        for k, frac in enumerate(fracs):
+            seed = zlib.crc32(f"{name}{tag}{k}".encode())
+            save(f"engine/{name}_{tag}{k + 1}.wav", engine_loop(ENGINES[name], frac, thr, seed), True)
 
 
 def main():
-    for name, e in ENGINES.items():
-        for tag, rpm in zip(("low", "mid", "high"), e["rpm"]):
-            save(f"engine/{name}_{tag}.wav", engine_loop(e, rpm, zlib.crc32(f"{name}{tag}".encode())), True)
-    for k, tag in enumerate(("low", "mid", "high")):
-        save(f"engine/electric_{tag}.wav", electric(k, 50 + k), True)
+    with Pool() as pool:
+        pool.map(build_engine, ENGINES)
+    for tag, fracs in (("on", ON), ("off", OFF)):
+        for k, frac in enumerate(fracs):
+            save(f"engine/electric_{tag}{k + 1}.wav", electric(frac, 50 + k), True)
     loops = dict(skid=skid, wind=wind, gravel=gravel, siren=siren, horn=horn, heli=heli, jet=jet, prop=prop, boat=boat)
     for name, fn in loops.items():
         save(f"fx/{name}.wav", fn(), True)
-    for k in range(3):
-        save(f"fx/crackle_{k + 1}.wav", crackle(60 + k, 5 + 2 * k, .35 + .12 * k))
-    shots = dict(blowoff=blowoff(), shift=shift(), explosion=explosion(),
+    for k in range(6):                                     # pop: Blubbern und Knistern, bang: harte Schläge
+        save(f"fx/pop_{k + 1}.wav", pop(80 + k, .15 + .08 * k, .32))
+    for k in range(4):
+        save(f"fx/bang_{k + 1}.wav", pop(90 + k, .8 + .06 * k, .6))
+    shots = dict(blowoff=blowoff(), explosion=explosion(),
                  crash_small=crash(70, .5, 110, .7), crash_big=crash(71, 1.1, 70, 1.3))
     for name, x in shots.items():
         save(f"fx/{name}.wav", x)

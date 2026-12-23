@@ -4,6 +4,7 @@ var main: Node3D
 var frame := 0
 var fails := []
 var last_rpm := 0.0
+var pops := 0
 
 
 func _initialize() -> void:
@@ -33,7 +34,7 @@ func _process(_d: float) -> bool:
 			# Jedes Modell hat einen Motor, dessen Aufnahmen da sind und als Schleife laufen
 			for id in CarData.MODELS:
 				var kind := EngineSound.kind_for(id)
-				for tag in EngineSound.TAGS:
+				for tag in ["on1", "on2", "on3", "on4", "on5", "off1", "off2", "off3"]:
 					var s := EngineSound.stream(kind, tag) as AudioStreamWAV
 					check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.loop_end > 1000, "%s: keine Schleife %s_%s" % [id, kind, tag])
 			for n in ["skid", "wind", "gravel", "siren", "horn", "heli", "jet", "prop", "boat"]:
@@ -52,7 +53,7 @@ func _process(_d: float) -> bool:
 			swap("halcyon_phantom")
 		40:
 			check(a.engine_kind == "v12", "falscher Motor: " + a.engine_kind)
-			check(playing(a._engine) >= 1, "Motor stumm")
+			check(playing(a._on + a._off) >= 1, "Motor stumm")
 			check(a.song in GameAudio.CALM, "keine ruhige Musik: " + a.song)
 			last_rpm = a.engine_rpm
 			Input.action_press("gas", 1.0)
@@ -63,10 +64,14 @@ func _process(_d: float) -> bool:
 			Input.action_release("horn")
 		420:
 			print("Drehzahl %.0f bei %.0f km/h" % [a.engine_rpm, main.car.speed_kmh])
-			a._pop_ready = true
+			check(a.pop_count >= 3, "kein Knallen beim Anfahren und Schalten: %d" % a.pop_count)
+			pops = a.pop_count
 			Input.action_release("gas")
-		425:
-			check(a._shot.playing and String(a._shot.stream.resource_path).contains("crackle"), "keine Fehlzündungen")
+		423:
+			check(a.pop_count > pops, "kein Knall beim Gaswegnehmen")
+		480:
+			print("Knaller in der ersten Sekunde ohne Gas: ", a.pop_count - pops)
+			check(a.pop_count >= pops + 4, "zu wenig Knallen im Schub")
 			check(not a._loops.horn.playing or a._levels.horn < 0.5, "Hupe geht nicht aus")
 			main.crime.set_wanted(2)
 		900:
@@ -82,12 +87,19 @@ func _process(_d: float) -> bool:
 			GameSettings.music_volume = 0.7
 			GameAudio.apply_volume()
 			swap("pico")
+		950:
+			pops = a.pop_count
+			Input.action_press("gas", 1.0)
+		1200:
+			Input.action_release("gas")
+		1300:
+			check(a.pop_count == pops, "gewöhnliches Auto knallt")
 		1700:
 			check(a.engine_kind == "small", "Motor nicht gewechselt: " + a.engine_kind)
 			check(a.song in GameAudio.CALM and a.music_playing(), "Musik kommt nicht zurück: " + a.song)
 			main._exit_car()
 		1800:
-			check(main.on_foot and playing(a._engine) == 0, "Motor läuft zu Fuß weiter")
+			check(main.on_foot and playing(a._on + a._off) == 0, "Motor läuft zu Fuß weiter")
 			var heli: Aircraft
 			for c in main.fleet.list:
 				if c.is_heli():

@@ -22,6 +22,8 @@ var _back_btn: Button
 var _cam_angle_label: Label
 var _cam_dist_label: Label
 var _headlight_label: Label
+var _music_label: Label
+var _fx_label: Label
 var _on_headlight_changed: Callable
 var _car_label: Label
 var _sens_label: Label
@@ -139,11 +141,36 @@ func _heading(text: String) -> Label:
 	return l
 
 
+func _volume_slider(value: float, setter: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = value
+	s.custom_minimum_size = Vector2(0, 36)
+	s.value_changed.connect(func(v: float):
+		setter.call(v)
+		GameAudio.apply_volume()
+		_update_labels())
+	return s
+
+
+static func _volume_text(v: float) -> String:
+	return "aus" if v <= 0.0 else "%d %%" % int(round(v * 100.0))
+
+
 func _build_settings() -> void:
 	var h := Label.new()
 	h.text = "Einstellungen"
 	h.add_theme_font_size_override("font_size", 28)
 	_settings_box.add_child(h)
+
+	_music_label = _heading("")
+	_settings_box.add_child(_music_label)
+	_settings_box.add_child(_volume_slider(GameSettings.music_volume, func(v: float): GameSettings.music_volume = v))
+	_fx_label = _heading("")
+	_settings_box.add_child(_fx_label)
+	_settings_box.add_child(_volume_slider(GameSettings.fx_volume, func(v: float): GameSettings.fx_volume = v))
 
 	_settings_box.add_child(_heading("Lenkung"))
 	var srow := HBoxContainer.new()
@@ -270,6 +297,8 @@ func _set_mode(mode: String) -> void:
 
 
 func _update_labels() -> void:
+	_music_label.text = "Musik:  " + _volume_text(GameSettings.music_volume)
+	_fx_label.text = "Motoren und Geräusche:  " + _volume_text(GameSettings.fx_volume)
 	_stvo_button.text = "StVO-Modus: AN" if save.stvo_on else "StVO-Modus: aus"
 	var tilt := "flach" if GameSettings.cam_angle < 0.2 else ("mittel" if GameSettings.cam_angle < 0.6 else "von oben")
 	_cam_angle_label.text = "Kamerawinkel:  %s  (%d %%)" % [tilt, int(round(GameSettings.cam_angle * 100.0))]

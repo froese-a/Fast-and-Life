@@ -31,6 +31,8 @@ var _parts: Array = []            ## [Mesh, Material, Transform], von allen Flas
 
 
 static func city_count() -> int:
+	if not Gfx.has_city:
+		return 0
 	return CITY_COUNT_SMALL if Gfx.small_map else CITY_COUNT
 
 

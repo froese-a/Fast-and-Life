@@ -5,10 +5,10 @@ extends Node3D
 
 const WATER_Y := -0.6
 ## Rand der Welt. Kleine Karte: nur die Stadt, der Stunt-Park und ein Ring aus Hügeln
-static var X0 := -380.0 if Gfx.small_map else -1200.0
-static var X1 := 680.0 if Gfx.small_map else 1200.0
-static var Z0 := -1200.0 if Gfx.small_map else -1300.0
-static var Z1 := -20.0 if Gfx.small_map else 1100.0
+static var X0 := -380.0 if Gfx.small_map else (-600.0 if Gfx.track_only else -1200.0)
+static var X1 := 680.0 if Gfx.small_map else (600.0 if Gfx.track_only else 1200.0)
+static var Z0 := -1200.0 if Gfx.small_map else (-600.0 if Gfx.track_only else -1300.0)
+static var Z1 := -20.0 if Gfx.small_map else (600.0 if Gfx.track_only else 1100.0)
 const STEP := 10.0
 const BED := -4.5
 
@@ -54,6 +54,7 @@ const FLAT := [
 	Rect2(225, -430, 200, 250),        # Hafen
 	Rect2(-210, -430, 320, 230),       # Stunt-Park (City.STUNT_C)
 ]
+const FLAT_TRACK := Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
 ## Kleine Karte: Hier beginnen die Hügel direkt hinter den letzten Häusern. City trägt dafür vor dem
 ## Bau des Geländes alles Gebaute als Kreise ein: [Mitte (Vector2), Radius]
 static var BUILT: Array = []
@@ -144,7 +145,7 @@ static func _flat_dist(x: float, z: float) -> float:
 	if not _built_dist.is_empty():
 		return maxf(_built_dist_at(x, z) - HILL_START, 0.0)
 	var best := INF
-	for r: Rect2 in FLAT:
+	for r: Rect2 in ([FLAT_TRACK] if Gfx.track_only else FLAT):
 		var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 		var dz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
 		best = minf(best, sqrt(dx * dx + dz * dz))
@@ -159,6 +160,8 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## Abstand zum Wasserrand (negativ = im Wasserbecken)
 static func water_dist(x: float, z: float) -> float:
+	if Gfx.track_only:
+		return INF     # nur Wüste
 	_init_noise()
 	var w := Vector2(_warp.get_noise_2d(x, z), _warp.get_noise_2d(z + 400.0, x - 300.0)) * 38.0
 	var p := Vector2(x, z) + w
@@ -190,7 +193,7 @@ static func _compute(x: float, z: float) -> float:
 		var val := _noise.get_noise_2d(x, z) * 0.5 + 0.5
 		h = amp * (6.0 + 95.0 * pow(clampf(val, 0.0, 1.0), 2.2))
 		var e := minf(minf(x - X0, X1 - x), minf(z - Z0, Z1 - z))
-		h += smoothstep(260.0, 40.0, e) * 140.0 * smoothstep(0.0, 120.0, d)
+		h += smoothstep(260.0, 40.0, e) * (55.0 if Gfx.track_only else 140.0) * smoothstep(0.0, 120.0, d)
 	h += _park_h(x, z)
 	var pr := Vector2(x, z).distance_to(PIT_C) / PIT_R
 	if pr < 1.35 and Gfx.has_mine:
@@ -248,6 +251,8 @@ static func boat_depth(x: float, z: float) -> float:
 ## Flughafen, Hafen und Stunt-Park haben eigene, ebene Flächen (keine Felsen, kein Sand)
 static func is_site(x: float, z: float, margin := 0.0) -> bool:
 	var p := Vector2(x, z)
+	if Gfx.track_only:
+		return RacePark.is_built(p, margin)
 	return (Gfx.has_airport and FLAT[FLAT_AIRPORT].grow(margin).has_point(p)) \
 		or (Gfx.has_harbor and FLAT[FLAT_HARBOR].grow(margin).has_point(p)) \
 		or FLAT[FLAT_STUNT].grow(margin).has_point(p)

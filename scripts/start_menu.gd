@@ -113,6 +113,7 @@ func _ready() -> void:
 	row.add_child(pb)
 	var sb2 := _button("StVO Practice", func(): play_practice.emit(), 22)
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sb2.visible = Gfx.has_city      # StVO gilt nur in der Stadt
 	row.add_child(sb2)
 	_main_box.add_child(_button("Einstellungen", _show_settings, 24))
 
@@ -132,7 +133,10 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var name := CarData.full_name(save.current)
-	_car_label.text = "Dein Auto:  %s\nDeine Figur:  Hemden und Fähigkeiten gibt es im Kleiderladen Neon Threads" % name
+	var hint := "Deine Figur:  Hemden und Fähigkeiten gibt es im Kleiderladen Neon Threads"
+	if not Gfx.has_city:
+		hint = "Rennen:  grüne Lichtsäule vor der Startlinie\nAuto wechseln und tunen:  Boxengasse"
+	_car_label.text = "Dein Auto:  %s\n%s" % [name, hint]
 
 
 func _button(text: String, cb: Callable, font := 22) -> Button:
@@ -261,11 +265,14 @@ func _build_settings() -> void:
 			_on_headlight_changed.call())
 	_settings_box.add_child(hl)
 
-	_settings_box.add_child(_heading("StVO-Modus (Tempolimits, Ampeln, Blinker)"))
+	var stvo_head := _heading("StVO-Modus (Tempolimits, Ampeln, Blinker)")
+	stvo_head.visible = Gfx.has_city
+	_settings_box.add_child(stvo_head)
 	_stvo_button = _button("", func():
 		save.stvo_on = not save.stvo_on
 		save.save_game()
 		_update_labels(), 18)
+	_stvo_button.visible = Gfx.has_city
 	_settings_box.add_child(_stvo_button)
 
 	_settings_box.add_child(_heading("Blinker-Tasten auf dem Bildschirm"))

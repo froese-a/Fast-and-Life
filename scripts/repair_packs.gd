@@ -25,10 +25,7 @@ func setup(c: City) -> void:
 
 
 func _spawn() -> void:
-	var b := city.bounds()
-	var p := Vector3(b.position.x + _rng.randf() * b.size.x, 0.0, b.position.y + _rng.randf() * b.size.y)
-	var pose: Dictionary = city.nearest_road_pose(p)
-	var pos: Vector3 = pose.pos + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.5, 1.5))
+	var pos: Vector3 = city.random_road_point(_rng) + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.5, 1.5))
 	var n := _make_crate()
 	add_child(n)
 	n.global_position = pos + Vector3(0, 1.0, 0)

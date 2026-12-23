@@ -16,7 +16,7 @@ var markers: Array = []
 const MARKER_PX := 30.0   ## Größe der Orts-Symbole auf der Karte
 ## x, z Bereich der Karte
 static var WORLD := Rect2(Terrain.X0, Terrain.Z0, Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) if Gfx.small_map \
-	else Rect2(-800, -1120, 1600, 2020)
+	else (Rect2(-560, -560, 1120, 1120) if Gfx.track_only else Rect2(-800, -1120, 1600, 2020))
 
 var _canvas: Control
 var _hint: Label
@@ -430,7 +430,9 @@ func _draw_map() -> void:
 	# Beim Öffnen zeigt die Karte die Gegend um dich herum
 	if not _centered and player != null:
 		_centered = true
-		_center = Vector2(player.global_position.x, player.global_position.z)
+		var pp := Vector2(player.global_position.x, player.global_position.z)
+		# Nur Rennstrecke: gleich die ganze Strecke im Bild
+		_center = WORLD.get_center() if Gfx.track_only and Terrain.FLAT_TRACK.has_point(pp) else pp
 	_clamp_center()
 	var sc := _scale()
 	var road_w := maxf(3.0, City.ROAD_W * sc * 0.6)

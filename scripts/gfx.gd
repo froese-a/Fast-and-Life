@@ -45,11 +45,24 @@ static func _read_small_map() -> bool:
 	return OS.get_cmdline_user_args().has("--karte=klein")
 
 
-## Was es auf dieser Karte gibt. Die kleine Karte hat nur Stadt, Stunt-Park und Hügel.
+## Karte nur mit der Rennstrecke: keine Stadt, kein Verkehr (siehe RacePark).
+## Startseite: spiel.html?karte=strecke. Ohne Browser: godot -- --karte=strecke
+static var track_only := _read_map() == "strecke"
+## Was es auf der gewählten Karte gibt. Die kleine Karte hat nur Stadt, Stunt-Park und Hügel.
+static var has_city := not track_only
 static var has_track := not small_map       ## Rennstrecke und Rennen
-static var has_airport := not small_map     ## Flughafen, Flugzeuge und Hubschrauber
-static var has_harbor := not small_map      ## Hafen, Hangar und Bootsdiebstahl
-static var has_mine := not small_map        ## Bergwerk mit Tagebau
+static var has_harbor := not track_only and not small_map      ## Hafen, Hangar und Bootsdiebstahl
+static var has_airport := not track_only and not small_map      ## Flughafen, Flugzeuge und Hubschrauber
+static var has_mine := not track_only and not small_map      ## Bergwerk mit Tagebau
+
+
+static func _read_map() -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('karte') || ''", true))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--karte="):
+			return a.trim_prefix("--karte=")
+	return ""
 
 
 ## Sichtweite einer Kamera in der Spielwelt

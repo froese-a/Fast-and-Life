@@ -30,7 +30,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = 9090
-	for k in COUNT:
+	for k in (COUNT if Gfx.has_city else 0):
 		var n := PersonModel.build(SHIRTS[k % SHIRTS.size()], PANTS[k % PANTS.size()], Color(), k % 3)
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

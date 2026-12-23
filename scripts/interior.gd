@@ -1,6 +1,6 @@
 class_name Interior
 extends Node3D
-## Begehbare Innenräume: das Golden Dune Casino und "Dein Autohaus" (deine Sammlung).
+## Begehbare Innenräume: das Golden Dune Casino und "Deine Garage" (deine Sammlung).
 ## Der Raum schwebt hoch über seinem Gebäude (so bleibt die Karte richtig), Wände und
 ## Decke schließen ihn ab. Stellen zum Interagieren (spots) zeigen ein Banner wie draußen.
 
@@ -430,7 +430,7 @@ func _slot_machine(pos: Vector3, yaw: float, k: int, poker: bool) -> void:
 	_solid(Vector3(0.8, 2.4, 0.75), m.position + Vector3(0, 1.2, 0))
 
 
-# ---------------------------------------------------------------- Dein Autohaus
+# ---------------------------------------------------------------- Deine Garage
 
 static func build_home(save: SaveGame) -> Interior:
 	var it := Interior.new()
@@ -467,7 +467,7 @@ func _build_home(save: SaveGame) -> void:
 			_light(Vector3(x, h - 1.2, z), Color(1, 0.98, 0.94), 1.4, 12.0)
 	# Schriftzug und Glaswand-Optik an der Nordwand
 	var title := Label3D.new()
-	title.text = "DEIN AUTOHAUS"
+	title.text = "DEINE GARAGE"
 	title.font_size = 96
 	title.pixel_size = 0.01
 	title.modulate = Color(0.2, 0.6, 1.0)

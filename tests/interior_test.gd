@@ -1,5 +1,5 @@
 extends SceneTree
-## Kasino und eigenes Autohaus zu Fuß betreten, Poker spielen, wieder raus:
+## Kasino und eigene Garage zu Fuß betreten, Poker spielen, wieder raus:
 ##   godot --headless --fixed-fps 120 -s tests/interior_test.gd
 
 var main: Node3D

@@ -19,8 +19,10 @@ func _before(kind: String, back: float) -> void:
 		if (kind == "race" and bc.b.is_empty()) or bc.b.get("kind", "") == kind:
 			var pos := Vector3(bc.pos.x, 0.5, bc.pos.y)
 			var road: Dictionary = main.city.nearest_road_pose(pos)
+			if kind == "race":
+				road = main.track.sample(main.track.length - 60.0)
 			var dir: Vector3 = road.dir
-			main.car.place_at(pos - dir * back, dir)
+			main.car.place_at(road.pos - dir * back, dir)
 			main.cam.snap()
 			return
 	print("FEHLER: keine Säule für ", kind)
@@ -36,18 +38,21 @@ func _process(_d: float) -> bool:
 		60:
 			_save("beacon_casino_far")
 			if main.hud._banner_shown:
-				print("FEHLER: Banner schon vor der Säule")
+				print("FEHLER: Banner schon weit vor der Säule")
 			_before("casino", 0.0)
 		100:
 			_save("beacon_casino_in")
 			if not main.hud._banner_shown:
-				print("FEHLER: kein Banner in der Säule")
+				print("FEHLER: kein Banner neben der Säule")
 			_before("bank", 14.0)
 		150:
 			_save("beacon_bank")
 			_before("dealer", 12.0)
 		200:
 			_save("beacon_dealer")
+			_before("race", 14.0)
+		250:
+			_save("beacon_race")
 			print("Säulen: ", main._beacons.size())
 			quit()
 	return false

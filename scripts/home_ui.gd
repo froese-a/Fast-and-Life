@@ -1,6 +1,6 @@
 class_name HomeUI
 extends CanvasLayer
-## "Dein Autohaus": deine Sammlung. Autos ansehen, fahren, verkaufen,
+## "Deine Garage": deine Sammlung. Autos ansehen, fahren, verkaufen,
 ## mehr Stellplätze kaufen.
 
 signal select_requested(model_id: String)
@@ -57,7 +57,7 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	root.add_child(head)
 	var t := Label.new()
-	t.text = "DEIN AUTOHAUS"
+	t.text = "DEINE GARAGE"
 	t.add_theme_font_size_override("font_size", 30)
 	t.add_theme_color_override("font_color", Color(1, 0.8, 0.3))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL

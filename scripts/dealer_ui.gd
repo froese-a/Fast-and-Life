@@ -238,7 +238,7 @@ func _update_details() -> void:
 		_action.text = "Fahren"
 		_action.disabled = false
 	elif save.owned.size() >= save.garage_slots:
-		_action.text = "Autohaus voll"
+		_action.text = "Garage voll"
 		_action.disabled = true
 	elif save.money < Rewards.dealer_price(save, id):
 		_action.text = "Zu teuer"

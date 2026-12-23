@@ -21,8 +21,8 @@ signal jumped(meters: float, pay: int)   ## Sprung mit dem Auto gelandet (Weite 
 const STORY_COLOR := Color(1.0, 0.78, 0.2)
 const JOB_COLOR := Color(0.3, 0.85, 1.0)
 const TARGET_COLOR := Color(1.0, 0.85, 0.25)
-const GIVER_RADIUS := 8.0
-const ARRIVE_RADIUS := 10.0
+const GIVER_RADIUS := 14.0    # von beiden Fahrspuren aus, die Säule steht auf dem Gehweg
+const ARRIVE_RADIUS := 14.0
 
 ## Tagesaufgaben: ID, Kategorie, Text (%s = Ziel), Ziel von, bis, Schritt, Geld je Einheit, Symbol
 ## Pro Tag kommen 3 Aufgaben aus verschiedenen Kategorien.
@@ -482,7 +482,7 @@ func _job_pay(_d: Dictionary) -> int:
 	return 600
 
 
-## Ort aus einer Angabe wie ["node", 2, 3] berechnen. road: auf die nächste Straße setzen
+## Ort aus einer Angabe wie ["node", 2, 3] berechnen. road: auf den Gehweg der nächsten Straße setzen
 func _place(at: Array, road: bool) -> Vector3:
 	var p := Vector3.ZERO
 	match String(at[0]):
@@ -492,12 +492,17 @@ func _place(at: Array, road: bool) -> Vector3:
 			p += Vector3(0, 0, 28.0)
 		"building":
 			p = main._building_pos(at[1])
+			for b in main.city.buildings:
+				if road and b.kind == at[1]:
+					# Vor den Eingang (Lichtsäule), nicht an irgendeine Straße neben der Mitte
+					var e: Vector2 = b.get("pillar", main.city.entrance_spot(b))
+					p = Vector3(e.x, 0, e.y)
+					break
 		"mine":
 			p = Vector3(Terrain.MINE_C.x, 0, Terrain.MINE_C.y + 40)
 			road = false
 		"race":
-			p = main.race_zone + Vector3(0, 0, 0)
-			return p
+			return main.race_pillar
 		"lake":
 			return _lake_shore(int(at[1]))
 		"site":
@@ -508,10 +513,16 @@ func _place(at: Array, road: bool) -> Vector3:
 		"random":
 			p = _random_city_spot(main.avatar.global_position)
 	if road:
-		var pose: Dictionary = main.city.nearest_road_pose(p)
-		p = pose.pos
+		p = _on_sidewalk(main.city.nearest_road_pose(p).pos)
 	p.y = maxf(Terrain.height(p.x, p.z), 0.0) if not main.city.bounds().has_point(Vector2(p.x, p.z)) else 0.0
 	return p
+
+
+## Von der Fahrbahn auf den Gehweg daneben, mit Abstand zu den Säulen der Orte
+func _on_sidewalk(p: Vector3) -> Vector3:
+	var taken := PackedVector2Array(main._beacons.map(func(bc): return bc.pos))
+	var q: Vector2 = main.city.sidewalk_spot(Vector2(p.x, p.z), taken, 5.0)
+	return Vector3(q.x, p.y, q.y)
 
 
 func _random_city_spot(from: Vector3) -> Vector3:
@@ -541,8 +552,8 @@ func _lake_shore(n: int) -> Vector3:
 	return Vector3(q.x, Terrain.height(q.x, q.y), q.y)
 
 
-## Leuchtsäule mit schwebendem Stern (Auftraggeber) oder Ring (Ziel)
-func _beacon(pos: Vector3, col: Color, height: float, star: bool) -> Node3D:
+## Dünne Leuchtsäule, mit schwebendem Stern (Auftraggeber) oder Ring am Boden (Ziel abseits der Straße)
+func _beacon(pos: Vector3, col: Color, height: float, star: bool, ring_on := false) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	var m := StandardMaterial3D.new()
@@ -553,8 +564,8 @@ func _beacon(pos: Vector3, col: Color, height: float, star: bool) -> Node3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var beam := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.9 if star else 2.4
-	cm.bottom_radius = 1.2 if star else 2.6
+	cm.top_radius = 0.9 if star else 1.1
+	cm.bottom_radius = 1.2 if star else 1.3
 	cm.height = height * (1.0 if star else 3.0)
 	cm.cap_top = false
 	cm.cap_bottom = false
@@ -567,16 +578,18 @@ func _beacon(pos: Vector3, col: Color, height: float, star: bool) -> Node3D:
 	var solid := StandardMaterial3D.new()
 	solid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	solid.albedo_color = col
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.5 if star else 4.4
-	tm.outer_radius = 1.85 if star else 5.0
-	tm.rings = 32
-	tm.material = solid
-	ring.mesh = tm
-	ring.position.y = 0.08
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring)
+	if ring_on:
+		# Nur abseits der Straßen (Bojen, Schanze): großer Ring zum Hineinfahren
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 4.4
+		tm.outer_radius = 5.0
+		tm.rings = 32
+		tm.material = solid
+		ring.mesh = tm
+		ring.position.y = 0.08
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring)
 	if star:
 		var s := MeshInstance3D.new()
 		s.mesh = _star_mesh()
@@ -906,7 +919,7 @@ func accept(g: Dictionary) -> void:
 		"taxi":
 			var pick := _place(["random"], true)
 			if pick.distance_to(p) > 260.0:
-				pick = main.city.nearest_road_pose(p + (pick - p).normalized() * 160.0).pos
+				pick = _on_sidewalk(main.city.nearest_road_pose(p + (pick - p).normalized() * 160.0).pos)
 			active["pickup"] = pick
 			_spawn_passenger(pick)
 			_set_target(pick)
@@ -933,7 +946,7 @@ func accept(g: Dictionary) -> void:
 			active["won"] = 0
 			_set_target(_place(["building", "casino"], true))
 		"race":
-			_set_target(main.race_zone)
+			_set_target(main.race_pillar)
 		"jump":
 			_set_target(_place(["building", "stunt"], true))
 		"air":
@@ -1188,7 +1201,11 @@ func _end() -> void:
 
 func _set_target(pos: Vector3, route := true) -> void:
 	_clear_target()
-	_target_node = _beacon(pos, TARGET_COLOR, 8.0, false)
+	# Steht das Ziel auf der Fahrbahn (geparktes Auto), kommt die Säule auf den Gehweg daneben
+	var at := pos
+	if route and main.city.road_dist(Vector2(pos.x, pos.z)) < City.ROAD_W * 0.5 + 1.0:
+		at = _on_sidewalk(pos)
+	_target_node = _beacon(at, TARGET_COLOR, 8.0, false, not route)
 	add_child(_target_node)
 	_target_marker = {"pos": pos, "color": TARGET_COLOR, "name": "Auftragsziel", "kind": "mission"}
 	main.markers.append(_target_marker)
@@ -1214,9 +1231,11 @@ func _spawn_passenger(pos: Vector3) -> void:
 	var cols := [Color(0.9, 0.3, 0.5), Color(0.3, 0.7, 0.9), Color(0.95, 0.8, 0.3), Color(0.5, 0.85, 0.4)]
 	_passenger = PersonModel.build(cols[_rng.randi() % cols.size()], Color(0.18, 0.18, 0.22), Color(), -1)
 	add_child(_passenger)
-	var side := Vector3(City.LANE + 5.0, 0, 0)
-	_passenger.global_position = pos + side
-	_passenger.look_at(pos, Vector3.UP)
+	# Neben der Säule auf dem Gehweg, Blick zur Straße
+	var pose: Dictionary = main.city.nearest_road_pose(pos)
+	_passenger.global_position = pos + pose.dir * 2.0
+	var road: Vector3 = pose.pos + pose.dir * 2.0
+	_passenger.look_at(Vector3(road.x, pos.y, road.z), Vector3.UP)
 	_passenger.rotate_y(PI)
 
 
@@ -1229,7 +1248,7 @@ func _target_parked() -> void:
 			if best == null or c.global_position.distance_to(p) < best.global_position.distance_to(p):
 				best = c
 	if best:
-		if _target_node == null or _target_node.global_position.distance_to(best.global_position) > 3.0:
+		if _target_node == null or _target_marker.is_empty() or _target_marker.pos.distance_to(best.global_position) > 3.0:
 			_set_target(best.global_position)
 
 

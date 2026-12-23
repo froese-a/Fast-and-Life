@@ -35,7 +35,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Ein Liter kostet 1,60 $. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
-- **Dein Autohaus:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
+- **Deine Garage:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Bank:** Sparkonto mit Zinseszins: Geld einzahlen, abheben und wachsen lassen.
 
 **Taxi per Handy (neu):**
@@ -66,7 +66,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Neue Stadt:**
 - **Etwa dreimal so große Stadt ohne starres Raster:** geschwungene Straßen, T-Kreuzungen, große und kleine Blöcke, ein unregelmäßiger Stadtrand. Etwa 450 Gebäude stehen an den Straßen, zur Innenstadt hin höher.
 - **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
-- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und zwei **Stunt-Parks** mit großen Rampen.
+- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und ein großer **Stunt-Park** in der Wüste am Zubringer zur Rennstrecke, mit sieben Rampen und viel Platz dazwischen.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
 - **Lackiererei „Blitzlack“** (Lichtsäule mit Farbroller): Fährst du während einer Polizeijagd mit deinem eigenen Auto langsam hinein, bekommt es einen anderen Lack und die Polizei verliert dich. Der Lack ist nur geliehen: Ist die Jagd vorbei, ist nach dem Pausieren oder Neuladen dein alter Lack wieder da.
@@ -118,7 +118,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Steuerknüppel zur Seite | linker Stick |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
-| Betreten, Tanken, Rennen starten usw. | Enter oder F (in der Lichtsäule) | Symbol links am Ortsfenster | B |
+| Betreten, Tanken, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
 | Hilfe (im Rennen: Pause) | F1 oder Esc | „?“, im Rennen die Pause-Taste | Start |
@@ -166,7 +166,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/tuning.gd` | Tuning-Teile, Reifen, Preise |
 | `scripts/fuel_stations.gd` | Tankstellen |
 | `scripts/car_model.gd` | lädt die 3D-Automodelle und den Lack |
-| `scripts/home_ui.gd` | dein eigenes Autohaus (Sammlung) |
+| `scripts/home_ui.gd` | deine eigene Garage (Sammlung) |
 | `scripts/bank.gd` | Sparkonto mit Zinsen, regelmäßiges Speichern |
 | `scripts/bank_ui.gd` | Menü der Bank |
 | `scripts/stvo.gd` | StVO-Modus: Tempolimits, Blitzer, Ampeln, Punkte |
@@ -221,7 +221,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
-| `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigenem Autohaus und Bank |
+| `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigener Garage und Bank |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |
 
 ## Selbst am Computer öffnen (optional)

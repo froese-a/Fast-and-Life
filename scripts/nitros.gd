@@ -2,7 +2,7 @@ class_name Nitros
 extends Node3D
 ## Nitro-Flaschen zum Einsammeln: verstreut auf den Straßen der Stadt und auf der Rennstrecke.
 ## Wer mit dem Auto oder Motorrad darüberfährt, hat eine Flasche mehr im Vorrat (höchstens MAX).
-## Gezündet wird mit der Taste N (siehe Car.use_nitro).
+## Gezündet wird mit der Leertaste (siehe Car.use_nitro).
 
 signal collected
 signal full          ## Vorrat ist voll, die Flasche bleibt liegen

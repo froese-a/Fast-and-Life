@@ -10,9 +10,12 @@ static func setup() -> void:
 	_add("brake", [KEY_S, KEY_DOWN], [], [JOY_AXIS_TRIGGER_LEFT, 1.0])
 	_add("steer_left", [KEY_A, KEY_LEFT], [], [JOY_AXIS_LEFT_X, -1.0])
 	_add("steer_right", [KEY_D, KEY_RIGHT], [], [JOY_AXIS_LEFT_X, 1.0])
+	_add("handbrake", [KEY_SHIFT], [JOY_BUTTON_A], [])
+	# Leertaste: im Fahrzeug Nitro, zu Fuß rennen (es zählt immer nur eine der beiden Aktionen)
+	_add("nitro", [KEY_SPACE], [JOY_BUTTON_DPAD_DOWN], [])
 	# Shift zusätzlich: viele Tastaturen melden Leertaste + Pfeil hoch + Pfeil links nicht
 	# gleichzeitig (Rennen und nach links drehen ging dann nicht), Shift schon
-	_add("handbrake", [KEY_SPACE, KEY_SHIFT], [JOY_BUTTON_A], [])
+	_add("run", [KEY_SPACE, KEY_SHIFT], [JOY_BUTTON_A], [])
 	_add("blinker_left", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], [])
 	_add("blinker_right", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], [])
 	_add("hazard", [KEY_X], [JOY_BUTTON_X], [])
@@ -26,7 +29,6 @@ static func setup() -> void:
 	# Fliegen: Steuerknüppel hoch und runter
 	_add("nose_up", [KEY_UP, KEY_W], [], [JOY_AXIS_LEFT_Y, -1.0])
 	_add("nose_down", [KEY_DOWN, KEY_S], [], [JOY_AXIS_LEFT_Y, 1.0])
-	_add("nitro", [KEY_N], [JOY_BUTTON_DPAD_DOWN], [])
 	_add("map", [KEY_M], [JOY_BUTTON_BACK], [])
 	_add("stvo_toggle", [KEY_V], [], [])
 	_add("missions", [KEY_J], [], [])

@@ -170,7 +170,7 @@ func _physics_process(delta: float) -> void:
 		gas = maxf(Input.get_action_strength("gas"), touch_gas)
 		brk = maxf(Input.get_action_strength("brake"), touch_brake)
 		steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
-		run = Input.is_action_pressed("handbrake")
+		run = Input.is_action_pressed("run")
 		climb_pressed = Input.is_action_just_pressed("climb")
 		if main != null and main.hud != null and main.hud.joystick != null:
 			var js: Vector2 = main.hud.joystick.value

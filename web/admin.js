@@ -1,0 +1,387 @@
+// Admin-Bereich: Liste aller Spieler mit Google-Konto und Änderungen an ihren Spielständen.
+// Wird von konto.js erst geladen, wenn der Admin auf seinen Knopf tippt.
+//
+// Wer Admin ist, steht nur in den Firestore-Regeln. Ohne diese Rechte liefert Firebase nichts,
+// auch wenn jemand dieses Skript von Hand startet.
+// Jede Änderung ist ein Auftrag (auftraege/<id>), den das Spiel des Spielers ausführt:
+// SaveGame.apply_admin in scripts/save_game.gd. fuehreAus() unten rechnet dasselbe für die Anzeige.
+(function () {
+  "use strict";
+  var MAX_GELD = 999999999999;
+  // Feld, Beschriftung, kleinster und größter Wert
+  var FELDER = [
+    ["geld", "Geld ($)", 0, MAX_GELD], ["sparen", "Sparkonto ($)", 0, MAX_GELD],
+    ["stellplaetze", "Stellplätze", 1, 10], ["punkte", "Punkte in Flensburg", 0, 7],
+    ["nitro", "Nitro-Flaschen", 0, 3], ["pakete", "Reparaturpakete", 0, 99],
+    ["health", "Gesundheit (Stufe)", 0, 4], ["stamina", "Ausdauer (Stufe)", 0, 4],
+    ["police", "Weniger Polizei (Stufe)", 0, 5]
+  ];
+  var STIL = "" +
+    ".fenster{max-width:820px}.oben{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.oben h2{flex:1;margin:0;min-width:0;overflow-wrap:anywhere}" +
+    "@media(max-width:600px){.oben h2{flex:1 0 100%;order:-1}}" +
+    "h3{margin:24px 0 10px;padding-top:18px;border-top:1px solid #3b3158;font-size:19px}" +
+    ".fenster input,.fenster select,.fenster textarea{display:block;width:100%;min-height:48px;padding:10px 12px;font:inherit;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
+    "select:focus-visible,textarea:focus-visible{outline:3px solid #ffcc4d;outline-offset:2px}" +
+    ".liste{display:grid;gap:8px;margin-top:12px}.spieler{display:flex;gap:14px;align-items:center;width:100%;padding:10px 14px;text-align:left;background:#231c38;border:2px solid #3b3158;border-radius:10px}" +
+    ".spieler:hover{border-color:#ff59cc}.spieler img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover}.spieler span{flex:1;min-width:0;overflow-wrap:anywhere}" +
+    "small{display:block;color:#b9b0cf;font-size:15px}.wartet{color:#ffcc4d}" +
+    ".felder{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:12px}.felder label{color:#b9b0cf;font-size:15px}.felder input{margin-top:4px;font-size:18px}" +
+    ".zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #2b2342}.zeile span{flex:1;min-width:180px}" +
+    ".reihe{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.reihe>input,.reihe>select{flex:1;width:auto;min-width:200px}" +
+    ".rot{border-color:#b3453a;color:#ffb3a6}pre{max-height:220px;overflow:auto;padding:12px;background:#0d0a18;border-radius:10px;font-size:13px;user-select:all;-webkit-user-select:all}" +
+    "ol{margin:0 0 14px;padding-left:24px;color:#b9b0cf}li{margin-bottom:8px}a{color:#ffcc4d}.meldung{min-height:26px;margin:12px 0 0;color:#8cf09a}.meldung.fehler{color:#ff9d8a;display:block}";
+
+  // ------------------------------------------------------------ Spielstand lesen (Godot ConfigFile)
+
+  // Liefert {"player/money": 3000, ...}. Wirft, wenn etwas nicht lesbar ist.
+  function liesSpielstand(text) {
+    var i = 0, werte = {}, bereich = "";
+    function luecke() { while (i < text.length && /\s/.test(text[i])) i++; }
+    function erwarte(z) { luecke(); if (text[i] !== z) throw new Error("Spielstand: " + z + " fehlt bei " + i); i++; }
+    function folge(ende, lesen) {
+      for (;;) {
+        luecke();
+        if (text[i] === ende) { i++; return; }
+        if (i >= text.length) throw new Error("Spielstand: Ende fehlt");
+        lesen();
+        luecke();
+        if (text[i] === ",") i++;
+      }
+    }
+    function wert() {
+      luecke();
+      var z = text[i], m;
+      if (z === "&" || z === "^") z = text[++i];
+      if (z === '"') {
+        var s = "";
+        for (i++; text[i] !== '"'; i++) {
+          if (i >= text.length) throw new Error("Spielstand: Text ohne Ende");
+          if (text[i] !== "\\") { s += text[i]; continue; }
+          i++;
+          if (text[i] === "u") { s += String.fromCharCode(parseInt(text.substr(i + 1, 4), 16)); i += 4; }
+          else s += { n: "\n", t: "\t", r: "\r" }[text[i]] || text[i];
+        }
+        i++;
+        return s;
+      }
+      if (z === "[") { var a = []; i++; folge("]", function () { a.push(wert()); }); return a; }
+      if (z === "{") { var o = {}; i++; folge("}", function () { var k = wert(); erwarte(":"); o[k] = wert(); }); return o; }
+      if ((m = /^[-+]?(\d[\d.]*(e[-+]?\d+)?|inf|nan)/i.exec(text.substr(i, 40)))) { i += m[0].length; return Number(m[0]) || 0; }
+      if ((m = /^[A-Za-z_]\w*/.exec(text.substr(i, 60)))) {
+        i += m[0].length;
+        if (m[0] === "true") return true;
+        if (m[0] === "false") return false;
+        if (m[0] === "null") return null;
+        if (text[i] === "[") { while (text[i] !== "(") i++; }   // Array[int]([...])
+        erwarte("(");
+        var teile = [];
+        folge(")", function () { teile.push(wert()); });
+        return teile.length === 1 ? teile[0] : teile;           // Color(...), Vector3(...)
+      }
+      throw new Error("Spielstand: unbekannt bei " + i);
+    }
+    for (;;) {
+      luecke();
+      if (i >= text.length) return werte;
+      var zeile = /^(\[([^\]]+)\]|([^=\s]+)\s*=)/.exec(text.slice(i, i + 200));
+      if (!zeile) throw new Error("Spielstand: unbekannt bei " + i);
+      i += zeile[0].length;
+      if (zeile[2]) bereich = zeile[2]; else werte[bereich + "/" + zeile[3]] = wert();
+    }
+  }
+
+  function vereinfache(w) {
+    function hol(k, sonst) { return w[k] === undefined || w[k] === null ? sonst : w[k]; }
+    var f = hol("player/skills", {}), p = hol("player/profile", {}), t = hol("cars/tuning", {}), stufen = {};
+    Object.keys(t).forEach(function (id) {
+      stufen[id] = ["power", "speed", "health", "tank", "ram"].reduce(function (n, k) { return n + (+t[id][k] || 0); }, 0);
+    });
+    return {
+      geld: hol("player/money", 3000), sparen: Math.round(hol("bank/savings", 0)), autos: hol("player/owned", ["pico"]).slice(),
+      stellplaetze: hol("cars/garage_slots", 4), punkte: hol("stvo/points", 0), nitro: hol("cars/nitros", 0), pakete: hol("cars/repair_packs", 0),
+      health: +f.health || 0, stamina: +f.stamina || 0, police: +f.police || 0, siege: hol("player/races_won", 0),
+      aktuell: hol("player/current", ""), stufen: stufen, name: String(p.name || ""), bild: String(p.bild || "")
+    };
+  }
+
+  // Was der Auftrag im Spiel bewirkt, für die Anzeige (Gegenstück: SaveGame.apply_admin)
+  function fuehreAus(s, a) {
+    if (a.art === "wert") s[a.feld] = a.wert;
+    else if (a.art === "geld_plus") s.geld = Math.min(s.geld + a.wert, MAX_GELD);
+    else if (a.art === "auto_weg") { s.autos = s.autos.filter(function (x) { return x !== a.auto; }); delete s.stufen[a.auto]; if (!s.autos.length) s.autos = ["pico"]; }
+    else if (a.art === "auto_dazu") { if (s.autos.indexOf(a.auto) < 0) s.autos.push(a.auto); }
+    else if (a.art === "tuning_weg") delete s.stufen[a.auto];
+    else if (a.art === "profil_weg") { s.name = ""; s.bild = ""; }
+    else if (a.art === "neustart") { var n = vereinfache({}); n.name = s.name; n.bild = s.bild; return n; }
+    if (a.art === "auto_dazu" || a.feld === "stellplaetze") s.stellplaetze = Math.max(s.stellplaetze, s.autos.length);
+    return s;
+  }
+
+  // ------------------------------------------------------------ Fenster
+
+  function zahl(n) { return Number(n).toLocaleString("de-DE"); }
+  function plural(n, eins, viele) { return n === 1 ? "1 " + eins : zahl(n) + " " + viele; }
+
+  window.AdminBereich = function (k) {
+    var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [] };
+    var spieler = [], offen = null, suche = "";
+    var stil = document.createElement("style");
+    stil.textContent = STIL;
+    w.appendChild(stil);
+    w.addEventListener("keydown", function (e) { if (e.key === "Escape") zu(); });
+
+    function zu() { w.host.remove(); k.geschlossen(); var c = document.getElementById("canvas"); if (c) c.focus(); }
+
+    // Element bauen: el("button.knopf", "Text", {onclick: ...}, [Kinder])
+    function el(art, text, werte, kinder) {
+      var t = art.split("."), e = document.createElement(t[0]);
+      e.className = t.slice(1).join(" ");
+      if (text) e.textContent = text;
+      Object.keys(werte || {}).forEach(function (n) { e[n] = werte[n]; });
+      (kinder || []).forEach(function (c) { if (c) e.appendChild(c); });
+      return e;
+    }
+    function knopf(text, tun, klasse) { return el("button.knopf" + (klasse || ""), text, { type: "button", onclick: tun }); }
+    function zeige(kinder) {
+      inhalt.textContent = "";
+      kinder.forEach(function (c) { if (c) inhalt.appendChild(c); });
+      inhalt.appendChild(el("p.meldung", "", {}));
+      inhalt.lastChild.setAttribute("role", "status");
+    }
+    function melde(text, fehler) {
+      var m = inhalt.querySelector(".meldung");
+      m.className = "meldung" + (fehler ? " fehler" : "");
+      m.textContent = text;
+      m.scrollIntoView({ block: "nearest" });
+    }
+    function autoName(id) { return (auto.autos[id] || {}).name || id; }
+    function bild(s) {
+      var ok = /^[A-Za-z0-9+\/=]+$/.test(s.bild);
+      return el("img", "", { alt: "", src: ok ? "data:image/jpeg;base64," + s.bild : k.basis + "avatare/fahrer.jpg" + k.version });
+    }
+
+    // ---------------------------------------------------------- Daten
+
+    async function alle(sammlung) {
+      var liste = [], seite = "";
+      do {
+        var d = await k.anfrage("/" + sammlung + "?pageSize=300" + (seite ? "&pageToken=" + encodeURIComponent(seite) : ""));
+        liste = liste.concat(d.documents || []);
+        seite = d.nextPageToken;
+      } while (seite);
+      return liste;
+    }
+
+    async function lade() {
+      var d = await Promise.all([alle("spielstaende"), alle("auftraege")]);
+      spieler = d[0].map(function (x) {
+        var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [] };
+        try { p.stand = vereinfache(liesSpielstand((f.text || {}).stringValue || "")); }
+        catch (e) { console.warn("Admin:", e.message); p.stand = vereinfache({}); p.kaputt = true; }
+        return p;
+      }).sort(function (a, b) { return b.zeit - a.zeit; });
+      d[1].forEach(function (x) {
+        var p = spieler.find(function (s) { return s.uid === x.fields.uid.stringValue; });
+        if (p) p.wartet.push({ id: x.name.split("/").pop(), a: JSON.parse(x.fields.text.stringValue) });
+      });
+      spieler.forEach(function (p) {
+        p.wartet.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+        p.wartet.forEach(function (x) { p.stand = fuehreAus(p.stand, x.a); });
+        p.name = p.stand.name || p.google || "Ohne Namen";
+      });
+    }
+
+    var nr = 0;
+    // Aufträge anlegen: liste = [[uid, auftrag], ...]. Die ID beginnt mit der Uhrzeit, so bleibt die Reihenfolge.
+    async function auftrag(liste) {
+      for (var i = 0; i < liste.length; i += 400) {
+        await k.anfrage(":commit", { writes: liste.slice(i, i + 400).map(function (x) {
+          var id = Date.now() + "-" + String(100000 + nr++) + "-" + Math.random().toString(36).slice(2, 8);
+          return { update: { name: k.dokumente + "/auftraege/" + id, fields: { uid: { stringValue: x[0] }, text: { stringValue: JSON.stringify(x[1]) } } }, currentDocument: { exists: false } };
+        }) });
+      }
+    }
+
+    // Etwas ausführen, neu laden, Ergebnis melden. Währenddessen sind alle Knöpfe aus.
+    async function tu(aktion, fertig) {
+      inhalt.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+      try {
+        await aktion();
+        await lade();
+        if (offen) zeigeSpieler(offen); else zeigeListe();
+        melde(fertig);
+      } catch (e) {
+        console.warn("Admin:", e.message);
+        inhalt.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+        melde(e.text || "Das hat nicht geklappt. Prüf die Verbindung und versuch es noch mal.", true);
+      }
+    }
+    function aendere(p, auftraege, fertig) {
+      return tu(function () { return auftrag(auftraege.map(function (a) { return [p.uid, a]; })); },
+        fertig + " Im Spiel gilt es nach etwa einer halben Minute, sonst beim nächsten Start.");
+    }
+    async function sicher(titel, text, ja) { return await k.frage(titel, text, [ja, "Abbrechen"]) === 0; }
+
+    // Zahl aus einem Feld, "1.000.000 $" geht auch. null = ungültig
+    function liesZahl(feld, min, max) {
+      var t = feld.value.replace(/[.\s$]/g, "");
+      return /^\d+$/.test(t) && +t >= min && +t <= max ? +t : null;
+    }
+
+    // ---------------------------------------------------------- Liste
+
+    function kopf(titel, zurueck) {
+      return el("div.oben", "", {}, [zurueck ? knopf("Zurück", function () { offen = null; zeigeListe(); }) : null, el("h2", titel),
+        knopf("Aktualisieren", function () { tu(async function () {}, "Neu geladen."); }), knopf("Schließen", zu)]);
+    }
+
+    function zeigeListe() {
+      var liste = el("div.liste"), feld = el("input", "", { type: "search", placeholder: "Spieler suchen", value: suche });
+      feld.setAttribute("aria-label", "Spieler suchen");
+      function fuelle() {
+        suche = feld.value;
+        liste.textContent = "";
+        var s = suche.trim().toLowerCase();
+        spieler.filter(function (p) { return (p.name + " " + p.google).toLowerCase().indexOf(s) >= 0; }).forEach(function (p) {
+          liste.appendChild(el("button.spieler", "", { type: "button", onclick: function () { offen = p.uid; zeigeSpieler(p.uid); } }, [bild(p.stand),
+            el("span", p.name + (p.uid === k.uid ? " (du)" : ""), {}, [
+              el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos")),
+              el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
+              p.wartet.length ? el("small.wartet", plural(p.wartet.length, "Änderung wartet", "Änderungen warten")) : null])]));
+        });
+        if (!liste.firstChild) liste.appendChild(el("p", spieler.length ? "Kein Spieler mit diesem Namen." : "Noch hat sich niemand mit Google angemeldet."));
+      }
+      feld.oninput = fuelle;
+      fuelle();
+      var geld = el("input", "", { inputMode: "numeric", placeholder: "Betrag in $" }), text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
+      geld.setAttribute("aria-label", "Geld für alle");
+      text.setAttribute("aria-label", "Nachricht an alle");
+      function anAlle(a) { return function () { return auftrag(spieler.map(function (p) { return [p.uid, a]; })); }; }
+      zeige([kopf("Spieler (" + spieler.length + ")"),
+        el("p", "Hier stehen alle, die sich mit Google angemeldet haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
+        feld, liste, el("h3", "An alle Spieler"),
+        el("div.reihe", "", {}, [geld, knopf("Geld schenken", async function () {
+          var n = liesZahl(geld, 1, MAX_GELD);
+          if (n === null) return melde("Gib einen Betrag ohne Komma ein.", true);
+          if (await sicher("Allen Geld schenken?", plural(spieler.length, "Spieler bekommt ", "Spieler bekommen ") + zahl(n) + " $ dazu.", "Schenken")) tu(anAlle({ art: "geld_plus", wert: n }), "Alle bekommen " + zahl(n) + " $.");
+        })]),
+        el("div.reihe", "", {}, [text, knopf("Nachricht senden", async function () {
+          var t = text.value.trim();
+          if (!t) return melde("Schreib zuerst eine Nachricht.", true);
+          if (await sicher("An alle senden?", t, "Senden")) tu(anAlle({ art: "nachricht", text: t }), "Nachricht ist unterwegs.");
+        })])]);
+    }
+
+    // ---------------------------------------------------------- Ein Spieler
+
+    function beschreibe(a) {
+      if (a.art === "wert") return FELDER.find(function (f) { return f[0] === a.feld; })[1] + " auf " + zahl(a.wert);
+      return {
+        geld_plus: zahl(a.wert) + " $ dazu", auto_weg: autoName(a.auto) + " löschen", auto_dazu: autoName(a.auto) + " schenken",
+        tuning_weg: "Tuning entfernen: " + autoName(a.auto), reparieren: "Alle Autos reparieren und volltanken",
+        profil_weg: "Name und Bild zurücksetzen", neustart: "Spielstand zurücksetzen", nachricht: "Nachricht: " + a.text
+      }[a.art] || a.art;
+    }
+
+    function zeigeSpieler(uid) {
+      var p = spieler.find(function (x) { return x.uid === uid; });
+      if (!p) { offen = null; return zeigeListe(); }
+      var s = p.stand, felder = {};
+      var werte = el("div.felder", "", {}, FELDER.map(function (f) {
+        var e = felder[f[0]] = el("input", "", { inputMode: "numeric", autocomplete: "off", value: zahl(s[f[0]]) });
+        return el("label", f[1], {}, [e]);
+      }));
+      function speichern() {
+        var a = [];
+        for (var i = 0; i < FELDER.length; i++) {
+          var f = FELDER[i], e = felder[f[0]];
+          if (e.value === zahl(s[f[0]])) continue;
+          var n = liesZahl(e, f[2], f[3]);
+          if (n === null) { e.focus(); return melde(f[1] + ": Erlaubt sind ganze Zahlen von " + zahl(f[2]) + " bis " + zahl(f[3]) + ".", true); }
+          if (n !== s[f[0]]) a.push({ art: "wert", feld: f[0], wert: n });
+        }
+        if (!a.length) return melde("Es hat sich nichts geändert.");
+        aendere(p, a, "Gespeichert.");
+      }
+      var autos = s.autos.map(function (id) {
+        var st = s.stufen[id] || 0;
+        return el("div.zeile", "", {}, [el("span", autoName(id), {}, [el("small", (st ? plural(st, "Tuning-Stufe", "Tuning-Stufen") : "Ohne Tuning") + (id === s.aktuell ? "  ·  fährt damit gerade" : ""))]),
+          st ? knopf("Tuning weg", async function () {
+            if (await sicher("Tuning entfernen?", autoName(id) + " von " + p.name + " ist danach wieder Serie. Das Geld dafür gibt es nicht zurück.", "Entfernen")) aendere(p, [{ art: "tuning_weg", auto: id }], "Tuning entfernt.");
+          }) : null,
+          knopf("Löschen", async function () {
+            if (await sicher("Auto löschen?", autoName(id) + " von " + p.name + " wird mit dem ganzen Tuning gelöscht." + (s.autos.length === 1 ? " Weil es das letzte Auto ist, gibt es dafür einen Pico Città." : ""), "Löschen")) aendere(p, [{ art: "auto_weg", auto: id }], autoName(id) + " ist gelöscht.");
+          }, ".rot")]);
+      });
+      var wahl = el("select", "", {}, auto.kaufbar.filter(function (id) { return s.autos.indexOf(id) < 0; }).map(function (id) {
+        return el("option", autoName(id) + " (" + zahl(auto.autos[id].preis) + " $)", { value: id });
+      }));
+      wahl.setAttribute("aria-label", "Auto zum Schenken");
+      var text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
+      text.setAttribute("aria-label", "Nachricht an " + p.name);
+      zeige([kopf(p.name, true),
+        el("p", (p.google ? "Google-Name: " + p.google + "  ·  " : "") + "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) + "  ·  " + plural(s.siege, "Rennen", "Rennen") + " gewonnen"),
+        p.kaputt ? el("p.fehler", "Dieser Spielstand lässt sich nicht lesen. Die Werte unten sind nur Startwerte.") : null,
+        p.wartet.length ? el("h3", "Wartet auf " + p.name) : null].concat(p.wartet.map(function (x) {
+          return el("div.zeile", "", {}, [el("span", beschreibe(x.a)), knopf("Zurücknehmen", function () {
+            tu(async function () {
+              try { await k.anfrage(":commit", { writes: [{ delete: k.dokumente + "/auftraege/" + x.id, currentDocument: { exists: true } }] }); }
+              catch (e) { if (e.status === 404 || e.status === 400) e.text = "Zu spät, das Spiel hat diese Änderung schon übernommen. Tippe auf Aktualisieren."; throw e; }
+            }, "Zurückgenommen.");
+          })]);
+        }), [
+        el("h3", "Werte"), werte, knopf("Werte speichern", speichern, ".haupt"),
+        el("h3", "Autos (" + s.autos.length + ")")], autos, [
+        wahl.options.length ? el("div.reihe", "", {}, [wahl, knopf("Auto schenken", function () { aendere(p, [{ art: "auto_dazu", auto: wahl.value }], autoName(wahl.value) + " ist geschenkt."); })]) : null,
+        el("div.reihe", "", {}, [knopf("Alle Autos reparieren und volltanken", function () { aendere(p, [{ art: "reparieren" }], "Autos repariert."); })]),
+        el("h3", "Nachricht"), el("div.reihe", "", {}, [text, knopf("Senden", function () {
+          var t = text.value.trim();
+          if (!t) return melde("Schreib zuerst eine Nachricht.", true);
+          aendere(p, [{ art: "nachricht", text: t }], "Nachricht ist unterwegs.");
+        })]),
+        el("h3", "Zurücksetzen"), el("div.reihe", "", {}, [
+          knopf("Name und Bild zurücksetzen", async function () {
+            if (await sicher("Name und Bild zurücksetzen?", p.name + " hat danach keinen Benutzernamen und das Standardbild.", "Zurücksetzen")) aendere(p, [{ art: "profil_weg" }], "Profil zurückgesetzt.");
+          }),
+          knopf("Ganzen Spielstand zurücksetzen", async function () {
+            if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
+          }, ".rot")])]));
+    }
+
+    // ---------------------------------------------------------- Einrichten
+
+    async function zeigeEinrichten() {
+      var r = await fetch(k.basis + "firebase/firestore.rules" + k.version);
+      if (!r.ok) throw new Error("Regeln fehlen");
+      var regeln = (await r.text()).replace("ADMIN_NUTZER_ID", k.uid), text = el("pre", regeln, { tabIndex: 0 });
+      var ziel = el("a", "deine Firestore-Regeln", { href: "https://console.firebase.google.com/project/" + k.projekt + "/firestore/rules", target: "_blank", rel: "noopener" });
+      var schritt2 = el("li", "Öffne ");
+      schritt2.appendChild(ziel);
+      schritt2.appendChild(document.createTextNode(", lösche dort alles, füge den Text ein und tippe auf „Veröffentlichen“."));
+      zeige([el("div.oben", "", {}, [el("h2", "Admin einrichten"), knopf("Schließen", zu)]),
+        el("p", "Dieses Google-Konto ist noch kein Admin. Das geht nur mit Zugang zum Firebase-Projekt des Spiels:"),
+        el("ol", "", {}, [el("li", "Tippe auf „Regeln kopieren“. Deine Nutzer-ID steht schon drin."), schritt2, el("li", "Komm hierher zurück und tippe auf „Fertig, prüfen“.")]),
+        el("div.reihe", "", {}, [knopf("Regeln kopieren", function () {
+          navigator.clipboard.writeText(regeln).then(function () { melde("Kopiert."); }, function () { melde("Kopieren ging nicht. Markiere den Text unten und kopiere ihn von Hand.", true); });
+        }, ".haupt"), knopf("Fertig, prüfen", async function () {
+          melde("Einen Moment …");
+          if (await k.pruefeAdmin()) start(); else melde("Noch kein Admin. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
+        })]), text]);
+    }
+
+    async function start() {
+      zeige([el("div.oben", "", {}, [el("h2", "Admin"), knopf("Schließen", zu)]), el("p", "Spieler werden geladen …")]);
+      try {
+        if (!k.istAdmin() && !await k.pruefeAdmin()) return await zeigeEinrichten();
+        auto = await (await fetch(k.basis + "autos.json" + k.version)).json();
+        await lade();
+        zeigeListe();
+      } catch (e) {
+        console.warn("Admin:", e.message);
+        zeige([el("div.oben", "", {}, [el("h2", "Admin"), knopf("Noch mal versuchen", start), knopf("Schließen", zu)])]);
+        melde("Die Spieler lassen sich gerade nicht laden. Prüf die Verbindung.", true);
+      }
+    }
+    start();
+  };
+})();

@@ -11,10 +11,13 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.seed = 2026
 	_build_rocks_and_cacti()
-	_build_tire_stacks()
+	if Gfx.has_track:
+		_build_tire_stacks()
 
 
 func _free_spot(min_dist: float, radius: float) -> Vector3:
+	if Gfx.small_map:
+		return _free_hill_spot()
 	for attempt in 30:
 		var p := Vector3(_rng.randf_range(-radius, radius), 0, _rng.randf_range(-radius, radius))
 		if track.distance_to_center(p) <= min_dist:
@@ -32,12 +35,22 @@ func _free_spot(min_dist: float, radius: float) -> Vector3:
 	return Vector3(0, -30, 0)
 
 
+## Kleine Karte: Felsen und Kakteen nur auf den Hügeln rund um die Stadt
+func _free_hill_spot() -> Vector3:
+	for attempt in 60:
+		var p := Vector3(_rng.randf_range(Terrain.X0 + 10.0, Terrain.X1 - 10.0), 0, _rng.randf_range(Terrain.Z0 + 10.0, Terrain.Z1 - 10.0))
+		p.y = Terrain.height(p.x, p.z)
+		if p.y > 0.8:
+			return p
+	return Vector3(0, -30, 0)
+
+
 func _build_rocks_and_cacti() -> void:
 	# 3D-Modelle aus dem Kenney Nature Kit (CC0)
 	var rock_paths := ["rock_largeA", "rock_largeB", "rock_tallA"]
 	var rock_mms := []
-	var rocks_count := 160
-	var cacti_count := 140
+	var rocks_count := 110 if Gfx.small_map else 160
+	var cacti_count := 120 if Gfx.small_map else 140
 	for rk in rock_paths.size():
 		var rp: String = rock_paths[rk]
 		var mm := MultiMesh.new()
@@ -61,7 +74,7 @@ func _build_rocks_and_cacti() -> void:
 		var s := _rng.randf_range(0.8, 4.5)
 		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * _rng.randf_range(1.6, 2.6), s * _rng.randf_range(1.6, 2.6), s * 2.0))
 		rock_mms[i % rock_mms.size()].set_instance_transform(i / rock_mms.size(), Transform3D(b, p - Vector3.UP * 0.1))
-		if p.length() < 330.0:
+		if Gfx.small_map or p.length() < 330.0:
 			var cs := CollisionShape3D.new()
 			var sh := SphereShape3D.new()
 			sh.radius = s * 0.7
@@ -74,7 +87,7 @@ func _build_rocks_and_cacti() -> void:
 		var sc := 5.5 * h
 		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
 		cactus_mms[i % 2].set_instance_transform(i / 2, Transform3D(b, p))
-		if p.length() < 330.0:
+		if Gfx.small_map or p.length() < 330.0:
 			var cs := CollisionShape3D.new()
 			var sh := CylinderShape3D.new()
 			sh.radius = 0.4

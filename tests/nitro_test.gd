@@ -29,7 +29,7 @@ func _shot(n: String) -> void:
 
 
 func _to_start() -> void:
-	var s: Dictionary = main.track.sample(main.track.length - 60.0)
+	var s: Dictionary = main.track.sample(main.track.length - 60.0) if Gfx.has_track else main._outside_pose()
 	main.car.place_at(s.pos, s.dir)
 	main.car.linear_velocity = Vector3.ZERO
 
@@ -49,7 +49,7 @@ func _process(_d: float) -> bool:
 	match frame:
 		5:
 			main.hud._help.visible = false
-			_check(ni.bottles.size() == Nitros.city_count() + Nitros.TRACK_COUNT, "Anzahl Flaschen: %d" % ni.bottles.size())
+			_check(ni.bottles.size() == Nitros.city_count() + Nitros.track_count(), "Anzahl Flaschen: %d" % ni.bottles.size())
 			for b in ni.bottles:
 				_check(main.is_on_road(b.pos), "Flasche liegt neben der Straße: %s" % b.pos)
 			_press(true)       # ohne Vorrat passiert nichts

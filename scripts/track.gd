@@ -21,6 +21,8 @@ var length := 0.0
 
 func _ready() -> void:
 	_build_curve()
+	if not Gfx.has_track:
+		return       # Karte ohne Rennstrecke: is_on_road ist überall falsch
 	_build_road_mesh()
 	_build_start_line()
 
@@ -66,6 +68,8 @@ func offset_of(world_pos: Vector3) -> float:
 
 ## Abstand eines Punktes zur Straßenmitte.
 func distance_to_center(world_pos: Vector3) -> float:
+	if not Gfx.has_track:
+		return INF
 	var local := to_local(world_pos)
 	local.y = 0.0
 	return local.distance_to(curve.get_closest_point(local))

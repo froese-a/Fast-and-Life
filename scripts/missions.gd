@@ -199,6 +199,41 @@ func _ready() -> void:
 	_refresh_givers()
 
 
+# ---------------------------------------------------------------- Was geht auf dieser Karte?
+
+## Geschichte ohne die Missionen, deren Ort es auf dieser Karte nicht gibt.
+## Sie bleiben offen und warten auf der großen Karte.
+static func story() -> Array:
+	return STORY.filter(func(m): return _place_exists(m.at) and _place_exists(m.get("to", [])))
+
+
+static func _place_exists(at: Array) -> bool:
+	if at.is_empty():
+		return true
+	match String(at[0]):
+		"race":
+			return Gfx.has_track
+		"mine":
+			return Gfx.has_mine
+		"site":
+			return Gfx.has_harbor if at[1] == "harbor" else Gfx.has_airport
+	return true
+
+
+## Vorlagen für Tagesaufgaben, die auf dieser Karte zu schaffen sind
+static func daily_pool() -> Array:
+	return DAILY.filter(_task_possible)
+
+
+static func _task_possible(d: Array) -> bool:
+	match String(d[1]):
+		"race":
+			return Gfx.has_track
+		"air":
+			return Gfx.has_airport
+	return d[0] != "mine" or Gfx.has_mine
+
+
 # ---------------------------------------------------------------- Tagesaufgaben
 
 static func today() -> String:
@@ -234,14 +269,16 @@ func _ensure_day() -> void:
 	changed.emit()
 
 
-## Heutige Aufgaben, die es nicht mehr gibt (z. B. Aktien), gegen neue tauschen.
+## Heutige Aufgaben, die es nicht mehr gibt (z. B. Aktien) oder die auf dieser Karte nicht
+## gehen (z. B. Rennen auf der kleinen Karte), gegen neue tauschen.
 ## Geschaffte bleiben geschafft, damit der Tagesbonus nicht verloren geht.
 func _replace_retired() -> void:
 	var ts := tasks()
 	for i in ts.size():
-		if not template(ts[i].id).is_empty():
-			continue
+		var d := template(ts[i].id)
 		var done: bool = ts[i].done
+		if not d.is_empty() and (done or _task_possible(d)):
+			continue
 		ts[i] = _make_task(_other_template(ts), _rng, Rewards.data(save))
 		if done:
 			ts[i].done = true
@@ -258,9 +295,9 @@ func _other_template(ts: Array) -> Array:
 		var d := template(t.id)
 		if not d.is_empty():
 			used_cats.append(d[1])
-	var pool := DAILY.filter(func(d): return not used_ids.has(d[0]) and not used_cats.has(d[1]))
+	var pool := daily_pool().filter(func(d): return not used_ids.has(d[0]) and not used_cats.has(d[1]))
 	if pool.is_empty():
-		pool = DAILY.filter(func(d): return not used_ids.has(d[0]))
+		pool = daily_pool().filter(func(d): return not used_ids.has(d[0]))
 	return pool[_rng.randi() % pool.size()]
 
 
@@ -268,7 +305,7 @@ func _other_template(ts: Array) -> Array:
 static func new_day(date: String, recent: Array, salt: int, q: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(date) + salt
-	var pool := DAILY.duplicate()
+	var pool := daily_pool()
 	# Mischen
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -430,7 +467,7 @@ func _give(r: Dictionary) -> void:
 ## Nächste Mission der Geschichte (leer = alle geschafft)
 func next_story() -> Dictionary:
 	var done: Array = Rewards.data(save).done
-	for m in STORY:
+	for m in story():
 		if not done.has(m.id):
 			return m
 	return {}
@@ -443,7 +480,7 @@ static func playable(d: Dictionary) -> bool:
 
 func story_done() -> int:
 	var done: Array = Rewards.data(save).done
-	return STORY.filter(func(m): return done.has(m.id)).size()
+	return story().filter(func(m): return done.has(m.id)).size()
 
 
 func _refresh_givers() -> void:

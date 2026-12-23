@@ -32,11 +32,13 @@ static func register_piers() -> void:
 
 
 static func on_ground(p: Vector2) -> bool:
-	return Terrain.FLAT[Terrain.FLAT_HARBOR].has_point(p) or DECKS.any(func(d: Rect2): return d.has_point(p))
+	return Gfx.has_harbor and (Terrain.FLAT[Terrain.FLAT_HARBOR].has_point(p) or DECKS.any(func(d: Rect2): return d.has_point(p)))
 
 
 ## Platz auf dem nächsten Steg oder Kai (null = keiner in der Nähe)
 static func deck_spot(p: Vector3, reach: float) -> Variant:
+	if not Gfx.has_harbor:
+		return null
 	var v := Vector2(p.x, p.z)
 	for d: Rect2 in DECKS:
 		var i := d.grow(-1.2)

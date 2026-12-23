@@ -36,12 +36,16 @@ static func city_count() -> int:
 	return CITY_COUNT_SMALL if Gfx.small_map else CITY_COUNT
 
 
+static func track_count() -> int:
+	return TRACK_COUNT if Gfx.has_track else 0
+
+
 func setup(c: City, t: Track) -> void:
 	city = c
 	track = t
 	_rng.randomize()
 	_build_parts()
-	for i in TRACK_COUNT:
+	for i in track_count():
 		var s := track.sample(track.length * (i + 0.5) / TRACK_COUNT)
 		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
 		_add(s.pos + right * (3.0 if i % 2 == 0 else -3.0), true)

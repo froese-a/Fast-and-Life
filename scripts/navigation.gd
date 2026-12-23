@@ -71,6 +71,8 @@ func _build_graph() -> void:
 		_add_node(Vector3(p.x, 0, p.z))
 	for e in city.edges:
 		_link(e.a, e.b, e.pts)
+	if not Gfx.has_track:
+		return
 	# Rennstrecke als Ring aus Punkten
 	var n := int(track.length / 15.0)
 	var first := -1

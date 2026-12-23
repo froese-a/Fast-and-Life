@@ -88,7 +88,7 @@ func refresh() -> void:
 	_title(left, "Deine Belohnungen", "gift")
 	left.add_child(_rewards_box())
 	# ---- Missionen
-	_title(right, "Mission %d/%d" % [mini(missions.story_done() + 1, Missions.STORY.size()), Missions.STORY.size()], "mission")
+	_title(right, "Mission %d/%d" % [mini(missions.story_done() + 1, Missions.story().size()), Missions.story().size()], "mission")
 	if not missions.active.is_empty():
 		var a := missions.active
 		right.add_child(_row(String(a.icon), Missions.TARGET_COLOR, "Läuft: " + String(a.title), String(a.desc)))

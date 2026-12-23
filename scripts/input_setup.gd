@@ -28,6 +28,7 @@ static func setup() -> void:
 	_add("fly_brake", [KEY_S], [], [JOY_AXIS_TRIGGER_LEFT, 1.0])
 	_add("nose_up", [KEY_UP], [], [JOY_AXIS_LEFT_Y, -1.0])
 	_add("nose_down", [KEY_DOWN], [], [JOY_AXIS_LEFT_Y, 1.0])
+	_add("nitro", [KEY_N], [JOY_BUTTON_DPAD_DOWN], [])
 	_add("map", [KEY_M], [JOY_BUTTON_BACK], [])
 	_add("stvo_toggle", [KEY_V], [], [])
 	_add("missions", [KEY_J], [], [])

@@ -116,6 +116,13 @@ var touch_brake := 0.0
 var controls_enabled := true
 var _handbrake_now := false
 
+# --- Nitro ---
+const NITRO_TIME := 3.0          ## Sekunden Schub pro Flasche
+const NITRO_ACCEL := 9.0         ## zusätzliche Beschleunigung (m/s²)
+const NITRO_TOP := 1.3           ## so viel schneller als sonst wird das Auto damit höchstens
+var nitro_left := 0.0            ## Sekunden Schub, die noch übrig sind
+var _nitro_fx: Array[CPUParticles3D] = []
+
 
 func _ready() -> void:
 	var m := CarData.get_model(model_id)
@@ -838,6 +845,8 @@ func _physics_process(delta: float) -> void:
 		if fuel <= 0.0:
 			fuel_empty.emit()
 
+	_update_nitro(delta, v_fwd, brake_in > 0.1 or handbrake)
+
 	# Rollwiderstand, damit das Auto ohne Gas ausrollt
 	if gas < 0.05 and brake_in < 0.05 and speed < 2.0:
 		braking = maxf(braking, 4.0 * _ms)
@@ -890,6 +899,75 @@ func _physics_process(delta: float) -> void:
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
 	_prev_vel = linear_velocity
+
+
+## Nitro zünden. false, wenn es gerade nicht geht (läuft schon, steht fest, Tank leer).
+func use_nitro() -> bool:
+	if nitro_left > 0.0 or not is_player or not controls_enabled or exploded or freeze:
+		return false
+	if fuel_enabled and fuel <= 0.0:
+		return false
+	nitro_left = NITRO_TIME
+	reverse_mode = false
+	return true
+
+
+## Schub von hinten, solange Räder am Boden sind. Bremsen unterbricht den Schub, die Zeit läuft weiter.
+func _update_nitro(delta: float, v_fwd: float, braking: bool) -> void:
+	if nitro_left <= 0.0:
+		return
+	nitro_left = maxf(nitro_left - delta, 0.0)
+	if not is_player or not controls_enabled or exploded:
+		nitro_left = 0.0
+	var push := nitro_left > 0.0 and not braking and not reverse_mode
+	if push and rear_wheels.any(func(w): return w.is_in_contact()):
+		var top := top_speed_kmh / 3.6 * NITRO_TOP
+		var falloff := clampf(1.0 - pow(maxf(v_fwd, 0.0) / top, 3.0), 0.0, 1.0)
+		apply_central_force(global_basis.z * mass * NITRO_ACCEL * falloff)
+	if push and _nitro_fx.is_empty():
+		_build_nitro_fx()
+	for p in _nitro_fx:
+		p.emitting = push
+
+
+## Blaue Flammen am Heck (erst beim ersten Zünden gebaut)
+func _build_nitro_fx() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = _soft_puff()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.5, 0.5)
+	quad.material = mat
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.35, 0.65, 1.0, 0.75))
+	ramp.set_color(1, Color(0.3, 0.1, 1.0, 0.0))
+	ramp.add_point(0.3, Color(0.1, 0.4, 1.0, 0.7))
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1.0))
+	shrink.add_point(Vector2(1, 0.25))
+	for side in ([0.0] if is_bike else [-1.0, 1.0]):
+		var p := CPUParticles3D.new()
+		p.mesh = quad
+		p.amount = 28
+		p.lifetime = 0.22
+		p.local_coords = true      # Flamme bleibt auch bei hohem Tempo am Auspuff
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.direction = Vector3(0, 0.05, -1)
+		p.spread = 5.0
+		p.gravity = Vector3.ZERO
+		p.initial_velocity_min = 5.0
+		p.initial_velocity_max = 8.0
+		p.scale_amount_curve = shrink
+		p.color_ramp = ramp
+		p.position = Vector3(side * _hw * 0.55, 0.38, -_hl - 0.05)
+		p.emitting = false
+		add_child(p)
+		_nitro_fx.append(p)
 
 
 const RAM_SPEED := 4.0       ## m/s auf das andere Auto zu, darunter ist es nur ein Rempler

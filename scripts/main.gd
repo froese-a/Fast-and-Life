@@ -52,6 +52,7 @@ var _tow_t := 0.0
 var home_ui: HomeUI
 var bank_ui: BankUI
 var clothes_ui: ClothesUI
+var _garage_paint: Variant        # Lack beim Betreten der Turbo Garage
 var casino_ui: CasinoUI
 var poker_ui: PokerUI
 var pedestrians: Pedestrians
@@ -238,7 +239,7 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
+		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes", "paint"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
@@ -300,6 +301,7 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.model_id = model_id
 	car.roads = self
 	car.tune = save.tuning.get(model_id, {})
+	car.disguise = _disguises.get(model_id, Color(0, 0, 0, 0))
 	car.damage = save.damage.get(model_id, 0.0)
 	car.damaged.connect(_on_car_damaged)
 	car.rammed.connect(_on_car_rammed)
@@ -632,6 +634,8 @@ func _process(_delta: float) -> void:
 				_zone = kind
 			elif kind == "fence" and crime.stolen_car != null and crime.wanted == 0:
 				_zone = "fence"
+			elif kind == "paint" and can_respray():
+				_respray()
 			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
 			_steal_target = null
 			if not busy and (on_foot or absf(car.speed_kmh) < 4.0):
@@ -704,7 +708,92 @@ func _on_car_damaged(_amount: float) -> void:
 	save.save_game()
 
 
+# ---------------------------------------------------------------- Lackiererei
+
+const RESPRAY_KMH := 40.0      ## schneller rauscht man nur durch die Lichtsäule
+const RESPRAY_TIME := 0.7      ## so lange steht die Farbwolke, bevor der neue Lack drauf ist
+## Tarnlack: Auto-ID -> Farbe. Absichtlich nicht im Spielstand: nach dem Neuladen ist
+## der eigene Lack wieder da. Beim Pausieren kommt er zurück, wenn die Jagd vorbei ist.
+var _disguises := {}
+var _respraying := false
+
+
+## Nur bei Polizeijagd und nur mit dem eigenen Auto
+func can_respray() -> bool:
+	return crime.wanted > 0 and crime.stolen_car == null and not on_foot and riding == null \
+		and not _respraying and absf(car.speed_kmh) < RESPRAY_KMH
+
+
+## Einfahren: Farbwolke, anderer Lack, die Polizei erkennt das Auto nicht mehr
+func _respray() -> void:
+	_respraying = true
+	var c := car
+	var now := c.disguise if c.disguise.a > 0.0 else c.own_paint()
+	# Deutlich anderer Farbton als jetzt
+	var col := Color.from_hsv(fposmod(now.h + randf_range(0.3, 0.7), 1.0), randf_range(0.7, 0.9), randf_range(0.7, 0.95))
+	_paint_cloud(c, col)
+	await get_tree().create_timer(RESPRAY_TIME, false).timeout
+	_respraying = false
+	# Inzwischen erwischt oder Auto weg?
+	if not is_instance_valid(c) or c != car or crime.wanted == 0:
+		return
+	_disguises[c.model_id] = col
+	c.set_disguise(col)
+	crime.set_wanted(0)
+
+
+func _paint_cloud(c: Car, col: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.5
+	p.amount = 30 if Gfx.low else 70
+	p.lifetime = 1.3
+	p.local_coords = true
+	p.position = Vector3(0, 0.8, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(1.2, 0.6, 2.4)
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3(0, 0.4, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.2
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.2, Color(1, 1, 1, 0.6))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0.0))
+	p.color_ramp = ramp
+	var q := QuadMesh.new()
+	q.size = Vector2(1.6, 1.6)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = col
+	m.albedo_texture = Car._glow_texture()
+	q.material = m
+	p.mesh = q
+	c.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+## Jagd vorbei: eigener Lack wieder drauf (beim Pausieren)
+func _restore_paint() -> void:
+	if _disguises.is_empty() or crime.wanted > 0 or _respraying:
+		return
+	_disguises.clear()
+	for c in [car, crime.own_car]:
+		if is_instance_valid(c) and c.disguise.a > 0.0:
+			c.set_disguise(Color(0, 0, 0, 0))
+
+
 func _open_garage() -> void:
+	# Wer sich in der Garage einen Lack kauft, soll ihn auch sehen
+	_garage_paint = save.tune(save.current).get("color")
 	car.controls_enabled = false
 	hud.set_banner("")
 	garage_ui = GarageUI.new()
@@ -719,6 +808,8 @@ func _close_garage() -> void:
 	if garage_ui:
 		garage_ui.queue_free()
 		garage_ui = null
+	if save.tune(save.current).get("color") != _garage_paint:
+		_disguises.erase(save.current)
 	hud.visible = true
 	# Auto mit neuem Tuning an derselben Stelle neu aufbauen
 	var pose := city.nearest_road_pose(car.global_position)
@@ -903,6 +994,12 @@ func _to_foot() -> void:
 
 
 func _building_subtitle(b: Dictionary) -> String:
+	if b.kind == "paint":
+		if crime.stolen_car != null or on_foot:
+			return "Nur mit deinem eigenen Auto"
+		if crime.wanted > 0 and absf(car.speed_kmh) >= RESPRAY_KMH:
+			return "Fahr langsamer hinein"
+		return "Bei Polizeijagd einfahren: neuer Lack, die Polizei verliert dich"
 	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Geschlossen, solange die Polizei dich sucht"
 	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
@@ -1300,6 +1397,7 @@ func _update_fuel(delta: float) -> void:
 func _open_start_menu() -> void:
 	if start_menu != null or ui_blocked() or race.is_active():
 		return
+	_restore_paint()
 	car.controls_enabled = false
 	hud.visible = false
 	start_menu = StartMenu.new()

@@ -583,7 +583,8 @@ Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
 
 Tippe auf die Minikarte, wähle ein Ziel und folge der grünen Linie.
 Orte mit Symbol zum Antippen: Autohaus, Rennstrecke, Turbo Garage (Tuning),
-Dein Autohaus (Sammlung), Vegas Bank (Sparkonto), Hehler (geklaute Autos).
+Dein Autohaus (Sammlung), Vegas Bank (Sparkonto), Hehler (geklaute Autos),
+Lackiererei (bei Polizeijagd einfahren: neuer Lack, die Polizei verliert dich).
 Geparkte Autos kannst du im Stand knacken, aber Vorsicht vor der Polizei!"""
 	_help.add_child(l)
 	var center := CenterContainer.new()

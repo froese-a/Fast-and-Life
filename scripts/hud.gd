@@ -613,8 +613,8 @@ Handbremse (Drift):  Leertaste oder Shift  (Touch: (P)-Symbol)
 Nitro zünden:  N  (Touch: blaues Flaschen-Symbol), Flaschen liegen auf den Straßen
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
-Flugzeug: W/S = Schub, Pfeil hoch/runter = steigen/sinken, A/D = Kurve
-Hubschrauber: W/S = steigen/sinken, Pfeile = fliegen und drehen
+Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
+   Pfeil runter = sinken und landen, links/rechts = Kurve  (Touch: Steuerknüppel)
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten, Tanken usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
@@ -836,7 +836,7 @@ func _layout_touch() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var m := 24.0
 	wheel.position = Vector2(m, s.y - 230 - m)
-	joystick.position = Vector2(m, s.y - 230 - m)
+	joystick.position = Vector2(s.x - 230 - m if _flying else m, s.y - 230 - m)
 	apply_steer_mode()
 	_touch_buttons["left"].position = Vector2(m, s.y - 130 - m)
 	_touch_buttons["right"].position = Vector2(m + 150, s.y - 130 - m)
@@ -905,40 +905,19 @@ func set_fuel(frac: float) -> void:
 	_fuel_gauge.queue_redraw()
 
 
-## Im Flugzeug: Joystick links, die Pedale regeln den Schub (Hubschrauber: steigen und sinken).
+## Im Flugzeug: Steuerknüppel rechts statt der Pedale, den Schub regelt das Flugzeug selbst.
 ## Unter dem Tempo steht die Höhe, daneben der Schub.
-func set_flying(on: bool, heli := false) -> void:
+func set_flying(on: bool) -> void:
 	_flying = on
-	_set_button_action("gas", "fly_gas" if on else "gas")
-	_set_button_action("brake", "fly_brake" if on else "brake")
-	var texts := {"gas": "▲" if heli else "+", "brake": "▼" if heli else "−"}
-	for k in texts:
-		var b: TouchScreenButton = _touch_buttons[k]
-		var l: Label = b.get_node_or_null("Zeichen")
-		if l == null:
-			l = _label(54, HORIZONTAL_ALIGNMENT_CENTER)
-			l.name = "Zeichen"
-			l.size = b.texture_normal.get_size()
-			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			b.add_child(l)
-		l.text = texts[k]
-		l.visible = on
+	joystick.flight = on
 	if on:
 		set_boat(true)
 		_gear.visible = true
 		_fuel_gauge.visible = true
 		_menu_unstuck.visible = false
-	apply_steer_mode()
-
-
-## Aktion eines Touch-Knopfs wechseln, ohne dass die alte gedrückt hängen bleibt
-func _set_button_action(button: String, action: String) -> void:
-	var b: TouchScreenButton = _touch_buttons[button]
-	if b.action == action:
-		return
-	if b.is_pressed():
-		Input.action_release(b.action)
-	b.action = action
+		for k in ["gas", "brake"]:
+			_touch_buttons[k].visible = false
+	_layout_touch()
 
 
 ## Im Boot: Tacho und Pedale wie beim Auto (Joystick und Lauf-Knopf weg)

@@ -26,6 +26,7 @@ var fleet: AirFleet
 var hangar: Hangar           ## eigener Hangar am Hafen
 var theft: BoatTheft         ## fremde Boote zum Klauen
 var hangar_ui: HangarUI
+var audio: GameAudio           ## Motoren, Geräusche und Musik
 var taxi: TaxiService          ## Taxi per Handy
 var _water_time := 0.0
 ## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
@@ -283,6 +284,10 @@ func _ready() -> void:
 	badge.missions = missions
 	hud.add_missions_badge(badge)
 	badge.pressed.connect(_open_missions)
+	audio = GameAudio.new()
+	audio.name = "Audio"
+	audio.main = self
+	add_child(audio)
 	_update_lap_text()
 	hud.apply_steer_mode()
 	hud.pause_pressed.connect(_open_start_menu)
@@ -1502,6 +1507,7 @@ func _on_car_exploded() -> void:
 
 
 func _explosion_fx(pos: Vector3) -> void:
+	audio.explosion(pos)
 	var fire := CPUParticles3D.new()
 	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # Rauch wirft keinen dunklen Fleck
 	var q := QuadMesh.new()
@@ -1874,8 +1880,6 @@ func _update_person_health(delta: float) -> void:
 		person_health = minf(person_health + PERSON_REGEN * delta, 100.0)
 	if hud.minimap:
 		hud.minimap.car_health = 1.0 - clampf(car.damage / 100.0, 0.0, 1.0) if car else 1.0
-		if riding is Aircraft:
-			hud.minimap.car_health = clampf(riding.hull / 100.0, 0.0, 1.0)
 		hud.minimap.person_health = person_health / 100.0
 
 
@@ -1968,7 +1972,7 @@ func _enter_boat(b: Ride) -> void:
 	cam.distance = b.cam_distance
 	cam.height = b.cam_height
 	if b is Aircraft:
-		hud.set_flying(true, b.is_heli())
+		hud.set_flying(true)
 		hud.show_toast(b.hint(hud.touch_active()), 6.0)
 	elif b is TaxiCab:
 		hud.set_passenger(true)

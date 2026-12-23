@@ -308,6 +308,12 @@ func _process(_d: float) -> bool:
 			m.cancel_task(0)
 			if m.tasks()[0].id == "drive_km" or m.swaps_left() != 2:
 				fails.append("Tagesaufgabe lässt sich nicht abbrechen")
+		258:
+			# StVO zählt nur in der Stadt, nicht auf der Rennstrecke
+			if m._in_city_streets(main.track.sample(10.0).pos):
+				fails.append("Rennstrecke zählt als Stadt")
+			if not m._in_city_streets(main.city.node_pos(6, 4)):
+				fails.append("Stadt wird nicht erkannt")
 		260:
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()

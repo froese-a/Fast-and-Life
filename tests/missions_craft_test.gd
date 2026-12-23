@@ -74,9 +74,9 @@ func _process(_d: float) -> bool:
 			if m.time_left() >= 0.0:
 				fails.append("Rundflug: Zeit läuft schon vor dem Start")
 		12:
-			Input.action_press("fly_gas", 1.0)
+			Input.action_press("nose_up", 1.0)
 		410:
-			Input.action_release("fly_gas")
+			Input.action_release("nose_up")
 			print("Heli Höhe: %.0f m, in der Luft: %s" % [heli.altitude, heli.airborne])
 			if int(m.active.get("phase", 0)) != 1:
 				fails.append("Rundflug startet nicht nach dem Abheben")

@@ -605,7 +605,7 @@ const MODELS := {
 	"b_zip": {
 		"mesh": "bike/enduro", "key": "", "bike": true,
 		"brand": "Pico", "name": "Zip 125", "kind": "Leichtes Motorrad", "class": "D",
-		"price": 2800, "ps": 15, "rarity": 0, "drive": "Heck", "seats": 1,
+		"price": 22000, "ps": 15, "rarity": 0, "drive": "Heck", "seats": 1,
 		"info": "Klein, leicht, günstig. Passt durch jede Lücke im Stau.",
 		"engine": 640.0, "top_kmh": 115.0, "mass": 150.0, "offroad": 0.75,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 4.2,
@@ -615,7 +615,7 @@ const MODELS := {
 	"b_dune": {
 		"mesh": "bike/enduro", "key": "", "bike": true,
 		"brand": "Fennek", "name": "Dune 450", "kind": "Enduro", "class": "C",
-		"price": 16000, "ps": 55, "rarity": 1, "drive": "Heck", "seats": 1,
+		"price": 54000, "ps": 55, "rarity": 1, "drive": "Heck", "seats": 1,
 		"info": "Für Sand, Hügel und Sprünge gebaut.",
 		"engine": 1250.0, "top_kmh": 165.0, "mass": 170.0, "offroad": 0.95,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 4.7,
@@ -625,7 +625,7 @@ const MODELS := {
 	"b_drifter": {
 		"mesh": "bike/cruiser", "key": "", "bike": true,
 		"brand": "Regent", "name": "Drifter 1200", "kind": "Chopper", "class": "C",
-		"price": 26000, "ps": 85, "rarity": 1, "drive": "Heck", "seats": 1,
+		"price": 62000, "ps": 85, "rarity": 1, "drive": "Heck", "seats": 1,
 		"info": "Lang, tief, viel Chrom. Zum Gleiten über den Strip.",
 		"engine": 1900.0, "top_kmh": 185.0, "mass": 320.0, "offroad": 0.2,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 8.7,
@@ -635,7 +635,7 @@ const MODELS := {
 	"b_nomad": {
 		"mesh": "bike/cruiser", "key": "", "bike": true,
 		"brand": "Bulldog", "name": "Nomad V2", "kind": "Chopper", "class": "B",
-		"price": 48000, "ps": 120, "rarity": 2, "drive": "Heck", "seats": 1,
+		"price": 110000, "ps": 120, "rarity": 2, "drive": "Heck", "seats": 1,
 		"info": "Dicker V2-Motor mit Druck aus jeder Drehzahl.",
 		"engine": 2700.0, "top_kmh": 210.0, "mass": 340.0, "offroad": 0.2,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 9.2,
@@ -645,7 +645,7 @@ const MODELS := {
 	"b_wasp": {
 		"mesh": "bike/sport", "key": "", "bike": true,
 		"brand": "Kestrel", "name": "Wasp 600", "kind": "Sportmotorrad", "class": "B",
-		"price": 38000, "ps": 118, "rarity": 2, "drive": "Heck", "seats": 1,
+		"price": 96000, "ps": 118, "rarity": 2, "drive": "Heck", "seats": 1,
 		"info": "Wendig und spritzig. Legt sich tief in die Kurve.",
 		"engine": 2050.0, "top_kmh": 250.0, "mass": 220.0, "offroad": 0.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 6.0,
@@ -655,12 +655,22 @@ const MODELS := {
 	"b_blade": {
 		"mesh": "bike/sport", "key": "", "bike": true,
 		"brand": "Vortex", "name": "Blade R", "kind": "Superbike", "class": "A",
-		"price": 92000, "ps": 210, "rarity": 3, "drive": "Heck", "seats": 1,
+		"price": 180000, "ps": 210, "rarity": 3, "drive": "Heck", "seats": 1,
 		"info": "Von 0 auf 100 schneller als fast jedes Auto.",
 		"engine": 2850.0, "top_kmh": 300.0, "mass": 230.0, "offroad": 0.0,
 		"grip_front": 3.0, "grip_rear": 3.2, "brake": 6.2,
 		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
 		"color": Color(0.80, 0.03, 0.05), "spoiler": false,
+	},
+	"b_comet": {
+		"mesh": "bike/sport", "key": "", "bike": true,
+		"brand": "Halcyon", "name": "Comet", "kind": "Hyperbike", "class": "S",
+		"price": 400000, "ps": 330, "rarity": 4, "drive": "Heck", "seats": 1,
+		"info": "Das legendäre Motorrad. Golden, brutal schnell und kaum zu bändigen.",
+		"engine": 3600.0, "top_kmh": 330.0, "mass": 215.0, "offroad": 0.0,
+		"grip_front": 3.2, "grip_rear": 3.4, "brake": 6.8,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.88, 0.58, 0.10), "spoiler": false,
 	},
 }
 
@@ -678,7 +688,7 @@ const ORDER := ["pico", "kestrel_eco", "nova_flink", "pico_trekker", "ranger_hau
 	"grizzly_basalt", "regent_imperial", "vortex_apex", "vortex_baja", "grizzly_obsidian", "grizzly_goliath",
 	"halcyon_mirage", "halcyon_phantom"]
 ## Motorräder im Autohändler. Sie fahren wie Autos (Klasse Car), nur auf zwei Rädern.
-const BIKES := ["b_zip", "b_dune", "b_drifter", "b_wasp", "b_nomad", "b_blade"]
+const BIKES := ["b_zip", "b_dune", "b_drifter", "b_wasp", "b_nomad", "b_blade", "b_comet"]
 const PARKED_BIKES := 0.14      ## Anteil der Motorräder unter den geparkten Fahrzeugen
 
 

@@ -115,6 +115,7 @@ if (window.Konto && Konto.verfuegbar) {
     knopf.textContent = Konto.angemeldet() ? "Konto: " + Konto.angemeldet() : "Mit Google anmelden";
     knopf.hidden = false;
     // Nur der Admin sieht seinen Knopf. ?admin zeigt ihn auch vorher, zum Einrichten.
+    adminKnopf.textContent = Konto.adminText();
     adminKnopf.hidden = !Konto.istAdmin() && !(Konto.angemeldet() && new URLSearchParams(location.search).has("admin"));
   });
 }

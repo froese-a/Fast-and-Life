@@ -102,6 +102,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Admin-Bereich (neu):**
 - Knopf **Admin** auf der Startseite und im Startmenü, sichtbar nur für ein bestimmtes Google-Konto. Zeigt alle Spieler mit Google-Konto.
 - Je Spieler: Geld, Sparkonto, Stellplätze, Punkte, Nitro, Reparaturpakete und Fähigkeiten setzen, Autos löschen oder schenken, Tuning entfernen, alles reparieren, Nachricht schicken, Profil oder ganzen Spielstand zurücksetzen. An alle: Geld schenken und Nachricht.
+- **Nachricht an den Admin:** Knopf im Startmenü neben „Einstellungen“ (nur mit Google-Konto, höchstens 5 ungelöschte je Spieler). Der Admin liest sie im Admin-Bereich, die Zahl steht am Admin-Knopf. Antworten kommen im Spiel an.
 - **Einrichten:** Startseite mit `?admin` am Ende öffnen, anmelden, auf „Admin“ tippen. Dort stehen die fertigen Firestore-Regeln mit der eigenen Nutzer-ID, sie kommen in die Firebase-Konsole. Wer Admin ist, steht nur dort. Bei Änderungen an `web/firebase/firestore.rules` diesen Schritt wiederholen.
 - Technik: Der Admin ändert Spielstände nicht direkt, sonst würde ein laufendes Spiel sie überschreiben. Er legt Aufträge ab (`auftraege/<id>`), das Spiel führt sie aus (`SaveGame.apply_admin`) und löscht sie mit dem nächsten Speichern.
 

@@ -1418,6 +1418,9 @@ func reset_to_track() -> void:
 func place_at(pos: Vector3, dir: Vector3) -> void:
 	var basis := Basis.looking_at(-dir, Vector3.UP)  # Auto schaut in +Z
 	global_transform = Transform3D(basis, pos + Vector3.UP * 0.6)
+	# Sofort an die Physik weitergeben. Sonst überschreibt sie die neue Lage wieder mit der
+	# alten, wenn ein Fingertipp das Auto zwischen zwei Bildern umstellt (Rennen starten).
+	force_update_transform()
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	reverse_mode = false

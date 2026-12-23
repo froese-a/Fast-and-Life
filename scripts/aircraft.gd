@@ -1,8 +1,9 @@
 class_name Aircraft
 extends Ride
 ## Flugzeuge und Hubschrauber mit einfacher, gutmütiger Steuerung.
-## Flugzeug: Schub bleibt stehen, Stick hoch = steigen, runter = sinken, zur Seite = Kurve.
-## Hubschrauber: Stick = vorwärts/rückwärts und drehen, zwei Tasten für steigen und sinken.
+## Alles geht mit einem Steuerknüppel (oder den Pfeiltasten): hoch = losfliegen und steigen,
+## runter = sinken, landen und bremsen, zur Seite = Kurve, loslassen = Höhe halten.
+## Den Schub regelt das Fluggerät selbst.
 ## Der Knoten selbst dreht sich nur um die Hochachse, Nicken und Rollen macht _hull.
 
 const KINDS := {
@@ -17,6 +18,7 @@ const KINDS := {
 }
 const MAX_ALT := 420.0
 const FLOAT_DEPTH := 0.45     ## so tief liegen die Schwimmer im Wasser
+const APPROACH_ALT := 90.0    ## darunter wird beim Sinken auf Landetempo gebremst
 const BORDER := 170.0         ## ab hier dreht das Flugzeug von allein zurück
 
 var kind := "jet"
@@ -28,7 +30,6 @@ var airborne := false
 var crashed := false
 var altitude := 0.0           ## Höhe über Boden oder Wasser
 var stall_kmh := 0.0
-var hull := 100.0             ## Zustand in Prozent, sinkt wenn der Polizei-Heli dich rammt
 var body: StaticBody3D
 
 var _hull: Node3D
@@ -99,12 +100,8 @@ func exit_label() -> String:
 
 
 func hint(touch: bool) -> String:
-	if is_heli():
-		return "Rechts: steigen und sinken. Stick: fliegen und drehen." if touch \
-			else "W/S: steigen und sinken. Pfeile: fliegen und drehen."
-	var v := roundi(stall_kmh / 10.0) * 10
-	return ("Hohes Pedal: mehr Schub. Ab %d km/h Stick nach oben: abheben!" if touch \
-		else "W: mehr Schub, S: weniger. Ab %d km/h Pfeil hoch: abheben!") % v
+	return "Steuerknüppel hoch: losfliegen und steigen. Runter: sinken und landen." if touch \
+		else "Pfeil hoch: losfliegen und steigen. Pfeil runter: sinken und landen."
 
 
 ## Abstand von p zum Rumpf (für das Einsteigen)
@@ -131,7 +128,6 @@ func set_player(on: bool) -> void:
 func reset_home() -> void:
 	global_transform = home
 	crashed = false
-	hull = 100.0
 	visible = true
 	throttle = 0.0
 	speed = 0.0
@@ -205,24 +201,22 @@ func _physics_process(delta: float) -> void:
 			_look(delta)
 		return
 	var stick := Vector2.ZERO     # x: rechts, y: hoch
-	var up := 0.0
 	if main == null or not main.ui_blocked():
 		stick.x = Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
 		stick.y = Input.get_action_strength("nose_up") - Input.get_action_strength("nose_down")
-		up = Input.get_action_strength("fly_gas") - Input.get_action_strength("fly_brake")
 		if main != null and main.hud != null and main.hud.joystick != null and main.hud.joystick.value.length() > 0.08:
 			stick = main.hud.joystick.value
 	stick = stick.clamp(-Vector2.ONE, Vector2.ONE)
-	fly(stick, up, delta)
+	fly(stick, delta)
 
 
-func fly(stick: Vector2, up: float, delta: float) -> void:
+func fly(stick: Vector2, delta: float) -> void:
 	_touched = maxf(_touched - delta, 0.0)
 	var old := global_position
 	if is_heli():
-		_fly_heli(stick, up, delta)
+		_fly_heli(stick, delta)
 	else:
-		_fly_plane(stick, up, delta)
+		_fly_plane(stick, delta)
 	if crashed:
 		return
 	if _blocked(global_position) and not _blocked(old):
@@ -257,13 +251,20 @@ func _keep_inside() -> void:
 	global_position.z = clampf(global_position.z, Terrain.Z0 + 25.0, Terrain.Z1 - 25.0)
 
 
-func _fly_plane(stick: Vector2, up: float, delta: float) -> void:
-	throttle = clampf(throttle + up * delta * 0.75, 0.0, 1.0)
+func _fly_plane(stick: Vector2, delta: float) -> void:
 	var vmax: float = cfg.max
 	var stall: float = cfg.stall
 	if airborne:
+		# Schub von selbst: geradeaus voll, in Kurven weniger, beim Landen knapp über Mindesttempo
+		var landing := stick.y < -0.1 and altitude < APPROACH_ALT
+		var power := lerpf(1.0, 0.7, absf(stick.x))
+		if landing:
+			power = stall * 1.25 / vmax
+		elif stick.y < -0.1:
+			power = minf(power, 0.75)
+		throttle = move_toward(throttle, power, delta * 1.5)
 		var goal := throttle * vmax
-		speed = move_toward(speed, goal, (cfg.accel if goal > speed else cfg.accel * 0.45) * delta)
+		speed = move_toward(speed, goal, (cfg.accel if goal > speed else cfg.accel * (0.9 if landing else 0.45)) * delta)
 		speed -= sin(_gamma) * 5.0 * delta
 		var want: float = stick.y * cfg.climb
 		var lift := clampf(speed / stall, 0.0, 1.3)
@@ -296,9 +297,17 @@ func _fly_plane(stick: Vector2, up: float, delta: float) -> void:
 			_warn(vel, delta)
 	else:
 		# Auf dem Boden oder dem Wasser rollen
-		var braking := up < -0.1 and throttle <= 0.0
-		if throttle > 0.0:
-			var goal := throttle * vmax
+		# Knüppel weit hoch = Startlauf, ein bisschen hoch oder nur zur Seite = langsam rollen
+		var braking := stick.y < -0.1
+		var goal := 0.0
+		if stick.y > 0.5:
+			goal = vmax
+		elif stick.y > 0.1:
+			goal = stick.y * 30.0
+		elif absf(stick.x) > 0.3 and not braking:
+			goal = 4.0
+		throttle = move_toward(throttle, goal / vmax, delta * 1.5)
+		if goal > 0.0:
 			speed = move_toward(speed, goal, (cfg.accel if goal > speed else 6.0) * delta)
 		elif braking:
 			speed = move_toward(speed, -3.0, (16.0 if speed > 0.0 else 2.0) * delta)
@@ -348,6 +357,7 @@ func _touch_down(g: Dictionary) -> void:
 	airborne = false
 	_on_water = g.water
 	_touched = 0.5
+	throttle = 0.0
 	altitude = 0.0
 	_vy = 0.0
 
@@ -366,7 +376,8 @@ func _warn(vel: Vector3, delta: float) -> void:
 		main.hud.show_toast("HOCHZIEHEN!", 1.2, Color(1, 0.35, 0.25))
 
 
-func _fly_heli(stick: Vector2, up: float, delta: float) -> void:
+func _fly_heli(stick: Vector2, delta: float) -> void:
+	var up := stick.y
 	throttle = clampf(up * 0.5 + 0.5, 0.0, 1.0)
 	_spin = minf(_spin + delta / 1.6, 1.0)
 	var ready := _spin >= 0.95
@@ -380,8 +391,12 @@ func _fly_heli(stick: Vector2, up: float, delta: float) -> void:
 		if ready and up > 0.1:
 			airborne = true
 		return
-	var goal: float = stick.y * cfg.max * (1.0 if stick.y > 0.0 else 0.3)
-	speed = move_toward(speed, goal, (cfg.accel if absf(goal) > absf(speed) else 18.0) * delta)
+	# Hoch: erst senkrecht weg, dann immer schneller vorwärts. Loslassen: Tempo und Höhe halten.
+	# Runter: abbremsen und senkrecht sinken, leicht gedrückt sinkt er im Weiterfliegen
+	if up > 0.05:
+		speed = move_toward(speed, cfg.max, cfg.accel * up * clampf((altitude - 5.0) / 8.0, 0.0, 1.0) * delta)
+	elif up < -0.05:
+		speed = move_toward(speed, 0.0, 22.0 * up * up * delta)
 	var vy_goal: float = up * cfg.climb
 	if global_position.y > MAX_ALT - 40.0:
 		vy_goal = minf(vy_goal, (MAX_ALT - global_position.y) * 0.25)
@@ -415,20 +430,6 @@ func _fly_heli(stick: Vector2, up: float, delta: float) -> void:
 			airborne = false
 	else:
 		_warn(linear_velocity, delta)
-
-
-## Gerammt: wegstoßen und beschädigen, beim dritten Treffer stürzt man ab
-func take_hit(dir: Vector3) -> void:
-	hull -= 34.0
-	if hull <= 0.0:
-		_crash()
-		return
-	speed *= 0.6
-	linear_velocity += dir * 12.0
-	_vy = -4.0
-	_gamma -= 0.2
-	_side_tilt = signf(dir.dot(global_basis.x)) * 1.0
-	_roll = clampf(_roll + _side_tilt * 0.6, -1.3, 1.3)
 
 
 func _crash() -> void:

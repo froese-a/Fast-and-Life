@@ -1842,8 +1842,6 @@ func _update_person_health(delta: float) -> void:
 		person_health = minf(person_health + PERSON_REGEN * delta, 100.0)
 	if hud.minimap:
 		hud.minimap.car_health = 1.0 - clampf(car.damage / 100.0, 0.0, 1.0) if car else 1.0
-		if riding is Aircraft:
-			hud.minimap.car_health = clampf(riding.hull / 100.0, 0.0, 1.0)
 		hud.minimap.person_health = person_health / 100.0
 
 
@@ -1936,7 +1934,7 @@ func _enter_boat(b: Ride) -> void:
 	cam.distance = b.cam_distance
 	cam.height = b.cam_height
 	if b is Aircraft:
-		hud.set_flying(true, b.is_heli())
+		hud.set_flying(true)
 		hud.show_toast(b.hint(hud.touch_active()), 6.0)
 	elif b is TaxiCab:
 		hud.set_passenger(true)

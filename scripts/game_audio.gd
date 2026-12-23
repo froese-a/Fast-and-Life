@@ -5,7 +5,7 @@ extends Node
 ##
 ## - Eigener Motor: Aufnahmen unter Gas und im Schub, nach Drehzahl überblendet (siehe EngineSound).
 ## - Auspuff: einzelne Knaller mit zufälligem Abstand, siehe _exhaust().
-## - Andere Fahrzeuge: die nächsten paar bekommen eine Stimme im Raum, dazu Sirenen und der Polizei-Heli.
+## - Andere Fahrzeuge: die nächsten paar bekommen eine Stimme im Raum, dazu Sirenen.
 ## - Musik: ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
 
 const FX := "res://assets/audio/fx/%s.wav"

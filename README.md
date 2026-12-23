@@ -6,7 +6,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
-- **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Alle wichtigen Orte, Flughafen, Hafen, Bergwerk, Rennstrecke und Stunt-Park sind dabei. Tests damit: `godot ... -- --karte=klein`.
+- **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Alle wichtigen Orte, Flughafen, Hafen, Bergwerk, Rennstrecke und Stunt-Park sind dabei. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben

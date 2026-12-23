@@ -16,7 +16,7 @@ var ride_ticks := 0
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := preload("res://tests/test_args.gd").own()
 	if args.size() > 0:
 		out_dir = args[0]
 		DirAccess.make_dir_recursive_absolute(out_dir)

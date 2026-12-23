@@ -43,7 +43,8 @@ func _process(_d: float) -> bool:
 			if moved[c] < 10.0:
 				still += 1
 		print("STILL ", still, " von ", counted, " fahrenden (", resting, " ruhen außer Sicht)")
-		var ok := still <= 2 and counted >= 3 and resting >= 10
+		# Auf der kleinen Karte fährt nur halb so viel Verkehr
+		var ok := still <= 2 and counted >= (1 if Gfx.small_map else 3) and resting >= 10
 		print("FEHLER: ", "keine" if ok else ("zu viele stehen" if still > 2 else "zu wenige fahren"))
 		quit()
 	return false

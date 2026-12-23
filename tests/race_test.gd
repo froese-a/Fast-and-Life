@@ -25,7 +25,7 @@ func _initialize() -> void:
 func _physics_process(delta: float) -> bool:
 	frame += 1
 	if frame == 5:
-		var args := OS.get_cmdline_user_args()
+		var args := preload("res://tests/test_args.gd").own()
 		if args.size() > 0:
 			main.save.owned.append(args[0])
 			main._on_select(args[0])

@@ -109,6 +109,33 @@ func _physics_process(_delta: float) -> bool:
 				main.world_map.zoom_at(main.world_map._to_screen(Vector2(spot.x, spot.z)), 3.0)
 		270:
 			_shot("karte")
+			if main.world_map:
+				main._close_map()
+			# Geklautes Auto vom selben Modell wie das eigene
+			main._enter_own_car()
+			var c := Car.new()
+			c.model_id = main.save.current
+			c.is_player = false
+			c.roads = main
+			c.paint_override = Color(0.9, 0.9, 0.2)
+			main.add_child(c)
+			c.place_at(main.car.global_position + Vector3(0, 0, 8), Vector3.FORWARD)
+			c.freeze = true
+			crime.parked.append(c)
+			crime.steal(c, true)
+			own = _paint_now()
+			crime.set_wanted(2)
+			_drive_in()
+		390:
+			_shot("geklaut")
+			_check(crime.stolen_car == main.car, "geklautes Auto verloren")
+			_check(_paint_now() != own, "kein neuer Lack mit geklautem Auto")
+			_check(crime.wanted == 0, "Polizei jagt das umlackierte geklaute Auto")
+			_check(crime.own_car.disguise.a == 0.0 and main._disguises.is_empty(), "eigenes Auto hat den Tarnlack abbekommen")
+			_check(main.nav.has_target, "keine Route zum Hehler")
+			main._open_start_menu()
+			_check(_paint_now() == own, "geklautes Auto: alter Lack beim Pausieren nicht zurück")
+			main._start_normal(false)
 			print("FEHLER: ", "keine" if fails.is_empty() else ", ".join(fails))
 			return true
 	return false

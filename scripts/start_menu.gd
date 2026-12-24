@@ -6,6 +6,7 @@ extends CanvasLayer
 signal play
 signal play_with_help
 signal play_practice
+signal choose_map
 
 static var force := false     ## Tests: Menü trotzdem zeigen
 
@@ -17,6 +18,7 @@ var _orbit_t := 0.0
 var profile_card: ProfileCard
 var admin_button: Button
 var message_button: Button
+var map_button: Button
 var _admin_check_t := 0.0
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
@@ -60,10 +62,10 @@ func _ready() -> void:
 	profile_card = ProfileCard.new()
 	profile_card.save = save
 	add_child(profile_card)
-	# Nur für den Admin: Knopf unter dem Profil, das Fenster dazu ist web/admin.js
+	# Nur für den Admin: Knopf rechts neben dem Profil, das Fenster dazu ist web/admin.js
 	admin_button = Button.new()
 	admin_button.text = "Admin"
-	admin_button.position = Vector2(28, 14 + ProfileCard.PICTURE + 16 + 10)
+	admin_button.position = Vector2(28 + 400 + 12, 14 + (ProfileCard.PICTURE + 16 - 48) / 2)
 	admin_button.custom_minimum_size = Vector2(130, 48)
 	admin_button.add_theme_font_size_override("font_size", 20)
 	admin_button.visible = false
@@ -116,6 +118,10 @@ func _ready() -> void:
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb2.visible = Gfx.has_city      # StVO gilt nur in der Stadt
 	row.add_child(sb2)
+	# Zurück zur Startseite (web/index.html), die gibt es nur im Browser
+	map_button = _button("Karte wählen", func(): choose_map.emit(), 24)
+	map_button.visible = SaveGame.konto() != null
+	_main_box.add_child(map_button)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
 	_main_box.add_child(row2)

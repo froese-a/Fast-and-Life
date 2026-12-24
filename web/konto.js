@@ -768,6 +768,30 @@
   var hoerer = [];
   function melde() { hoerer.forEach(function (f) { f(); }); }
 
+  // ------------------------------------------------------------ Kartenauswahl
+
+  // Zurück zur Startseite. verlust: was dabei verloren geht, dann wird vorher gefragt.
+  var wechselt = false;
+  async function zurKartenwahl(verlust) {
+    if (wechselt) return;
+    wechselt = true;
+    if (verlust && await frage("Andere Karte wählen?", verlust, ["Karte wählen", "Zurück"]) !== 0) { wechselt = false; return; }
+    try { await mitFrist(allesGespeichert(), 3000); } catch (e) { console.warn("Konto:", e.message); }
+    wechselt = false;     // Zurück-Taste im Browser kann diese Seite unverändert wieder zeigen
+    location.href = basis || "./";
+  }
+
+  // Wartet, bis der letzte Spielstand wirklich im Konto oder im Browser liegt
+  async function allesGespeichert() {
+    if (modus === "konto") {
+      await hochladen();      // vielleicht noch ein älterer Upload
+      return hochladen();
+    }
+    // Godot schreibt erst kurz nach dem Speichern in die IndexedDB
+    for (var i = 0; gastText && i < 30 && await liesGastDatei() !== gastText; i++)
+      await new Promise(function (ok) { setTimeout(ok, 100); });
+  }
+
   // ------------------------------------------------------------ Schnittstelle
 
   window.Konto = {
@@ -836,6 +860,7 @@
       gesperrt = true;
       frage(titel, text, ["Weiter"]).then(function () { return hochladen(); }).catch(function () {}).then(function () { location.reload(); });
     },
+    zurKartenwahl: zurKartenwahl,
     oeffnen: oeffneProfil,
     beiProfil: function (f) { profilRueckruf = f; }
   };

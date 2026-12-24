@@ -79,6 +79,9 @@ await rein(M,name,'falsch1');await M.getByText('ist falsch').waitFor();ok(await 
 await rein(M,name.toLowerCase(),'geheim1');await M.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await M.waitForTimeout(800);
 await M.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(M)).includes('4321'),'zweites Gerät mit Passwort: derselbe Stand');
 await save(M,S(5555));await flush(M);await start(M);ok((await load(M)).includes('5555'),'bleibt nach Neuladen angemeldet');
+// Karte wählen im Pausemenü: erst hochladen, dann zur Startseite
+await save(M,S(6666));await M.evaluate(()=>{Konto.zurKartenwahl('')});await M.waitForURL(B);
+await start(N);ok((await load(N)).includes('6666'),'Karte wählen speichert vorher im Konto');
 if(process.argv[2]){const h=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});const p=await h.newPage();await start(p);await p.evaluate(()=>Konto.oeffneKonto());await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/anmelden.png'});
   await p.setViewportSize({width:960,height:540});await p.locator('.fenster .ende button').click();await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/profil.png',fullPage:true})}
 // fremder Nutzer

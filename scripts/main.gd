@@ -1382,6 +1382,7 @@ func _open_start_menu() -> void:
 	start_menu.play.connect(_start_normal.bind(false))
 	start_menu.play_with_help.connect(_start_normal.bind(true))
 	start_menu.play_practice.connect(_start_practice)
+	start_menu.choose_map.connect(_choose_map)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	start_menu.set_headlight_callback(func():
@@ -1456,6 +1457,25 @@ func _start_normal(show_help: bool) -> void:
 		save.save_game()
 	_close_start_menu(show_help)
 	_apply_time()
+
+
+## Zur Startseite mit der Kartenauswahl: erst speichern, dann wechselt web/konto.js die Seite
+func _choose_map() -> void:
+	GameSettings.save_settings()
+	save.save_game()
+	var k := SaveGame.konto()
+	if k != null:
+		k.zurKartenwahl(_lost_on_map_change())
+
+
+## Was nicht im Spielstand steht und beim Kartenwechsel verloren geht (leer = nichts)
+func _lost_on_map_change() -> String:
+	var lost: Array[String] = []
+	if missions and not missions.active.is_empty():
+		lost.append("Dein laufender Auftrag wird abgebrochen.")
+	if crime.own_car != null:
+		lost.append("Das geklaute Auto ist dann weg.")
+	return " ".join(lost)
 
 
 ## Gewählte Tageszeit: Licht und Himmel, nachts Scheinwerfer an

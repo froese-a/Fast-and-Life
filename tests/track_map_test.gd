@@ -42,7 +42,7 @@ func _process(_d: float) -> bool:
 			_check(main.airport == null and main.harbor == null and main.hangar == null and main.fleet == null and main.boats == null, "Flughafen oder Hafen da")
 			var kinds: Array = main.markers.map(func(m): return m.kind)
 			kinds.sort()
-			_check(kinds == ["garage", "home", "race"], "Orte auf der Karte: %s" % [kinds])
+			_check(kinds == ["bank", "garage", "home", "race"], "Orte auf der Karte: %s" % [kinds])
 			_check(main.nitros.bottles.is_empty(), "Nitro-Flaschen: %d" % main.nitros.bottles.size())
 			_check(RacePark.PIT.has_point(Vector2(main.car.global_position.x, main.car.global_position.z)), "Start nicht in der Boxengasse")
 			# Strecke und Boxengasse sind eben, außen herum Hügel, nirgends Wasser

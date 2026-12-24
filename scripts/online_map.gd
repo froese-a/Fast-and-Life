@@ -173,6 +173,7 @@ func _build_race_site() -> void:
 	sb.floor_rect(Rect2(ONLINE_PIT.position.x + 8, ONLINE_FRONT + 5.0, ONLINE_PIT.size.x - 16, 0.3), 0.045, Color(0.95, 0.95, 0.9))
 	_build_box(sb, "Deine Garage", "home", -50.0, Color(1.0, 0.8, 0.3), ONLINE_FRONT)
 	_build_box(sb, "Turbo Garage (Tuning)", "garage", 52.0, Color(1.0, 0.45, 0.2), ONLINE_FRONT)
+	_build_bank(sb, 1.0, ONLINE_FRONT)
 	for st: Rect2 in ONLINE_STANDS:
 		_build_stand(sb, st)
 	sb.commit(self)

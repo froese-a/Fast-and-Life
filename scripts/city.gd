@@ -127,6 +127,8 @@ func _ready() -> void:
 	_build_frontage()
 	_assign_landmarks()
 	_limit_casinos(2 if Gfx.small_map else 8)
+	if Gfx.has_track:
+		_build_track_bank()
 	_flush_buildings()
 	_build_palms()
 	_build_traffic_lights()
@@ -199,6 +201,8 @@ func is_on_road(p: Vector3) -> bool:
 	if area().has_point(v) and Terrain.height(p.x, p.z) > -0.25:
 		return true
 	if in_stunt_park(v):
+		return true
+	if Gfx.has_track and TRACK_BANK.has_point(v):
 		return true
 	return road_dist(v) <= ROAD_W * 0.5 + SIDEWALK
 
@@ -2190,3 +2194,57 @@ func _update_fallen_lights(delta: float) -> void:
 		body.transform = home
 		l.down = false
 		_update_light_visuals()
+
+
+# ---------------------------------------------------------------- Boxen und Bank an den Rennstrecken
+
+const BOX_SIZE := Vector2(26, 18)
+const SHUTTER := Color(0.32, 0.34, 0.38)
+const BANK_COLOR := Color(0.3, 0.75, 1.0)
+## Vorplatz der Bank an der Rennstrecke der großen Karte (x, z), zwischen Start und Zubringer
+const TRACK_BANK := Rect2(8, -199, 40, 45)
+const TRACK_BANK_FRONT := -178.0
+
+
+## Filiale der Vegas Bank gegenüber der Rennstrecke, die in der Stadt gibt es weiterhin
+func _build_track_bank() -> void:
+	var sb := SiteBuilder.new()
+	# Der Vorplatz reicht bis unter den Rand der Strecke
+	sb.floor_rect(TRACK_BANK, 0.02, Color(0.34, 0.34, 0.36))
+	_build_bank(sb, TRACK_BANK.get_center().x, TRACK_BANK_FRONT)
+	sb.commit(self)
+
+
+## Box mit drei Rolltoren, Dach und Leuchtband
+func _build_box(sb: SiteBuilder, bname: String, kind: String, x: float, col: Color, front: float) -> void:
+	_build_box_shell(sb, bname, kind, x, col, front)
+	for k in 3:
+		var gx := x + (k - 1) * 8.2
+		sb.box(Vector3(gx, 0, front), Vector3(6.8, 4.2, 0.16), SHUTTER)
+		for r in range(1, 6):
+			sb.box(Vector3(gx, r * 0.7, front + 0.06), Vector3(6.8, 0.06, 0.12), SHUTTER.darkened(0.35))
+
+
+## Bankfiliale: gleiche Halle, vorn Glas zwischen hellen Säulen
+func _build_bank(sb: SiteBuilder, x: float, front: float) -> void:
+	_build_box_shell(sb, "Vegas Bank (Sparkonto)", "bank", x, BANK_COLOR, front)
+	sb.box(Vector3(x, 0.3, front), Vector3(BOX_SIZE.x - 2.0, 4.1, 0.16), Color(0.16, 0.26, 0.36), false, 0.0, "glass")
+	for k in 6:
+		sb.cyl(Vector3(x + (k - 2.5) * 4.8, 0, front + 0.6), 0.5, 0.42, 4.7, Color(0.95, 0.93, 0.87), true)
+	# Tür in der Mitte
+	sb.box(Vector3(x, 0, front + 0.06), Vector3(3.0, 3.2, 0.16), Color(0.75, 0.6, 0.25))
+	sb.box(Vector3(x, 0, front + 0.12), Vector3(2.6, 3.0, 0.16), Color(0.1, 0.16, 0.22), false, 0.0, "glass")
+
+
+## Halle mit Dach, Leuchtband und Schild, dazu der Eintrag für Karte und Lichtsäule
+func _build_box_shell(sb: SiteBuilder, bname: String, kind: String, x: float, col: Color, front: float) -> void:
+	var c := Vector3(x, 0, front - BOX_SIZE.y * 0.5)
+	sb.box(c, Vector3(BOX_SIZE.x, 5.4, BOX_SIZE.y), Color(0.86, 0.86, 0.88), true)
+	sb.box(c + Vector3(0, 5.4, 0.8), Vector3(BOX_SIZE.x + 1.2, 0.5, BOX_SIZE.y + 2.8), Color(0.22, 0.23, 0.27))
+	sb.box(Vector3(x, 4.75, front + 0.05), Vector3(BOX_SIZE.x, 0.3, 0.2), col, false, 0.0, "light")
+	# Schild auf dem Dach
+	sb.box(Vector3(x, 5.9, front + 1.0), Vector3(15, 2.2, 0.3), Color(0.08, 0.08, 0.11))
+	sb.label(bname.get_slice(" (", 0).to_upper(), Vector3(x, 7.0, front + 1.18), 0.0, 72, col)
+	buildings.append({"name": bname, "kind": kind, "color": col, "model": "", "rot": 0.0, "height": 5.9,
+		"rect": Rect2(c.x - BOX_SIZE.x * 0.5, c.z - BOX_SIZE.y * 0.5, BOX_SIZE.x, BOX_SIZE.y),
+		"spot": Vector2(x, front + 4.0)})

@@ -1,7 +1,7 @@
 class_name RacePark
 extends City
 ## Karte "Nur Rennstrecke": statt der Stadt gibt es nur eine Boxengasse an der Start-Ziel-Geraden
-## mit deiner Garage und der Turbo Garage, dazu eine Tribüne. Es gibt keine Straßen, keinen
+## mit deiner Garage, der Turbo Garage und der Vegas Bank, dazu eine Tribüne. Es gibt keine Straßen, keinen
 ## Verkehr und keine Polizei. Alles, was sonst eine Straße sucht, bekommt hier die Boxengasse
 ## oder die Strecke.
 
@@ -14,8 +14,6 @@ const BOXES := [
 	["Deine Garage", "home", -36.0, Color(1.0, 0.8, 0.3)],
 	["Turbo Garage (Tuning)", "garage", 12.0, Color(1.0, 0.45, 0.2)],
 ]
-const BOX_SIZE := Vector2(26, 18)
-const SHUTTER := Color(0.32, 0.34, 0.38)
 
 var track: Track
 
@@ -80,28 +78,10 @@ func _build_pit() -> void:
 	# Linie zwischen Boxengasse und Stellplätzen
 	sb.floor_rect(Rect2(PIT.position.x + 8, PIT_FRONT + 4.0, PIT.size.x - 16, 0.3), 0.045, Color(0.95, 0.95, 0.9))
 	for b in BOXES:
-		_build_box(sb, b[0], b[1], b[2], b[3])
+		_build_box(sb, b[0], b[1], b[2], b[3], PIT_FRONT)
+	_build_bank(sb, 48.0, PIT_FRONT)
 	_build_stand(sb)
 	sb.commit(self)
-
-
-## Box mit drei Rolltoren, Dach und Leuchtband
-func _build_box(sb: SiteBuilder, bname: String, kind: String, x: float, col: Color, front := PIT_FRONT) -> void:
-	var c := Vector3(x, 0, front - BOX_SIZE.y * 0.5)
-	sb.box(c, Vector3(BOX_SIZE.x, 5.4, BOX_SIZE.y), Color(0.86, 0.86, 0.88), true)
-	sb.box(c + Vector3(0, 5.4, 0.8), Vector3(BOX_SIZE.x + 1.2, 0.5, BOX_SIZE.y + 2.8), Color(0.22, 0.23, 0.27))
-	sb.box(Vector3(x, 4.75, front + 0.05), Vector3(BOX_SIZE.x, 0.3, 0.2), col, false, 0.0, "light")
-	for k in 3:
-		var gx := x + (k - 1) * 8.2
-		sb.box(Vector3(gx, 0, front), Vector3(6.8, 4.2, 0.16), SHUTTER)
-		for r in range(1, 6):
-			sb.box(Vector3(gx, r * 0.7, front + 0.06), Vector3(6.8, 0.06, 0.12), SHUTTER.darkened(0.35))
-	# Schild auf dem Dach
-	sb.box(Vector3(x, 5.9, front + 1.0), Vector3(15, 2.2, 0.3), Color(0.08, 0.08, 0.11))
-	sb.label(bname.get_slice(" (", 0).to_upper(), Vector3(x, 7.0, front + 1.18), 0.0, 72, col)
-	buildings.append({"name": bname, "kind": kind, "color": col, "model": "", "rot": 0.0, "height": 5.9,
-		"rect": Rect2(c.x - BOX_SIZE.x * 0.5, c.z - BOX_SIZE.y * 0.5, BOX_SIZE.x, BOX_SIZE.y),
-		"spot": Vector2(x, front + 4.0)})
 
 
 ## Tribüne gegenüber der Boxengasse, bunte Sitzreihen

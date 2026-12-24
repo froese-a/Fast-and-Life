@@ -22,17 +22,17 @@ body {
 header, main { width: 100%; max-width: min(1280px, 170vh); margin: 0 auto; }
 h1 { margin: 0; color: var(--pink); font-size: clamp(28px, 6vh, 56px); line-height: 1.05; font-weight: 800; text-transform: uppercase; }
 header p { margin: 6px 0 0; color: var(--soft); }
-header { position: relative; }
 #konten { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-#konto, #admin {
+#konten button {
   min-height: 48px; padding: 0 18px; font: inherit; font-weight: 600; cursor: pointer;
   color: var(--text); background: #1a1529; border: 2px solid #3b3158; border-radius: 10px;
 }
-#konto:hover, #admin:hover { border-color: var(--pink); }
-#konto:focus-visible, #admin:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-#admin { border-color: var(--gold); }
-#konto[hidden], #admin[hidden] { display: none; }
-@media (min-width: 720px) { #konten { position: absolute; right: 0; top: 0; margin: 0; } header { padding-right: 360px; } }
+#konten button:hover { border-color: var(--pink); }
+#konten button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+#konten #admin { border-color: var(--gold); }
+#konten button[hidden] { display: none; }
+#konto { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 900px) { header { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; } #konten { flex: none; flex-wrap: nowrap; margin: 0; } }
 main { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(14px, 2.4vw, 28px); }
 .wahl {
   display: flex; flex-direction: column; overflow: hidden;
@@ -65,11 +65,14 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 </head>
 <body>
 <header>
-  <h1>Fast and Life</h1>
-  <p>Welche Version möchtest du spielen? Dein Spielstand ist in allen derselbe.</p>
+  <div>
+    <h1>Fast and Life</h1>
+    <p>Welche Version möchtest du spielen? Dein Spielstand ist in allen derselbe.</p>
+  </div>
   <div id="konten">
     <button id="admin" type="button" hidden>Admin</button>
     <button id="konto" type="button" hidden>Anmelden</button>
+    <button id="abmelden" type="button" hidden>Abmelden</button>
   </div>
 </header>
 <main>
@@ -111,9 +114,12 @@ if (window.Konto && Konto.verfuegbar) {
   var adminKnopf = document.getElementById("admin");
   knopf.onclick = Konto.oeffneKonto;
   adminKnopf.onclick = Konto.oeffneAdmin;
+  var abmeldeKnopf = document.getElementById("abmelden");
+  abmeldeKnopf.onclick = Konto.abmelden;
   Konto.startseite(function () {
     knopf.textContent = Konto.angemeldet() ? "Konto: " + Konto.angemeldet() : "Anmelden";
     knopf.hidden = false;
+    abmeldeKnopf.hidden = !Konto.angemeldet();
     // Nur der Admin sieht seinen Knopf. ?admin zeigt ihn auch vorher, zum Einrichten.
     adminKnopf.textContent = Konto.adminText();
     adminKnopf.hidden = !Konto.istAdmin() && !(Konto.angemeldet() && new URLSearchParams(location.search).has("admin"));

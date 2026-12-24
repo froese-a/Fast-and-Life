@@ -2,6 +2,7 @@ class_name Crime
 extends Node3D
 ## Autodiebstahl, Polizei und Hehler.
 ## - Geparkte Autos in der Stadt lassen sich knacken (Minispiel).
+## - Klauen geht auch mit Fahndung; in ein abgestelltes geklautes Auto steigt man ohne Knacken ein.
 ## - Teure Autos haben eine Alarmanlage, manchmal sieht ein Zeuge zu: Fahndung!
 ## - Fahndungsstufe 1 bis 5: mehr Streifenwagen, je länger die Flucht dauert, jede Stufe ein Wagen mehr.
 ## - Abhängen: eine Weile außer Reichweite bleiben. Erwischt: Auto weg, Strafe.
@@ -24,6 +25,7 @@ var cops: Array = []            # Streifenwagen
 const MAX_STARS := 5
 var wanted := 0                 # Fahndungsstufe 0..5
 var stolen_car: Car             # aktuell gefahrenes geklautes Auto
+var thefts := 0                 # so oft geklaut (Wiedereinsteigen zählt nicht)
 var own_car: Car                # eigenes Auto, steht solange geparkt
 
 ## Polizeiaufmerksamkeit 0..1: bei 1 gibt es einen Stern mehr. Sinkt, wenn du eine Weile brav bist.
@@ -186,8 +188,21 @@ static func car_value(id: String) -> int:
 	return int(CarData.get_model(id).price * 0.5)
 
 
-## Diebstahl gelungen: in das geklaute Auto wechseln
+## Schon einmal geklaut und nur abgestellt: steht offen, kein Knacken und kein Alarm
+static func is_hot(c: Car) -> bool:
+	return c.has_meta("hot")
+
+
+## Diebstahl gelungen (oder zurück in ein schon geklautes Auto): in das Auto wechseln.
+## Eine laufende Fahndung bleibt dabei mindestens so hoch, wie sie ist.
 func steal(target: Car, alarm_triggered: bool) -> void:
+	# Direkt aus einem geklauten Auto ins nächste: das alte bleibt stehen
+	if stolen_car != null:
+		main._abandon_stolen()
+	var again := is_hot(target)
+	target.set_meta("hot", true)
+	# Sonst würde es nach dem Abstellen als altes Unfallauto weggeräumt
+	target.remove_meta("bumped")
 	parked.erase(target)
 	target.visible = true
 	target.set_simple(false)
@@ -196,12 +211,14 @@ func steal(target: Car, alarm_triggered: bool) -> void:
 	stolen_car = target
 	main.switch_to_stolen(target)
 	var m := CarData.get_model(target.model_id)
-	var alarm: bool = alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35 * _police_factor()
+	var alarm: bool = not again and (alarm_triggered or m.rarity >= 2 or _rng.randf() < 0.35 * _police_factor())
 	if alarm:
-		set_wanted(1)
-	else:
+		set_wanted(maxi(wanted, 1))
+	elif wanted == 0:
 		route_to_fence()
-	_spawn_parked()
+	if not again:
+		thefts += 1
+		_spawn_parked()
 
 
 ## Navi zum Hehler starten (geklautes Auto, keine Fahndung)

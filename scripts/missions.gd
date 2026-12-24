@@ -164,6 +164,7 @@ var _air := 0.0
 var _prev_wanted := 0
 var _prev_busts := 0
 var _prev_stolen: Car
+var _prev_thefts := 0
 var _stolen_rarity := 0
 var _prev_cars_stolen := 0
 var _prev_laps := 0
@@ -825,9 +826,11 @@ func _track(delta: float) -> void:
 			_fail()
 	_prev_wanted = crime.wanted
 	if crime.stolen_car != null and crime.stolen_car != _prev_stolen:
-		_add("steal", 1)
+		if crime.thefts != _prev_thefts:
+			_add("steal", 1)
 		_stolen_rarity = int(CarData.get_model(crime.stolen_car.model_id).rarity)
 	_prev_stolen = crime.stolen_car
+	_prev_thefts = crime.thefts
 	if save.cars_stolen > _prev_cars_stolen:
 		_add("fence", save.cars_stolen - _prev_cars_stolen)
 		_prev_cars_stolen = save.cars_stolen

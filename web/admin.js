@@ -137,7 +137,7 @@
 
   window.AdminBereich = function (k) {
     var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [], statistik: [] };
-    var spieler = [], post = [], alteRegeln = false, nurMitKonto = false, offen = null, suche = "";
+    var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, nurMitKonto = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
     w.appendChild(stil);
@@ -186,15 +186,18 @@
     }
 
     async function lade() {
-      alteRegeln = false;
+      alteRegeln = ohneSchalter = ohneLoeschen = false;
       var d = await Promise.all([alle("spielstaende"), alle("auftraege"), alle("post").catch(function (e) {
         if (e.status !== 403) throw e;
         alteRegeln = true;       // in der Konsole stehen noch Regeln ohne Nachrichten
         return [];
       }), k.anfrage("/einstellungen/spiel").catch(function (e) {
-        if (e.status === 403) alteRegeln = true;
+        if (e.status === 403) alteRegeln = ohneSchalter = true;
         else if (e.status !== 404) throw e;      // 404: noch nie etwas eingestellt
         return {};
+      }), k.anfrage("/geloescht/" + k.uid).catch(function (e) {
+        if (e.status === 403) alteRegeln = ohneLoeschen = true;
+        else if (e.status !== 404) throw e;
       })]);
       nurMitKonto = (((d[3].fields || {}).nurMitKonto) || {}).booleanValue === true;
       spieler = d[0].map(function (x) {
@@ -256,6 +259,15 @@
       return /^\d+$/.test(t) && +t >= min && +t <= max ? +t : null;
     }
 
+    // Spielstand, Nachrichten und wartende Änderungen löschen. Die Markierung in geloescht/ meldet das
+    // Konto auf allen Geräten ab und verhindert, dass ein laufendes Spiel den Stand wieder hochlädt.
+    function loescheKonto(p) {
+      var weg = ["spielstaende/" + p.uid].concat(p.wartet.map(function (x) { return "auftraege/" + x.id; }),
+        post.filter(function (n) { return n.uid === p.uid; }).map(function (n) { return "post/" + n.id; }));
+      return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/geloescht/" + p.uid, fields: {} } }].concat(
+        weg.map(function (d) { return { delete: k.dokumente + "/" + d }; })) });
+    }
+
     // ---------------------------------------------------------- Nachrichten von Spielern
 
     // liste: diese Nachrichten zeigen. mitName: Name und "Antworten" dazu (in der Spielerliste)
@@ -304,7 +316,7 @@
         alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Der Admin-Bereich kann etwas Neues. Dafür fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
         post.length ? el("h3", "Nachrichten an dich (" + post.length + ")") : null].concat(zeigePost(post, true), [
         post.length ? el("h3", "Alle Spieler") : null,
-        feld, liste, alteRegeln ? null : el("h3", "Spielen ohne Konto"), alteRegeln ? null : el("div.zeile", "", {}, [
+        feld, liste, ohneSchalter ? null : el("h3", "Spielen ohne Konto"), ohneSchalter ? null : el("div.zeile", "", {}, [
           el("span", nurMitKonto ? "Gesperrt" : "Erlaubt", {}, [el("small", nurMitKonto ? "Nur wer angemeldet ist, kann spielen." : "Jeder kann spielen, auch ohne Anmeldung.")]),
           knopf(nurMitKonto ? "Wieder erlauben" : "Sperren", async function () {
             var an = !nurMitKonto;
@@ -404,6 +416,11 @@
           }),
           knopf("Ganzen Spielstand zurücksetzen", async function () {
             if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
+          }, ".rot")]),
+        p.uid === k.uid ? null : el("h3", "Konto löschen"), p.uid === k.uid ? null : el("div.reihe", "", {}, [
+          knopf("Konto löschen", async function () {
+            if (ohneLoeschen) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
+            if (await sicher("Konto von " + p.name + " löschen?", "Geld, Autos und Nachrichten sind sofort weg, und das Konto wird abgemeldet. Das lässt sich nicht rückgängig machen.", "Konto löschen")) tu(function () { return loescheKonto(p); }, "Das Konto von " + p.name + " ist gelöscht.");
           }, ".rot")])]));
       if (antworten) { text.scrollIntoView({ block: "center" }); text.focus(); }
     }
@@ -426,9 +443,10 @@
         }, ".haupt"), knopf("Fertig, prüfen", async function () {
           melde("Einen Moment …");
           var da = await k.pruefeAdmin();
-          // Beides steht nur in der neuesten Fassung der Regeln
+          // Das alles steht nur in der neuesten Fassung der Regeln
           if (da) await k.anfrage("/post?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/einstellungen/spiel").catch(function (e) { if (e.status === 403) da = false; });
+          if (da) await k.anfrage("/geloescht/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
           if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }

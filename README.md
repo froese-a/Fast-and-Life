@@ -120,7 +120,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
 
 **Statistik (neu):**
-- Knopf **Statistik** im Startmenü: Gesamtspielzeit, gespielte Tage, wie oft dich die Polizei geschnappt hat, abgehängt, geklaute Autos, Strafen, gefahrene Kilometer, höchstes Tempo, Totalschäden, Sprünge, Rennen, Aufträge und mehr. Menü und Pause zählen nicht als Spielzeit.
+- Knopf **Statistik** im Startmenü: heute gespielt (nur der aktuelle Tag, frühere werden nicht aufgehoben), Gesamtspielzeit, gespielte Tage, wie oft dich die Polizei geschnappt hat, abgehängt, geklaute Autos, Strafen, gefahrene Kilometer, höchstes Tempo, Totalschäden, Sprünge, Rennen, Aufträge und mehr. Menü und Pause zählen nicht als Spielzeit.
 - Der Admin sieht dieselben Werte bei jedem Spieler mit Konto, die Spielzeit steht schon in der Liste.
 - Technik: Die Werte stehen in `scripts/stats.gd` (`Stats.LIST`) und liegen im Spielstand (`save.stats`). Ein neuer Wert in der Liste erscheint in beiden Fenstern, gezählt wird er mit `Stats.add` oder `Stats.EVENTS`.
 

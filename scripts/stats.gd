@@ -5,6 +5,7 @@ extends RefCounted
 
 ## Gruppe, Wert, Beschriftung, Art. tools/build_admin_data.py liest diese Liste für den Admin-Bereich.
 const LIST := [
+	["Spielzeit", "time_today", "Heute gespielt", "zeit"],
 	["Spielzeit", "time", "Gesamtspielzeit", "zeit"],
 	["Spielzeit", "days", "Tage gespielt", "zahl"],
 	["Polizei", "busts", "Von der Polizei geschnappt", "zahl"],
@@ -70,20 +71,24 @@ static func best(save: SaveGame, id: String, v: float) -> void:
 ## Gespielte Zeit. Das Startmenü und die Pause zählen nicht.
 static func play(save: SaveGame, delta: float) -> void:
 	var s := data(save)
-	var before := float(s.get("time", 0.0))
+	var day := _today()
+	if s.get("last_day", "") != day:
+		s["last_day"] = day
+		s["days"] = int(s.get("days", 0)) + 1
+		s["time_today"] = 0.0
 	# Nach einem Tabwechsel im Browser kann ein einzelner Schritt sehr lang sein
-	s["time"] = before + minf(delta, 1.0)
-	if not s.has("last_day") or int(before / 60.0) != int(s.time / 60.0):
-		var day := _today()
-		if s.get("last_day", "") != day:
-			s["last_day"] = day
-			s["days"] = int(s.get("days", 0)) + 1
+	var step := minf(delta, 1.0)
+	s["time"] = float(s.get("time", 0.0)) + step
+	# Gehört zu last_day, frühere Tage werden nicht aufgehoben
+	s["time_today"] = float(s.get("time_today", 0.0)) + step
 
 
 ## Vor dem Speichern und Anzeigen: Werte übernehmen, die woanders im Spielstand gezählt werden
 static func sync(save: SaveGame) -> Dictionary:
 	var s := data(save)
 	s["wins"] = save.races_won
+	if s.get("last_day", "") != _today():
+		s["time_today"] = 0.0      # heute noch nicht gespielt
 	s["fence"] = save.cars_stolen
 	s["fines"] = save.fines_total + int(s.get("bust_fines", 0))
 	s["best_lap"] = save.best_lap

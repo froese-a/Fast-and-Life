@@ -133,6 +133,11 @@
     if (art === "runde") return v <= 0 ? "noch keine" : Math.floor(cs / 6000) + ":" + zwei(Math.floor(cs / 100) % 60) + "," + zwei(cs % 100);
     return zahl(Math.floor(v));
   }
+  // Heute gespielt (Sekunden). time_today gehört zum letzten Spieltag (Stats.play), der kann länger her sein.
+  function heute(st) {
+    var d = new Date(), tag = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return st.last_day === tag ? Number(st.time_today) || 0 : 0;
+  }
   function plural(n, eins, viele) { return n === 1 ? "1 " + eins : zahl(n) + " " + viele; }
 
   window.AdminBereich = function (k) {
@@ -300,6 +305,7 @@
           liste.appendChild(el("button.spieler", "", { type: "button", onclick: function () { offen = p.uid; zeigeSpieler(p.uid); } }, [bild(p.stand),
             el("span", p.name + (p.uid === k.uid ? " (du)" : ""), {}, [
               el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos") + (p.stand.statistik.since ? "  ·  Spielzeit: " + statText(p.stand.statistik.time, "zeit") : "")),
+              p.stand.statistik.since ? el("small", "Heute gespielt: " + statText(heute(p.stand.statistik), "zeit")) : null,
               el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
               p.wartet.length ? el("small.wartet", plural(p.wartet.length, "Änderung wartet", "Änderungen warten")) : null])]));
         });
@@ -384,7 +390,8 @@
       wahl.setAttribute("aria-label", "Auto zum Schenken");
       var seit = String(s.statistik.since || "").split("-").reverse().join(".");
       var statistik = seit ? el("dl.werte", "", {}, auto.statistik.map(function (z) {
-        return el("div", "", {}, [el("dt", z[2]), el("dd", statText(s.statistik[z[1]], z[3]))]);
+        var wert = z[1] === "time_today" ? heute(s.statistik) : s.statistik[z[1]];
+        return el("div", "", {}, [el("dt", z[2]), el("dd", statText(wert, z[3]))]);
       })) : null;
       var text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
       text.setAttribute("aria-label", "Nachricht an " + p.name);

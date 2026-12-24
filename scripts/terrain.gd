@@ -255,7 +255,8 @@ static func is_site(x: float, z: float, margin := 0.0) -> bool:
 		return OnlineMap.is_built(p, margin) if Gfx.online != "" else RacePark.is_built(p, margin)
 	return (Gfx.has_airport and FLAT[FLAT_AIRPORT].grow(margin).has_point(p)) \
 		or (Gfx.has_harbor and FLAT[FLAT_HARBOR].grow(margin).has_point(p)) \
-		or FLAT[FLAT_STUNT].grow(margin).has_point(p)
+		or FLAT[FLAT_STUNT].grow(margin).has_point(p) \
+		or (Gfx.has_track and City.TRACK_BANK.grow(margin).has_point(p))
 
 
 static func in_pit(x: float, z: float) -> bool:

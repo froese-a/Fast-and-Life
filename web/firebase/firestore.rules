@@ -37,6 +37,11 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 500;
       allow delete: if admin();
     }
+    // Einstellungen für alle Spieler, z. B. ob man zum Spielen angemeldet sein muss
+    match /einstellungen/{id} {
+      allow get: if true;
+      allow create, update: if admin();
+    }
     // Daran erkennt die Webseite, ob sie den Admin-Knopf zeigen soll
     match /admin/{id} {
       allow get: if admin();

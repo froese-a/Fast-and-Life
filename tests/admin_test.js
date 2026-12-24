@@ -107,12 +107,41 @@ await start(P);ok(true,'Angemeldete spielen wie immer');
 const ohne=await dev('ohne','Ohne');await ohne.goto(B+'mini.html');await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();
 await ohne.route('**/einstellungen/**',r=>r.abort());await ohne.reload();await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();ok(true,'ohne Netz gilt die letzte Einstellung');await ohne.unroute('**/einstellungen/**');
 await A.getByRole('button',{name:'Wieder erlauben'}).click();await A.getByText('Jeder kann spielen').waitFor();await start(ohne);ok(await lade(ohne)==='datei','wieder erlaubt: ohne Konto geht es');
+// Konto löschen
+await regeln(text.replace('match /geloescht/','match /altgeloescht/'));
+const L=await spieler('l','Leo',4242);await L.waitForTimeout(1800);const lUid=await L.evaluate(()=>firebase.auth().currentUser.uid);
+await schreibe(L,'Tschüss');await L.getByRole('button',{name:'OK'}).click();
+const oeffne=async n=>{await A.goto(B);await A.locator('#admin').click();await A.locator('.spieler',{hasText:n}).click()};
+await oeffne('Leo');await A.getByRole('button',{name:'Konto löschen'}).click();await A.getByText('Dafür fehlen noch neue Regeln').waitFor();ok(true,'alte Regeln: Löschen wird erklärt');
+await A.getByRole('button',{name:'Zurück',exact:true}).click();ok(await A.getByRole('button',{name:'Regeln erneuern'}).isVisible()&&await A.getByRole('button',{name:'Sperren'}).isVisible(),'alte Regeln: Rest geht weiter');
+await regeln(text);await oeffne('(du)');ok(await A.getByRole('button',{name:'Konto löschen'}).count()===0,'eigenes Konto nicht löschbar');
+await oeffne('Leo');await A.getByRole('button',{name:'Konto löschen'}).click();await bild(A,'loeschen');await A.getByRole('button',{name:'Abbrechen'}).click();ok(await A.getByText('Autos (3)').isVisible(),'Löschen abgebrochen');
+// Zweites Gerät mit altem Stand, ist beim Löschen aus
+const lager=await L.context().storageState({indexedDB:true});
+await A.getByRole('button',{name:'Konto löschen'}).click();await A.locator('.wahl button').first().click();await A.getByText('Das Konto von Leo ist gelöscht.').waitFor();
+ok(await A.locator('.spieler',{hasText:'Leo'}).count()===0&&await A.getByText('Tschüss').count()===0,'Spieler und Nachricht aus der Liste weg');
+await L.evaluate(t=>Konto.speichern(t),S(9999,'Leo'));await L.getByText('Der Admin hat dieses Konto').waitFor();await bild(L,'geloescht');
+await L.evaluate('window.alt=1');await L.getByRole('button',{name:'OK'}).click();await L.waitForFunction('!window.alt&&window.gestartet');ok(await lade(L)==='text:'&&!await L.evaluate(()=>Konto.angemeldet()),'laufendes Spiel wird abgemeldet und lädt nichts wieder hoch');
+const c2=await b.newContext({storageState:lager});c2.setDefaultTimeout(9000);const L2=await c2.newPage();await L2.goto(B+'mini.html');
+const zweit=await Promise.race([L2.getByText('Der Admin hat dieses Konto').waitFor().then(()=>'abgemeldet'),L2.waitForFunction('window.gestartet&&!Konto.angemeldet()').then(()=>'gast')]);ok(!await L2.evaluate(()=>!!firebase.auth().currentUser),'zweites Gerät ist auch abgemeldet: '+zweit);
+await oeffne('Ben');await A.getByRole('button',{name:'Zurück',exact:true}).click();ok(await A.locator('.spieler',{hasText:'Leo'}).count()===0,'Konto bleibt gelöscht');
+await L.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await L.locator('.google').click();await L.locator('.raus').waitFor();
+ok(await L.evaluate(()=>firebase.auth().currentUser.uid)!==lUid&&!(await lade(L)).includes('9999'),'neu anmelden gibt ein neues, leeres Konto');
+// Anmeldung zu alt zum Löschen des Zugangs: abgemeldet, beim nächsten Anmelden klappt es
+const T=await spieler('t','Tom',3131);await T.waitForTimeout(1800);const tUid=await T.evaluate(()=>firebase.auth().currentUser.uid);
+await T.route('**/accounts:delete**',r=>r.fulfill({status:400,contentType:'application/json',body:'{"error":{"code":400,"message":"CREDENTIAL_TOO_OLD_LOGIN_AGAIN"}}'}));
+await oeffne('Tom');await A.getByRole('button',{name:'Konto löschen'}).click();await A.locator('.wahl button').first().click();await A.getByText('Das Konto von Tom ist gelöscht.').waitFor();
+await start(T).catch(()=>{});await T.getByText('Der Admin hat dieses Konto').waitFor();await T.evaluate('window.alt=1');await T.getByRole('button',{name:'OK'}).click();await T.waitForFunction('!window.alt&&window.gestartet');
+await T.unroute('**/accounts:delete**');const an=async()=>{await T.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await T.locator('.google').click()};
+await an();await T.getByText('Der Admin hat dieses Konto').waitFor();await T.evaluate('window.alt=1');await T.getByRole('button',{name:'OK'}).click();await T.waitForFunction('!window.alt&&window.gestartet');
+await an();await T.locator('.raus').waitFor();ok(await T.evaluate(()=>firebase.auth().currentUser.uid)!==tUid,'alte Anmeldung: Zugang verschwindet beim nächsten Anmelden');
 // Andere Spieler haben keine Rechte
 const rechte=await Q.evaluate(async([FS,mia])=>{const u=firebase.auth().currentUser,h={Authorization:'Bearer '+await u.getIdToken(),'Content-Type':'application/json'},D='projects/demo-fal/databases/(default)/documents';
   const g=async p=>(await fetch(FS+'v1/'+D+p,{headers:h})).status, c=async w=>(await fetch(FS+'v1/'+D+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:[w]})})).status;
   return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),post:await g('/post'),fremdePost:await c({update:{name:D+'/post/fremd_0',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),falscherName:await c({update:{name:D+'/post/'+u.uid+'_1',fields:{uid:{stringValue:'fremd'},text:{stringValue:'x'}}}}),zuViel:await c({update:{name:D+'/post/'+u.uid+'_5',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),admin:await g('/admin/zugang'),
     anlegen:await c({update:{name:D+'/auftraege/x',fields:{uid:{stringValue:u.uid},text:{stringValue:'{"art":"geld_plus","wert":9}'}}}}),
-    einstellung:await c({update:{name:D+'/einstellungen/spiel',fields:{nurMitKonto:{booleanValue:true}}}}),rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS]);
+    loeschen:await c({update:{name:D+'/geloescht/'+u.uid,fields:{}}}),fremderStand:await c({delete:D+'/spielstaende/'+mia}),
+    einstellung:await c({update:{name:D+'/einstellungen/spiel',fields:{nurMitKonto:{booleanValue:true}}}}),rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS,await P.evaluate(()=>firebase.auth().currentUser.uid)]);
 ok(Object.values(rechte).every(s=>s===403),'Spieler ohne Rechte: '+JSON.stringify(rechte));
 await Q.goto(B);await Q.waitForFunction('Konto.angemeldet()');await Q.waitForTimeout(800);ok(await Q.locator('#admin').isHidden(),'anderer Spieler sieht keinen Admin-Knopf');
 const gast=(await fetch(FS+'v1/projects/demo-fal/databases/(default)/documents/spielstaende')).status;ok(gast===403,'ohne Anmeldung gesperrt');

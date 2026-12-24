@@ -1521,33 +1521,21 @@ func _build_dealer(cl: Dictionary) -> void:
 	dealer_pos = Vector3(c.x, 0, c.y)
 	buildings.append({"name": "Autohaus Sunset Motors", "kind": "dealer", "color": Color(0.3, 0.9, 1.0), "model": "res://assets/models/cars/sedan-sports.glb",
 		"rect": Rect2(c - Vector2(half, half), Vector2(size, size)), "rot": rot})
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_orect(st, c, rot, Vector2(-half, -half), Vector2(half, half), 0.05, Color(0.25, 0.25, 0.27))
-	_add_flat_mesh(st, 0.8)
-	# Showroom-Gebäude hinten auf dem Grundstück (weg von der nächsten Straße)
-	var side := _road_side(c, rot, half)
-	var back := -side
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.42, 0.62, 0.78)   # deckend, man sieht nicht hindurch
-	glass.metallic = 0.5
-	glass.roughness = 0.1
-	var show := MeshInstance3D.new()
-	var sb := BoxMesh.new()
-	var along_x := absf(back.y) > 0.5
-	sb.size = Vector3(size * 0.8, 8.0, 14.0) if along_x else Vector3(14.0, 8.0, size * 0.8)
-	show.mesh = sb
-	show.material_override = glass
-	var lp := back * (half - 9.0)
-	show.position = _xf(c, rot, lp, 4.0)
-	show.basis = _basis(rot)
-	add_child(show)
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = sb.size
-	cs.shape = shape
-	cs.transform = show.transform
-	_body.add_child(cs)
+	# Gebäude und Vorplatz (scripts/dealership.gd), Front zur nächsten Straße
+	var side := _road_side(c, rot, half).rotated(rot)
+	var d := Dealership.new()
+	d.name = "Dealership"
+	d.position = dealer_pos
+	d.rotation.y = atan2(side.x, side.y)
+	d.build(half)
+	add_child(d)
+	for s in d.shapes:
+		var cs := CollisionShape3D.new()
+		cs.shape = s[0]
+		cs.transform = d.transform * s[1]
+		_body.add_child(cs)
+	for p in d.palm_spots:
+		park_palm_spots.append(d.transform * Vector3(p.x, 0, p.y))
 	_occupy(c, Vector2(half, half), rot)
 
 

@@ -110,6 +110,12 @@ var _lean: Node3D
 var _steer_node: Node3D
 var _steer_rest := Basis()
 var _bike_wheels: Array = []     ## [Radknoten, Radius]
+var _wheelie := 0.0              ## so hoch soll die Nase gerade sein (rad)
+const WHEELIE_GAS := 0.7         ## ab so viel Gas hebt das Vorderrad ab
+const WHEELIE_PUSH_MIN := 3.0    ## Beschleunigung (m/s²), ab der es abhebt
+const WHEELIE_PUSH_MAX := 16.0   ## Beschleunigung für den höchsten Wheelie
+const WHEELIE_LOW := 0.2         ## Winkel beim schwächsten und stärksten Motor (rad)
+const WHEELIE_HIGH := 0.6
 var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
 const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
 const KICKSTAND := 0.17          ## so schief steht es ohne Fahrer (rad, nach links)
@@ -841,6 +847,73 @@ func _balance() -> void:
 	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
 
 
+## Nur die Hinterräder sind am Boden (Wheelie, Bodenwelle, Rampenkante)
+func _front_up() -> bool:
+	if front_wheels.is_empty() or rear_wheels.is_empty() or global_basis.y.y < 0.3:
+		return false
+	return not front_wheels.any(func(w): return w.is_in_contact()) and rear_wheels.any(func(w): return w.is_in_contact())
+
+
+## Bodenrichtung unter den Hinterrädern
+func _ground_normal() -> Vector3:
+	for w in rear_wheels:
+		if w.is_in_contact():
+			return w.get_contact_normal()
+	return Vector3.UP
+
+
+func _along_ground(v: Vector3) -> Vector3:
+	return v.slide(_ground_normal()).normalized()
+
+
+## Lenken mit den Vorderrädern in der Luft: Dort, wo die Vorderachse wäre, wirkt dieselbe Seitenkraft,
+## die eingeschlagene Reifen am Boden hätten. So fährt jedes Fahrzeug im Wheelie die gleiche Kurve.
+func _steer_front_up(delta: float) -> void:
+	var n := _ground_normal()
+	var side := _along_ground(global_basis.x).rotated(n, _steer)
+	var axle := (front_wheels[0].position + front_wheels[1].position) * 0.5 - center_of_mass
+	# Auf Höhe des Schwerpunkts, damit die Kraft das Fahrzeug nicht zur Seite kippt
+	var arm := (global_basis * axle).slide(n)
+	var slide := (linear_velocity + angular_velocity.cross(arm)).dot(side)
+	var turn := arm.cross(side)
+	var eff_mass := 1.0 / (1.0 / mass + turn.dot(get_inverse_inertia_tensor() * turn))
+	var grip := front_wheels[0].wheel_friction_slip * mass * 9.81 * 0.5
+	var force := side * clampf(-slide * eff_mass * 0.3 / delta, -grip, grip)
+	apply_central_force(force)
+	apply_torque(arm.cross(force))
+
+
+## Motorrad: Wer kräftig beschleunigt, hebt das Vorderrad. Je stärker der Motor, desto höher und länger.
+## Bei höherem Tempo, ohne Gas oder beim Bremsen kommt es sanft wieder herunter.
+func _update_wheelie(delta: float, drive: float, gas: float, braking: bool) -> void:
+	var want := 0.0
+	if gas > WHEELIE_GAS and not braking and not reverse_mode and not exploded:
+		var push := drive / mass
+		var hold := 1.0 - smoothstep(0.3, 0.5, speed_kmh / top_speed_kmh)
+		if nitro_left > 0.0:
+			push += NITRO_ACCEL
+			hold = 1.0
+		if push > WHEELIE_PUSH_MIN:
+			want = remap(clampf(push, WHEELIE_PUSH_MIN, WHEELIE_PUSH_MAX), WHEELIE_PUSH_MIN, WHEELIE_PUSH_MAX,
+				WHEELIE_LOW, WHEELIE_HIGH) * hold
+	_wheelie = move_toward(_wheelie, want, delta * (0.9 if want > _wheelie else 0.6))
+	if _wheelie < 0.01 or not rear_wheels.any(func(w): return w.is_in_contact()):
+		return
+	var n := _ground_normal()
+	var f := _along_ground(global_basis.z)
+	var up_axis := -global_basis.x            # Drehung um diese Achse hebt die Nase
+	var angle := asin(clampf(global_basis.z.dot(n), -1.0, 1.0))
+	# Gedreht wird um den Aufstandspunkt des Hinterrads
+	var rear := (rear_wheels[0].position + rear_wheels[1].position) * 0.5
+	var arm := global_basis * (center_of_mass - rear)
+	var lever := maxf(arm.dot(f), 0.0)
+	var height := arm.dot(n) + rear_wheels[0].wheel_radius
+	var inertia := 1.0 / up_axis.dot(get_inverse_inertia_tensor() * up_axis) + mass * arm.length_squared()
+	var down := mass * 9.81 + linear_velocity.length_squared() * 1.2 * _ms
+	var acc := (_wheelie - angle) * 45.0 - angular_velocity.dot(up_axis) * 12.0
+	apply_torque(up_axis * (inertia * acc + down * lever - drive * height))
+
+
 ## Schräglage, Lenker, drehende Räder und Federweg des sichtbaren Motorrads
 func _update_bike_look(delta: float) -> void:
 	var v := linear_velocity.dot(global_basis.z)
@@ -1177,6 +1250,10 @@ func _update_smoke() -> void:
 
 func _physics_process(delta: float) -> void:
 	var fwd := global_basis.z
+	# Im Wheelie zeigt die Nase nach oben: Tempo und Richtung trotzdem entlang des Bodens messen
+	var front_up := _front_up()
+	if front_up:
+		fwd = _along_ground(fwd)
 	var v_fwd := linear_velocity.dot(fwd)     # m/s, vorwärts positiv
 	var speed := linear_velocity.length()
 	speed_kmh = v_fwd * 3.6
@@ -1252,6 +1329,8 @@ func _physics_process(delta: float) -> void:
 		rate *= GameSettings.steer_sens
 	_steer = move_toward(_steer, target, rate * delta)
 	steering = _steer
+	if front_up:
+		_steer_front_up(delta)
 
 	# --- Luftwiderstand und Sand ---
 	var drag := -linear_velocity * speed * air_drag
@@ -1273,6 +1352,7 @@ func _physics_process(delta: float) -> void:
 			angular_velocity.y *= 1.0 - clampf(stability_assist * delta, 0.0, 0.5)
 
 	if is_bike:
+		_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
 		_balance()
 	elif not monster.is_empty():
 		_level_in_air()
@@ -1597,3 +1677,4 @@ func place_at(pos: Vector3, dir: Vector3) -> void:
 	angular_velocity = Vector3.ZERO
 	reverse_mode = false
 	_steer = 0.0
+	_wheelie = 0.0

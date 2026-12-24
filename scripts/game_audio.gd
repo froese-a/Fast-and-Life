@@ -388,6 +388,10 @@ func _pick_voices() -> void:
 	for r in main.race.racers:
 		if r.car != main.car and is_instance_valid(r.car):
 			_note(near, r.car, ear, HEAR)
+	if main.online:
+		for r: RemotePlayer in main.online.remotes.values():
+			if r.mode == RemotePlayer.Mode.CAR and r.car.visible:
+				_note(near, r.car, ear, HEAR)
 	for c in main.crime.cops:
 		if is_instance_valid(c):
 			_note(near, c, ear, HEAR)

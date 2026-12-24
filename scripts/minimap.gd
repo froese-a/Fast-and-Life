@@ -17,6 +17,7 @@ var crime: Crime
 var boats: Boats
 var fleet: AirFleet
 var nitros: Nitros
+var online: OnlinePlay
 ## Orte: [{pos, color, name}]
 var markers: Array = []
 
@@ -259,6 +260,10 @@ func _draw_top() -> void:
 			if r.car != player and is_instance_valid(r.car):
 				var gp: Vector3 = r.car.global_position
 				_edge_dot(c, Vector2(gp.x, gp.z), Color(1, 0.15, 0.15), 5.0)
+	if online:
+		for r: RemotePlayer in online.remotes.values():
+			if r.mode != RemotePlayer.Mode.HIDDEN:
+				_edge_dot(c, Vector2(r.global_position.x, r.global_position.z), r.color, 5.0)
 	# Streifenwagen blinken rot/blau
 	if crime and crime.wanted > 0:
 		var blue := fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0

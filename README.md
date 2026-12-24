@@ -8,9 +8,21 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
 - **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Direkt hinter den letzten Häusern beginnen Hügel. Alle wichtigen Orte der Stadt und der Stunt-Park sind dabei. Flughafen, Hafen (mit Hangar), Bergwerk und Rennstrecke gibt es nur auf der großen Karte (Schalter `Gfx.has_...` in `scripts/gfx.gd`); Missionen und Tagesaufgaben dafür erscheinen auf der kleinen Karte nicht. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
 - **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
+- **Online spielen:** drei eigene Karten mit anderen Spielern, siehe unten.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spielstand wird vorher gespeichert. Läuft ein Auftrag oder sitzt du in einem geklauten Auto, fragt das Spiel erst nach.
+
+## Online spielen
+
+- Drei Karten: **Rennbahn** (längere Strecke mit Boxengasse), **Stuntpark** (acht Bahnen, vor jeder Rampe mindestens 150 m Anlauf) und **Kleine Stadt**. Man braucht ein Konto. Geld und Autos sind dieselben wie sonst.
+- Man sieht die anderen fahren und laufen, mit Namen darüber und als farbige Punkte auf den Karten. Ein Raum hat acht Plätze, danach geht der nächste auf.
+- **Zusammenstöße:** Autos der anderen sind nicht fest, sie schieben einen nur sanft weg.
+- **Chat:** Taste T oder die Sprechblase. Es gibt keinen Verlauf auf dem Server, nur die letzte Nachricht jedes Spielers. Spieler lassen sich stumm schalten und beim Admin melden, grobe Wörter werden ersetzt.
+- **Rennen:** An der grünen Lichtsäule der Rennbahn auf „Mitfahren“ gehen. 25 Sekunden später starten alle, die zugesagt haben, über drei Runden. Preisgeld gibt es ab zwei Fahrern.
+- **Kosten:** keine. Die Lagen laufen über die Firebase Realtime Database im Spark-Tarif: ohne Zahlungsmittel, höchstens 100 Spieler gleichzeitig und 10 GB im Monat. Ist das verbraucht, geht das Online-Spielen bis zum nächsten Monat nicht, bezahlt wird nichts.
+- **Einmal einrichten:** Firebase-Konsole, Realtime Database, „Datenbank erstellen“, Standort Belgien (`europe-west1`), gesperrter Modus. Danach unter „Regeln“ den Inhalt von `web/firebase/database.rules.json` einfügen und veröffentlichen. Bei Änderungen an der Datei wiederholen.
+- Tests: `godot --headless --fixed-fps 60 -s tests/online_test.gd -- --karte=online-rennbahn` (auch `online-stunt`, `online-stadt`) und `node tests/online_test.js` (zwei Spieler, Chat und Regeln im Firebase-Emulator).
 
 ## Stand: Phase 3, Stadtleben
 
@@ -155,8 +167,13 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `project.godot` | Projekteinstellungen |
 | `scenes/main.tscn` | Startszene |
 | `scripts/main.gd` | baut die Welt auf, zählt Runden und Bestzeiten |
-| `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, nur Rennstrecke, einfache Grafik) |
+| `web/index.html` | Startseite mit der Auswahl (gute Grafik, kleine Karte, nur Rennstrecke, einfache Grafik, online) |
 | `web/konto.js` | Anmeldung, Spielstand im Konto, Profil-Fenster |
+| `web/online.js` | Verbindung zu den anderen Spielern, Räume, Chat-Fenster |
+| `web/firebase/database.rules.json` | Zugriffsregeln der Realtime Database |
+| `scripts/online_map.gd` | die drei Online-Karten |
+| `scripts/online_play.gd`, `scripts/remote_player.gd` | eigene Lage senden, Mitspieler zeigen |
+| `scripts/online_race.gd`, `scripts/online_hud.gd` | Rennen gegeneinander, Chat im Bild |
 | `web/admin.js` | Admin-Bereich: Spielerliste und Änderungen |
 | `tools/build_admin_data.py` | Autoliste für den Admin-Bereich aus `car_data.gd` |
 | `tests/admin_test.gd`, `tests/admin_test.js` | Tests: Admin-Änderungen im Spiel, Admin-Seite und Rechte |

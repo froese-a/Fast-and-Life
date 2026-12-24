@@ -11,11 +11,13 @@ var city: City
 var player: Node3D
 var nav: Navigation
 var crime: Crime
+var online: OnlinePlay
 var markers: Array = []
 
 const MARKER_PX := 30.0   ## Größe der Orts-Symbole auf der Karte
 ## x, z Bereich der Karte
-static var WORLD := Rect2(Terrain.X0, Terrain.Z0, Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) if Gfx.small_map \
+static var WORLD: Rect2 = Rect2(Terrain.X0, Terrain.Z0, Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) if Gfx.small_map \
+	else OnlineMap.FLAT[Gfx.online].grow(90.0) if Gfx.online != "" \
 	else (Rect2(-560, -560, 1120, 1120) if Gfx.track_only else Rect2(-800, -1120, 1600, 2020))
 
 var _canvas: Control
@@ -508,6 +510,16 @@ func _draw_map() -> void:
 		ActionIcon.paint(_canvas, sp, MARKER_PX, icon_kind(m.get("kind", "")), m.color)
 		if _has_sel and mp.distance_to(_sel_pos) < 12.0:
 			_canvas.draw_arc(sp, MARKER_PX * 0.5 + 5.0, 0, TAU, 32, Color(1, 1, 1), 3.0)
+	if online:
+		for r: RemotePlayer in online.remotes.values():
+			if r.mode == RemotePlayer.Mode.HIDDEN:
+				continue
+			var rp2 := _to_screen(Vector2(r.global_position.x, r.global_position.z))
+			_canvas.draw_circle(rp2, 7.0, r.color)
+			_canvas.draw_arc(rp2, 7.0, 0, TAU, 20, Color(0, 0, 0, 0.7), 2.0, true)
+			var who := str(r.info.get("n", ""))
+			_canvas.draw_string_outline(font, rp2 + Vector2(12, 6), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0, 0, 0))
+			_canvas.draw_string(font, rp2 + Vector2(12, 6), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, r.color.lightened(0.4))
 	# Spieler
 	if player:
 		var pp := _to_screen(Vector2(player.global_position.x, player.global_position.z))

@@ -45,12 +45,19 @@ static func _read_small_map() -> bool:
 	return OS.get_cmdline_user_args().has("--karte=klein")
 
 
+## Online-Karte mit anderen Spielern: "rennbahn", "stunt" oder "stadt", sonst leer.
+## Startseite: spiel.html?karte=online-stunt. Ohne Browser: godot -- --karte=online-stunt
+static var online := _read_map().trim_prefix("online-") if _read_map().begins_with("online-") else ""
+
+
 ## Karte nur mit der Rennstrecke: keine Stadt, kein Verkehr (siehe RacePark).
 ## Startseite: spiel.html?karte=strecke. Ohne Browser: godot -- --karte=strecke
-static var track_only := _read_map() == "strecke"
+## Die Online-Karten (siehe OnlineMap) sind genauso eine kleine Welt ohne Las Vegas, deshalb
+## gilt der Schalter auch für sie.
+static var track_only := _read_map() == "strecke" or online != ""
 ## Was es auf der gewählten Karte gibt. Die kleine Karte hat nur Stadt, Stunt-Park und Hügel.
 static var has_city := not track_only
-static var has_track := not small_map       ## Rennstrecke und Rennen
+static var has_track := not small_map and online in ["", "rennbahn"]       ## Rennstrecke und Rennen
 static var has_harbor := not track_only and not small_map      ## Hafen, Hangar und Bootsdiebstahl
 static var has_airport := not track_only and not small_map      ## Flughafen, Flugzeuge und Hubschrauber
 static var has_mine := not track_only and not small_map      ## Bergwerk mit Tagebau

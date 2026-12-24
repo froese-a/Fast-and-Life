@@ -24,6 +24,8 @@ var _stamina_bar: Control
 var stamina := 1.0
 var _pause_btn: Button
 var phone: Phone      ## Handy mit Taxi-App
+var online: OnlinePlay            ## nur auf den Online-Karten
+var online_hud: OnlineHud         ## Sprechblase und Chat-Zeilen
 signal pause_pressed
 signal flashlight_pressed     ## Aufklapp-Menü: Taschenlampe an/aus (zu Fuß)
 signal unstuck_pressed        ## Aufklapp-Menü: Auto wieder auf die Räder stellen
@@ -162,6 +164,16 @@ func add_missions_badge(b: MissionsBadge) -> void:
 	_layout_minimap()
 
 
+## Online-Karte: Taxis gibt es dort nicht, an die Stelle des Handys kommt die Sprechblase
+func add_online(o: OnlinePlay) -> void:
+	online = o
+	phone.visible = false
+	online_hud = OnlineHud.new()
+	online_hud.online = o
+	add_child(online_hud)
+	_layout_minimap()
+
+
 func touch_active() -> bool:
 	return _show_touch
 
@@ -170,7 +182,9 @@ func touch_active() -> bool:
 func is_on_touch_control(pos: Vector2) -> bool:
 	if minimap and minimap.get_global_rect().has_point(pos):
 		return true
-	if phone and phone.touch_rect().grow(6.0).has_point(pos):
+	if online_hud and online_hud.touch_rect().grow(6.0).has_point(pos):
+		return true
+	if phone and phone.visible and phone.touch_rect().grow(6.0).has_point(pos):
 		return true
 	if _action_icon.visible and _action_icon.get_global_rect().grow(10.0).has_point(pos):
 		return true
@@ -195,8 +209,11 @@ func set_stvo(on: bool, limit: int, points: int, ban_left: float) -> void:
 		_touch_buttons[k].visible = show_blink
 	_limit_sign.visible = on and limit > 0
 	_limit_label.text = str(limit)
-	_stvo_label.visible = Gfx.has_city
-	if not on:
+	_stvo_label.visible = Gfx.has_city or online != null
+	if online:
+		_stvo_label.text = online.status_text()
+		_stvo_label.add_theme_color_override("font_color", Color(0.6, 1, 0.7) if online.state == "da" else Color(1, 0.75, 0.4))
+	elif not on:
 		_stvo_label.text = "StVO aus"
 		_stvo_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))
 	elif ban_left > 0.0:
@@ -629,6 +646,8 @@ Orte mit Symbol zum Antippen: Autohaus, Rennstrecke, Turbo Garage (Tuning),
 Deine Garage (Sammlung), Vegas Bank (Sparkonto), Hehler (geklaute Autos),
 Lackiererei (bei Polizeijagd einfahren: neuer Lack, die Polizei verliert dich).
 Geparkte Autos kannst du im Stand knacken, aber Vorsicht vor der Polizei!"""
+	if Gfx.online != "":
+		l.text += "\n\nOnline: Mit T schreibst du im Chat. Andere Autos sind nicht fest, sie schieben dich nur weg."
 	_help.add_child(l)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -885,6 +904,8 @@ func _layout_minimap() -> void:
 	var d := 170.0 if _show_touch else 200.0
 	_pause_btn.position = Vector2(16 + d + 10, 20)
 	phone.position = Vector2(16 + d + 10, 20 + 70)
+	if online_hud:
+		online_hud.place(phone.position, _show_touch)
 	if missions_badge:
 		missions_badge.position = phone.position + Vector2(0, 70)
 	if _menu_btn:

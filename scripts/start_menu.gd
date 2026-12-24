@@ -175,6 +175,15 @@ func refresh() -> void:
 	var hint := "Deine Figur:  Hemden und Fähigkeiten gibt es im Kleiderladen Neon Threads"
 	if not Gfx.has_city:
 		hint = "Rennen:  grüne Lichtsäule vor der Startlinie\nAuto wechseln und tunen:  Boxengasse"
+	match Gfx.online:
+		"rennbahn":
+			hint = "Online:  An der grünen Lichtsäule startest du ein Rennen für alle"
+		"stunt":
+			hint = "Online:  Pfeile am Boden zeigen den Anlauf zu jeder Rampe"
+		"stadt":
+			hint = "Online:  Autohaus, Garage und Läden stehen in der kleinen Stadt"
+	if Gfx.online != "":
+		hint += "\nChat:  Taste T oder die Sprechblase neben der Karte"
 	_car_label.text = "Dein Auto:  %s\n%s" % [name, hint]
 
 

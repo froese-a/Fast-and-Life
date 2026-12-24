@@ -161,6 +161,8 @@ func bounds() -> Rect2:
 
 ## Bebaute Fläche: ganze Stadt oder (kleine Karte) nur die Innenstadt
 static func area() -> Rect2:
+	if Gfx.online == "stadt":
+		return OnlineMap.TOWN
 	if not Gfx.has_city:
 		return NO_AREA
 	return SMALL_AREA if Gfx.small_map else AREA
@@ -1162,8 +1164,8 @@ func _fit_half(c: Vector2, rot: float, lo: float, hi: float) -> float:
 
 # ---------------------------------------------------------------- Besondere Blöcke
 
-func _build_specials() -> void:
-	# Blöcke: Mitte der vier Eckknoten, ausgerichtet am Gitter
+## Blöcke: Mitte der vier Eckknoten, ausgerichtet am Gitter, die innersten zuerst
+func _cells(center: Vector2) -> Array:
 	var cells := []
 	var grid := grid_node
 	for i in GI - 1:
@@ -1184,8 +1186,13 @@ func _build_specials() -> void:
 			var rot := v.angle()
 			var half := _fit_half(c, rot, 16.0, 46.0)
 			if half >= 20.0:
-				cells.append({"c": c, "rot": rot, "half": half, "d": c.distance_to(DOWNTOWN)})
+				cells.append({"c": c, "rot": rot, "half": half, "d": c.distance_to(center)})
 	cells.sort_custom(func(a, b): return a.d < b.d)
+	return cells
+
+
+func _build_specials() -> void:
+	var cells := _cells(DOWNTOWN)
 	var used: Array = []
 	var pick := func(from: int, to: int, min_gap: float, same: Array) -> Dictionary:
 		for k in range(from, mini(to, cells.size())):
@@ -1251,7 +1258,7 @@ func _limit_casinos(keep: int) -> void:
 
 ## Die besonderen Orte (Bank, Kasino ...) sind große Gebäude an den Straßen nahe der Innenstadt,
 ## nicht alle nebeneinander. Die Lichtsäule davor baut main.gd (entrance_spot).
-func _assign_landmarks() -> void:
+func _assign_landmarks(list := LANDMARKS, gap := 85.0 if Gfx.small_map else 170.0) -> void:
 	var cands := []
 	for bi in buildings.size():
 		var b: Dictionary = buildings[bi]
@@ -1264,13 +1271,13 @@ func _assign_landmarks() -> void:
 		cands.append([-(r.size.x * r.size.y) + c.distance_to(DOWNTOWN) * 1.2, bi])
 	cands.sort()
 	var taken: Array = []
-	for lm in LANDMARKS:
+	for lm in list:
 		for cd in cands:
 			var b: Dictionary = buildings[cd[1]]
 			var c: Vector2 = b.rect.get_center()
 			var ok := true
 			for o in taken:
-				if o.distance_to(c) < (85.0 if Gfx.small_map else 170.0):
+				if o.distance_to(c) < gap:
 					ok = false
 			if lm[2] in ["garage", "fence", "clothes", "home", "paint"] and b.height > 45.0:
 				ok = false

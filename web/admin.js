@@ -1,4 +1,4 @@
-// Admin-Bereich: Liste aller Spieler mit Google-Konto und Änderungen an ihren Spielständen.
+// Admin-Bereich: Liste aller Spieler mit Konto und Änderungen an ihren Spielständen.
 // Wird von konto.js erst geladen, wenn der Admin auf seinen Knopf tippt.
 //
 // Wer Admin ist, steht nur in den Firestore-Regeln. Ohne diese Rechte liefert Firebase nichts,
@@ -273,7 +273,7 @@
               el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
               p.wartet.length ? el("small.wartet", plural(p.wartet.length, "Änderung wartet", "Änderungen warten")) : null])]));
         });
-        if (!liste.firstChild) liste.appendChild(el("p", spieler.length ? "Kein Spieler mit diesem Namen." : "Noch hat sich niemand mit Google angemeldet."));
+        if (!liste.firstChild) liste.appendChild(el("p", spieler.length ? "Kein Spieler mit diesem Namen." : "Noch hat sich niemand angemeldet."));
       }
       feld.oninput = fuelle;
       fuelle();
@@ -282,7 +282,7 @@
       text.setAttribute("aria-label", "Nachricht an alle");
       function anAlle(a) { return function () { return auftrag(spieler.map(function (p) { return [p.uid, a]; })); }; }
       zeige([kopf("Spieler (" + spieler.length + ")"),
-        el("p", "Hier stehen alle, die sich mit Google angemeldet haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
+        el("p", "Hier stehen alle, die ein Konto haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
         alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Damit Spieler dir schreiben können, fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
         post.length ? el("h3", "Nachrichten an dich (" + post.length + ")") : null].concat(zeigePost(post, true), [
         post.length ? el("h3", "Alle Spieler") : null,
@@ -347,7 +347,7 @@
       var text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
       text.setAttribute("aria-label", "Nachricht an " + p.name);
       zeige([kopf(p.name, true),
-        el("p", (p.google ? "Google-Name: " + p.google + "  ·  " : "") + "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) + "  ·  " + plural(s.siege, "Rennen", "Rennen") + " gewonnen"),
+        el("p", (p.google ? "Konto: " + p.google + "  ·  " : "") + "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) + "  ·  " + plural(s.siege, "Rennen", "Rennen") + " gewonnen"),
         p.kaputt ? el("p.fehler", "Dieser Spielstand lässt sich nicht lesen. Die Werte unten sind nur Startwerte.") : null,
         p.wartet.length ? el("h3", "Wartet auf " + p.name) : null].concat(p.wartet.map(function (x) {
           return el("div.zeile", "", {}, [el("span", beschreibe(x.a)), knopf("Zurücknehmen", function () {
@@ -388,7 +388,7 @@
       schritt2.appendChild(ziel);
       schritt2.appendChild(document.createTextNode(", lösche dort alles, füge den Text ein und tippe auf „Veröffentlichen“."));
       zeige([el("div.oben", "", {}, [el("h2", k.istAdmin() ? "Regeln erneuern" : "Admin einrichten"), knopf("Schließen", zu)]),
-        el("p", k.istAdmin() ? "Der Admin-Bereich kann etwas Neues und braucht dafür neue Regeln in Firebase:" : "Dieses Google-Konto ist noch kein Admin. Das geht nur mit Zugang zum Firebase-Projekt des Spiels:"),
+        el("p", k.istAdmin() ? "Der Admin-Bereich kann etwas Neues und braucht dafür neue Regeln in Firebase:" : "Dieses Konto ist noch kein Admin. Das geht nur mit Zugang zum Firebase-Projekt des Spiels:"),
         el("ol", "", {}, [el("li", "Tippe auf „Regeln kopieren“. Deine Nutzer-ID steht schon drin."), schritt2, el("li", "Komm hierher zurück und tippe auf „Fertig, prüfen“.")]),
         el("div.reihe", "", {}, [knopf("Regeln kopieren", function () {
           navigator.clipboard.writeText(regeln).then(function () { melde("Kopiert."); }, function () { melde("Kopieren ging nicht. Markiere den Text unten und kopiere ihn von Hand.", true); });

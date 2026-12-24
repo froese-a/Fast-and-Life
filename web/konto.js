@@ -1,4 +1,4 @@
-// Google-Anmeldung, Spielstand im Konto und Profil-Fenster.
+// Anmeldung (Google oder Benutzername und Passwort), Spielstand im Konto und Profil-Fenster.
 // Läuft auf der Startseite (index.html) und im Spiel (spiel.html).
 //
 // Ohne Anmeldung speichert Godot wie immer selbst im Browser ("Gast").
@@ -269,7 +269,7 @@
   function schreibeAdmin() {
     if (offen || postOffen || adminOffen) return;
     if (modus !== "konto") {
-      frage("Nachricht an den Admin", "Dafür musst du mit Google angemeldet sein, damit der Admin dir antworten kann.", ["Zur Anmeldung", "Abbrechen"])
+      frage("Nachricht an den Admin", "Dafür musst du angemeldet sein, damit der Admin dir antworten kann.", ["Zur Anmeldung", "Abbrechen"])
         .then(function (n) { if (n === 0) oeffneKonto(); });
       return;
     }
@@ -420,9 +420,32 @@
 
   // ------------------------------------------------------------ Anmelden und Abmelden
 
-  async function anmelden() {
-    var ergebnis = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-    nutzer = ergebnis.user;
+  // Firebase kennt nur E-Mail und Passwort. Aus dem Benutzernamen wird deshalb eine Adresse unter der
+  // eigenen Domain des Projekts. Post kommt dort nie an, "Passwort vergessen" per E-Mail gibt es also nicht.
+  function adresse(name) { return name.toLowerCase() + "@" + cfg.projectId + ".firebaseapp.com"; }
+
+  function mitGoogle() {
+    return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function (e) { return e.user; });
+  }
+
+  async function mitPasswort(name, passwort, neu) {
+    if (!neu) return (await mitFrist(auth.signInWithEmailAndPassword(adresse(name), passwort), NETZ_WARTEN)).user;
+    var u = (await mitFrist(auth.createUserWithEmailAndPassword(adresse(name), passwort), NETZ_WARTEN)).user;
+    // Nur für die Schreibweise mit Großbuchstaben, darf fehlschlagen
+    await mitFrist(u.updateProfile({ displayName: name }), NETZ_WARTEN).catch(function (e) { console.warn("Konto:", e.message); });
+    return u;
+  }
+
+  // Wie das Konto heißt: E-Mail bei Google, sonst der Benutzername
+  function kontoName() {
+    var mail = nutzer.email || "", ende = adresse("");
+    if (mail.slice(-ende.length) === ende) return nutzer.displayName || mail.slice(0, -ende.length);
+    return mail || nutzer.displayName || "Konto";
+  }
+
+  // zugang: Versprechen auf den angemeldeten Nutzer, von mitGoogle() oder mitPasswort()
+  async function anmelden(zugang) {
+    nutzer = await zugang;
     try {
       var c = await hole();
       if (!c) {
@@ -478,7 +501,9 @@
     ".wahl .knopf{display:block;width:100%;margin-top:10px;text-align:left}" +
     ".kopf{display:flex;gap:16px;align-items:center;margin-bottom:16px}.kopf img{width:84px;height:84px;border-radius:50%;border:3px solid #ff59cc;object-fit:cover}" +
     ".kopf label{flex:1;min-width:0;color:#b9b0cf;font-size:15px}" +
-    "input[type=text]{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-size:18px;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
+    ".zugang{margin-top:16px}.zugang label{display:block;margin-bottom:10px;color:#b9b0cf;font-size:15px}.zugang .haken{display:flex;gap:10px;align-items:center;min-height:44px}.haken input{width:22px;height:22px;margin:0}" +
+    ".reihe{display:flex;flex-wrap:wrap;gap:10px}" +
+    "input[type=text],input[type=password]{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-size:18px;color:#f3effb;background:#0d0a18;border:2px solid #4a3f6e;border-radius:10px}" +
     ".bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px;margin-bottom:12px}" +
     ".bilder button{padding:0;aspect-ratio:1;background:none;border:3px solid transparent;border-radius:50%;overflow:hidden}.bilder button[aria-pressed=true]{border-color:#ffcc4d}" +
     ".bilder img{display:block;width:100%;height:100%;border-radius:50%}" +
@@ -521,6 +546,12 @@
   function kontoHtml() {
     return '<div class="konto"' + (cfg ? "" : " hidden") + '><p class="status" role="status"></p>' +
       '<p class="fehler" role="alert"></p><button class="google" hidden>' + G + "<span>Mit Google anmelden</span></button>" +
+      '<form class="zugang" hidden><p>Oder mit Benutzername und Passwort:</p>' +
+      '<label>Benutzername<input class="benutzer" type="text" name="username" maxlength="16" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
+      '<label>Passwort<input class="passwort" type="password" name="password" autocomplete="current-password"></label>' +
+      '<label class="haken"><input type="checkbox">Passwort zeigen</label>' +
+      '<p class="fehler" role="alert"></p><div class="reihe"><button class="knopf haupt" type="submit">Anmelden</button>' +
+      '<button class="knopf neu" type="button">Neues Konto erstellen</button></div></form>' +
       '<button class="knopf raus" hidden>Abmelden</button></div>';
   }
 
@@ -530,7 +561,7 @@
     var drin = modus === "konto", t;
     if (!drin) t = "Melde dich an, dann liegt dein Fortschritt in deinem Konto und du kannst auf jedem Gerät weiterspielen. Was du bisher erreicht hast, bleibt erhalten.";
     else {
-      t = "Angemeldet als " + (nutzer.email || nutzer.displayName) + ". ";
+      t = "Angemeldet als " + kontoName() + ". ";
       if (abgehaengt) t += "Du spielst gerade auf einem anderen Gerät, hier wird nicht mehr gespeichert.";
       else if (kopie.schmutzig) t += "Der letzte Fortschritt ist noch nicht im Konto, er wird gleich hochgeladen.";
       else t += "Dein Fortschritt ist im Konto gespeichert" + (zuletzt ? " (" + new Date(zuletzt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr)." : ".");
@@ -538,16 +569,60 @@
     offen.querySelector(".status").textContent = t;
     offen.querySelector(".google").hidden = drin;
     offen.querySelector(".google").disabled = !auth;
+    offen.querySelector(".zugang").hidden = drin;
     offen.querySelector(".raus").hidden = !drin;
   }
 
+  // Benutzername und Passwort
+  function verbindeZugang(w, danach) {
+    var form = w.querySelector(".zugang"), fehler = form.querySelector(".fehler");
+    var name = form.querySelector(".benutzer"), passwort = form.querySelector(".passwort"), knoepfe = form.querySelectorAll("button");
+    form.querySelector("input[type=checkbox]").onchange = function () { passwort.type = this.checked ? "text" : "password"; };
+    function los(neu) {
+      var n = name.value.trim(), p = passwort.value;
+      fehler.textContent = !/^[A-Za-z0-9_-]{3,16}$/.test(n) ? "Der Benutzername braucht 3 bis 16 Zeichen: Buchstaben ohne Umlaute, Zahlen, - und _, keine Leerzeichen." :
+        !p ? "Gib ein Passwort ein." : neu && p.length < 6 ? "Das Passwort braucht mindestens 6 Zeichen." :
+        !auth ? "Die Anmeldung ist gerade nicht erreichbar. Prüf die Verbindung und lade die Seite neu." : "";
+      if (fehler.textContent) return;
+      knoepfe.forEach(function (b) { b.disabled = true; });
+      anmelden(mitPasswort(n, p, neu)).then(function () {
+        passwort.value = "";
+        zeigeStatus();
+        if (!gesperrt && danach) danach();
+      }, function (e) {
+        console.warn("Konto:", e.code || e.message);
+        fehler.textContent = {
+          "auth/email-already-in-use": "Diesen Benutzernamen gibt es schon. Nimm einen anderen, oder tippe auf „Anmelden“, wenn es dein Konto ist.",
+          "auth/invalid-credential": "Benutzername oder Passwort ist falsch.",
+          "auth/invalid-login-credentials": "Benutzername oder Passwort ist falsch.",
+          "auth/wrong-password": "Benutzername oder Passwort ist falsch.",
+          "auth/user-not-found": "Benutzername oder Passwort ist falsch.",
+          "auth/user-disabled": "Dieses Konto ist gesperrt.",
+          "auth/weak-password": "Dieses Passwort ist zu einfach. Nimm ein längeres.",
+          "auth/password-does-not-meet-requirements": "Dieses Passwort ist zu einfach. Nimm ein längeres.",
+          "auth/too-many-requests": "Zu viele Versuche. Warte ein paar Minuten und versuch es dann noch mal.",
+          "auth/operation-not-allowed": "Die Anmeldung mit Passwort ist noch nicht freigeschaltet."
+        }[e.code] || "Das hat nicht geklappt. Dein Fortschritt auf diesem Gerät ist unverändert. Prüf die Verbindung und tippe auf „Anmelden“.";
+      }).then(function () { knoepfe.forEach(function (b) { b.disabled = false; }); });
+    }
+    form.onsubmit = function (e) { e.preventDefault(); los(false); };
+    // Es gibt kein "Passwort vergessen", deshalb vor dem Anlegen einmal darauf hinweisen
+    form.querySelector(".neu").onclick = async function () {
+      if (/^[A-Za-z0-9_-]{3,16}$/.test(name.value.trim()) && passwort.value.length >= 6 && auth) {
+        if (await frage("Passwort gemerkt?", "Vergisst du dein Passwort, kommst du nicht mehr an deinen Spielstand. Schreib es dir auf oder speichere es auf deinem Gerät.", ["Konto erstellen", "Zurück"]) !== 0) return;
+      }
+      los(true);
+    };
+  }
+
   function verbindeKonto(w, danach) {
-    var fehler = w.querySelector(".fehler");
+    var fehler = w.querySelector(".konto > .fehler");
+    verbindeZugang(w, danach);
     w.querySelector(".google").onclick = function () {
       var b = this;
       fehler.textContent = "";
       b.disabled = true;
-      anmelden().then(function () { zeigeStatus(); if (!gesperrt && danach) danach(); }, function (e) {
+      anmelden(mitGoogle()).then(function () { zeigeStatus(); if (!gesperrt && danach) danach(); }, function (e) {
         b.disabled = false;
         console.warn("Konto:", e.code || e.message);
         if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
@@ -590,7 +665,7 @@
   function oeffneProfil(profilJson) {
     if (offen) return;
     var p = JSON.parse(profilJson);
-    var w = offen = fenster('<h2>Dein Profil</h2><div class="kopf"><img alt="Dein Profilbild"><label>Benutzername<input type="text" maxlength="16" autocomplete="off" spellcheck="false"></label></div>' +
+    var w = offen = fenster('<h2>Dein Profil</h2><div class="kopf"><img alt="Dein Profilbild"><label>Name im Spiel<input type="text" maxlength="16" autocomplete="off" spellcheck="false"></label></div>' +
       '<div class="bilder"></div><button class="knopf foto">Eigenes Foto wählen</button><input type="file" accept="image/*" hidden><p class="fehler bildfehler" role="alert"></p>' +
       kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Profil");
     var gross = w.querySelector(".kopf img"), name = w.querySelector("input[type=text]"), datei = w.querySelector("input[type=file]");
@@ -630,7 +705,7 @@
       if (canvas) canvas.focus();
       if (profilRueckruf && !gesperrt) profilRueckruf(JSON.stringify(p));
     }
-    w.querySelector(".haupt").onclick = fertig;
+    w.querySelector(".ende .haupt").onclick = fertig;
     w.addEventListener("keydown", function (e) { if (e.key === "Escape" || (e.key === "Enter" && e.target === name)) fertig(); });
     verbindeKonto(w, function () {
       if (!name.value.trim() && nutzer.displayName) name.value = nutzer.displayName.split(" ")[0].slice(0, 16);
@@ -643,7 +718,7 @@
     if (offen) return;
     var w = offen = fenster("<h2>Dein Konto</h2>" + kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Konto");
     var zu = function () { offen = null; w.host.remove(); };
-    w.querySelector(".haupt").onclick = zu;
+    w.querySelector(".ende .haupt").onclick = zu;
     w.addEventListener("keydown", function (e) { if (e.key === "Escape") zu(); });
     verbindeKonto(w);
     zeigeStatus();
@@ -661,7 +736,7 @@
       return vorbereiten().then(melde);
     },
     verfuegbar: !!cfg,
-    angemeldet: function () { return modus === "konto" ? (nutzer.displayName || nutzer.email || "Konto") : ""; },
+    angemeldet: function () { return modus === "konto" ? (nutzer.displayName || kontoName()) : ""; },
     oeffneKonto: oeffneKonto,
     istAdmin: function () { return modus === "konto" && admin; },
     oeffneAdmin: oeffneAdmin,

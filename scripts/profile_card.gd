@@ -1,7 +1,7 @@
 class_name ProfileCard
 extends Button
 ## Profil oben links im Startmenü: Bild und Benutzername. Antippen öffnet das Profil-Fenster
-## der Webseite (web/konto.js), dort lassen sich Bild, Name und Google-Konto ändern.
+## der Webseite (web/konto.js), dort lassen sich Bild, Name und Konto ändern.
 ## Das Fenster ist HTML, weil nur so auf dem iPad die Tastatur und die Fotoauswahl aufgehen.
 
 const PICTURE := 64.0
@@ -59,7 +59,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var x := 8 + PICTURE + 14
 	draw_string(font, Vector2(x, size.y / 2 - 2), display_name(), HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 24, Color.WHITE)
-	draw_string(font, Vector2(x, size.y / 2 + 22), "Bild, Name und Google-Konto", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 16, Color(0.75, 0.72, 0.85))
+	draw_string(font, Vector2(x, size.y / 2 + 22), "Bild, Name und Konto", HORIZONTAL_ALIGNMENT_LEFT, size.x - x - 24, 16, Color(0.75, 0.72, 0.85))
 
 
 func _open() -> void:

@@ -29,7 +29,7 @@ ok(await save(A,S(50000,'"pico", "ranger"'))===0,'ohne Konto speichert Godot sel
 await login(A);await A.locator('.raus').waitFor();
 ok(await load(A)==='text:'+S(50000,'"pico", "ranger"'),'Fortschritt beim Anmelden übernommen');
 ok(await A.locator('.google').isHidden(),'Google-Knopf nach dem Anmelden weg');
-ok(await A.locator('input[type=text]').inputValue()==='Test','Name aus Google vorgeschlagen');
+ok(await A.locator('.kopf input').inputValue()==='Test','Name aus Google vorgeschlagen');
 ok(await save(A,S(60000,'"pico", "ranger"'))===1,'mit Konto speichert das Konto');await flush(A);
 await start(A);ok((await load(A)).includes('60000'),'nach Neuladen derselbe Stand, ohne Frage');
 // zweites Geraet leer
@@ -56,13 +56,31 @@ await D.locator('.raus').click();await D.waitForFunction('window.gestartet&&!Kon
 ok(await load(D)==='text:','nach Abmelden neues Spiel ohne Konto-Fortschritt');
 ok(await save(D,S(3000))===0&&await load(D)==='datei','danach speichert wieder der Browser');
 // offline beim Start ohne Kopie
-await start(A);await A.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.startsWith('fl_konto_'))localStorage.removeItem(k)});
+// Erst weg vom Spiel: beim Verlassen schreibt es die Kopie sonst noch einmal
+await start(A);await A.goto(B+'firebase-config.js');await A.evaluate(()=>{for(const k of Object.keys(localStorage))if(k.startsWith('fl_konto_'))localStorage.removeItem(k)});
 await A.route('**/documents**',r=>r.abort());await A.goto(B+'mini.html');await A.locator('.wahl button').first().waitFor();
 ok(!(await A.evaluate('window.gestartet')),'ohne Netz und Kopie startet kein leeres Spiel');
 await A.unroute('**/documents**');await A.locator('.wahl button').first().click();await A.waitForFunction('window.gestartet');
 ok((await load(A)).includes('12345'),'nach erneutem Versuch der Kontostand');
 // Verlauf bei weggeklickter Seite: Fortschritt kurz vor dem Schliessen
 await save(A,S(22222));await A.close();const A2=await A.c.newPage();A2.c=A.c;await start(A2);ok((await load(A2)).includes('22222'),'Schließen direkt nach dem Speichern verliert nichts');
+// Benutzername und Passwort
+const name='Turbo_'+String(Date.now()).slice(-6);
+const rein=async(p,n,w,neu)=>{if(!await p.locator('.zugang').isVisible())await p.evaluate(()=>Konto.oeffneKonto());await p.locator('.benutzer').fill(n);await p.locator('.passwort').fill(w);await p.locator(neu?'.neu':'.zugang .haupt').click()};
+const N=await dev('x'+u);await start(N);await save(N,S(4321,'"pico", "ranger"'));
+await rein(N,'Zwei Wörter','geheim1',true);ok(await N.getByText('3 bis 16 Zeichen').isVisible(),'ungültiger Benutzername wird erklärt');
+await rein(N,name,'kurz',true);ok(await N.getByText('mindestens 6 Zeichen').isVisible(),'kurzes Passwort wird erklärt');
+await rein(N,name,'geheim1',true);await N.locator('.wahl button').first().click();await N.locator('.raus').waitFor();
+ok((await N.locator('.status').innerText()).includes('Angemeldet als '+name+'.'),'Konto erstellt, zeigt den Benutzernamen');
+ok(await N.evaluate(()=>Konto.angemeldet())===name&&(await load(N)).includes('4321'),'Fortschritt ins neue Konto übernommen');
+const M=await dev('y'+u);await start(M);
+await rein(M,name,'geheim2',true);await M.locator('.wahl button').first().click();await M.getByText('gibt es schon').waitFor();ok(true,'vergebener Benutzername');
+await rein(M,name,'falsch1');await M.getByText('ist falsch').waitFor();ok(await load(M)==='datei','falsches Passwort, weiter ohne Konto');
+await rein(M,name.toLowerCase(),'geheim1');await M.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await M.waitForTimeout(800);
+await M.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(M)).includes('4321'),'zweites Gerät mit Passwort: derselbe Stand');
+await save(M,S(5555));await flush(M);await start(M);ok((await load(M)).includes('5555'),'bleibt nach Neuladen angemeldet');
+if(process.argv[2]){const h=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});const p=await h.newPage();await start(p);await p.evaluate(()=>Konto.oeffneKonto());await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/anmelden.png'});
+  await p.setViewportSize({width:960,height:540});await p.locator('.fenster .ende button').click();await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/profil.png',fullPage:true})}
 // fremder Nutzer
 const r=await A2.evaluate(async()=>{const t=await firebase.auth().currentUser.getIdToken();const x=await fetch('http://127.0.0.1:8080/v1/projects/demo-fal/databases/(default)/documents/spielstaende/fremd',{headers:{Authorization:'Bearer '+t}});return x.status});
 ok(r===403,'fremder Spielstand gesperrt ('+r+')');

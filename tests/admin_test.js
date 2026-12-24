@@ -27,14 +27,14 @@ const vorlage=fs.readFileSync(path.join(WEB,'firebase','firestore.rules'),'utf8'
 const b=await chromium.launch(),z=Date.now();
 const dev=async(id,name,opt)=>{const c=await b.newContext(opt);c.setDefaultTimeout(9000);await c.addInitScript(stub(id+z,name));const p=await c.newPage();p.on('pageerror',e=>{console.log('PAGEERR',e.message);bad++});if(process.env.V)p.on('console',m=>console.log('  >',m.text()));return p};
 const start=async p=>{await p.goto(B+'mini.html');await p.waitForFunction('window.gestartet',null,{timeout:15000})};
-const spieler=async(id,name,geld)=>{const p=await dev(id,name);await start(p);await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.locator('.google').click();await p.locator('.raus').waitFor();await p.locator('.haupt').click();await p.evaluate(t=>Konto.speichern(t),S(geld,name));return p};
+const spieler=async(id,name,geld)=>{const p=await dev(id,name);await start(p);await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.locator('.google').click();await p.locator('.raus').waitFor();await p.locator('.ende .haupt').click();await p.evaluate(t=>Konto.speichern(t),S(geld,name));return p};
 const bild=async(p,n)=>{if(BILDER)await p.screenshot({path:path.join(BILDER,n+'.png')})};
 const P=await spieler('p','Mia',5000),Q=await spieler('q','Ben',777000);
 const lade=p=>p.evaluate(()=>Konto.laden());
 await P.waitForTimeout(2500);
 // Admin: Startseite, erst ohne Rechte
 const A=await dev('admin','Andi',{viewport:{width:1024,height:768},deviceScaleFactor:2});
-await A.goto(B);await A.locator('#konto').click();await A.locator('.google').click();await A.locator('.raus').waitFor();await A.locator('.haupt').click();
+await A.goto(B);await A.locator('#konto').click();await A.locator('.google').click();await A.locator('.raus').waitFor();await A.locator('.ende .haupt').click();
 await A.waitForTimeout(600);ok(await A.locator('#admin').isHidden(),'ohne Regeln kein Admin-Knopf');
 await A.goto(B+'?admin');await A.locator('#admin').click();
 const text=await A.locator('pre').innerText();await bild(A,'einrichten');

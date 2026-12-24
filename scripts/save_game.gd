@@ -1,7 +1,7 @@
 class_name SaveGame
 extends RefCounted
 ## Spielstand: Geld, gekaufte Autos, aktuelles Auto, Bestzeit.
-## Wird lokal gespeichert (im Browser im Speicher der Webseite). Wer sich mit Google anmeldet,
+## Wird lokal gespeichert (im Browser im Speicher der Webseite). Wer sich anmeldet (web/konto.js),
 ## hat den Spielstand im Konto: dann übernimmt web/konto.js das Laden und Speichern.
 
 static var path := "user://fast_and_life.cfg"   ## Tests nehmen eine eigene Datei

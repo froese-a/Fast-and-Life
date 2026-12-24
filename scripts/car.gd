@@ -94,6 +94,9 @@ var _kit_lamp: StandardMaterial3D   ## Lichtleiste auf dem Dach
 var _style: Dictionary = {}     ## Anbauteile der Jeeps und Pickups nach Seltenheit (CarData.offroad_style)
 var _wheel_spots: Array = []    ## [Radmitte im Auto, Radius, vorne] aus dem Modell, für Anbauteile
 var _tire_drop := 0.0           ## größere Reifen: so viel tiefer liegt der Aufstandspunkt
+var monster: Dictionary = {}     ## Monstertruck: Werte aus CarData ("monster"), sonst leer
+var _axles: Array = []           ## Monstertruck: [Achse, linkes Rad, rechtes Rad]
+var _links: Array = []           ## Monstertruck: [Teil, Punkt am Rahmen, Achse, Punkt an der Achse]
 var _bed: Dictionary = {}       ## Pickup: Lage der Ladefläche (CarModel.make_pickup)
 var _real_lamps := false        ## Blinker sind leuchtende Kopien der Modell-Leuchten (an/aus = sichtbar)
 var _mat_brake_on: StandardMaterial3D
@@ -138,6 +141,7 @@ func _ready() -> void:
 	grip_rear_handbrake = m.grip_rear * 0.52
 	mass = m.mass
 	is_bike = m.get("bike", false)
+	monster = m.get("monster", {})
 	if is_bike:
 		_ms = mass / 1250.0
 		air_drag = 0.15 * engine_force_max / pow(top_speed_kmh / 3.6, 2.0)
@@ -176,6 +180,8 @@ func _ready() -> void:
 		body_entered.connect(_on_hit)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.18, 0.05)
+	if not monster.is_empty():
+		center_of_mass = Vector3(0, -0.3, 0.12)   # schwere Achsen: kippt trotz der Höhe nicht um
 	angular_damp = 0.6
 	continuous_cd = true
 	_style = CarData.offroad_style(model_id)
@@ -183,6 +189,8 @@ func _ready() -> void:
 	_build_wheels()
 	if not _style.is_empty() and CarModel.is_real(_model):
 		_build_offroad_style()
+	if not monster.is_empty():
+		_build_monster()
 	_build_smoke()
 	_build_glow()
 	# Steht das Auto still (Autohaus, Garage), zeigt sich die Höherlegung nicht von selbst:
@@ -190,6 +198,9 @@ func _ready() -> void:
 	if freeze:
 		for w in front_wheels + rear_wheels:
 			w.position.y -= _lift
+			if not monster.is_empty():
+				w.position.y = w.wheel_radius - show_lift()   # Reifen stehen genau auf dem Boden
+		_update_monster()
 
 
 ## Ruhemodus für geparkte Autos: keine Fahr-Berechnung, kein Blinker usw. pro Bild.
@@ -230,7 +241,7 @@ func _build_glow() -> void:
 		_glow_id = ""
 		return
 	_glow_light = OmniLight3D.new()
-	_glow_light.position = Vector3(0, 0.12, 0)
+	_glow_light.position = Vector3(0, 0.12 + _ground_y(), 0)
 	_glow_light.omni_range = maxf(_hl, _hw) + 1.8
 	_glow_light.omni_attenuation = 1.6
 	_glow_light.light_energy = 5.0
@@ -242,7 +253,7 @@ func _build_glow() -> void:
 	qm.size = Vector2(_hw * 2.0 + 1.8, _hl * 2.0 + 1.6)
 	quad.mesh = qm
 	quad.rotation.x = -PI / 2.0
-	quad.position = Vector3(0, 0.03, 0)
+	quad.position = Vector3(0, 0.03 + _ground_y(), 0)
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -722,7 +733,7 @@ func _build_offroad_style() -> void:
 		rim.metallic = 0.6
 		rim.roughness = 0.4
 		var ring := StandardMaterial3D.new()
-		ring.albedo_color = Color(0.55, 0.38, 0.16) if st.tier >= 4 else Color(0.12, 0.12, 0.13)
+		ring.albedo_color = Color(1.0, 0.42, 0.05) if not monster.is_empty() else Color(0.55, 0.38, 0.16) if st.tier >= 4 else Color(0.12, 0.12, 0.13)
 		ring.metallic = 0.8
 		ring.roughness = 0.3
 		for w in front_wheels + rear_wheels:
@@ -872,7 +883,7 @@ func _build_wheels() -> void:
 		var front: bool = mp.z > 0.0
 		var w := VehicleWheel3D.new()
 		# Physik-Rad etwas weiter außen als das sichtbare Rad: stabiler
-		var px := signf(mp.x) * maxf(absf(mp.x), _hw - 0.3)
+		var px := signf(mp.x) * (maxf(absf(mp.x), _hw - 0.3) + float(monster.get("track", 0.0)))
 		# Realistische Modelle: Aufhängung so, dass das Rad im Stand mittig im Radkasten sitzt
 		# Höherlegung: längere Feder, das Rad hängt tiefer unter der Karosserie
 		var mount_y := (mp.y + rest * 0.55) if real else (radius + rest)
@@ -881,7 +892,7 @@ func _build_wheels() -> void:
 		w.wheel_rest_length = maxf(rest + _lift + extra_rest, 0.06)
 		# Geländewagen haben von Haus aus mehr Federweg und weichere Federn
 		var off_base := float(CarData.get_model(model_id).get("offroad", 0.0))
-		w.suspension_travel = _susp.travel + 0.1 * off_base
+		w.suspension_travel = maxf(_susp.travel + 0.1 * off_base, float(monster.get("travel", 0.0)))
 		w.suspension_stiffness = _susp.stiff * (1.0 - 0.15 * off_base)
 		w.suspension_max_force = 30000.0 * maxf(mass / 1500.0, 1.0)
 		w.damping_compression = _susp.comp
@@ -897,7 +908,7 @@ func _build_wheels() -> void:
 		w.add_child(wn)
 		var wide := tire + (tire - 1.0) * 0.8
 		var out_x := signf(mp.x) * wbox.size.x * sc * (wide - 1.0) * 0.5
-		wn.transform = Transform3D(b.scaled(Vector3(wide, tire, tire) * sc), Vector3(mp.x - px + out_x, 0, 0))
+		wn.transform = Transform3D(b.scaled(Vector3(wide, tire, tire) * sc), Vector3(0.0 if not monster.is_empty() else mp.x - px + out_x, 0, 0))
 		for cal in wn.get_children():
 			if String(cal.name).begins_with("caliper"):
 				(cal as Node3D).top_level = true
@@ -906,6 +917,156 @@ func _build_wheels() -> void:
 			front_wheels.append(w)
 		else:
 			rear_wheels.append(w)
+
+
+## Höhe des Bodens im Auto: beim Monstertruck liegt er weit unter der Karosserie
+func _ground_y() -> float:
+	return 0.0 if monster.is_empty() else -show_lift()
+
+
+## Monstertruck: Rahmen, Achsen und Dämpfer unter der hochgesetzten Karosserie, Überrollkäfig und
+## Auspuffrohre auf der Ladefläche. Dazu eine zweite Kollisionsform auf Höhe der Räder, sonst würde
+## er mit der hohen Karosserie über Autos und Mauern hinweggleiten.
+func _build_monster() -> void:
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = Color(1.0, 0.42, 0.05)
+	accent.metallic = 0.3
+	accent.roughness = 0.4
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.1, 0.1, 0.11)
+	steel.metallic = 0.6
+	steel.roughness = 0.45
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.75, 0.77, 0.8)
+	chrome.metallic = 0.9
+	chrome.roughness = 0.25
+	var zf := front_wheels[0].position.z
+	var zr := rear_wheels[0].position.z
+	var frame_y := 0.22
+	# Rahmen aus zwei Längsrohren mit Querstreben
+	for sx in [1.0, -1.0]:
+		_tube(Vector3(sx * 0.42, frame_y, zr - 0.5), Vector3(sx * 0.42, frame_y, zf + 0.5), 0.06, accent)
+	for z in [zr - 0.4, (zf + zr) * 0.5, zf + 0.4]:
+		_tube(Vector3(-0.42, frame_y, z), Vector3(0.42, frame_y, z), 0.05, accent)
+	for pair in [front_wheels, rear_wheels]:
+		var z: float = pair[0].position.z
+		var mid := signf(z)
+		var axle := Node3D.new()
+		add_child(axle)
+		var half: float = absf(pair[0].position.x)
+		_tube(Vector3(-half, 0, 0), Vector3(half, 0, 0), 0.085, steel, axle)
+		var diff := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.2
+		sm.height = 0.4
+		diff.mesh = sm
+		diff.material_override = steel
+		axle.add_child(diff)
+		_axles.append([axle, pair[0], pair[1]])
+		for sx in [1.0, -1.0]:
+			# Zwei Dämpfer je Rad (Feder und Kolbenstange) und ein Längslenker
+			for dz in [-0.16, 0.16]:
+				var top := Vector3(sx * 0.5, 0.62, z + dz)
+				var foot := Vector3(sx * (half - 0.32), 0.06, dz)
+				_links.append([_tube(Vector3.ZERO, Vector3.UP, 0.028, chrome), top, axle, foot, 1.0])
+				_links.append([_tube(Vector3.ZERO, Vector3.UP, 0.06, accent), top, axle, foot, 0.6])
+			_links.append([_tube(Vector3.ZERO, Vector3.UP, 0.04, steel), Vector3(sx * 0.42, frame_y, z - mid * 1.0), axle, Vector3(sx * (half - 0.4), -0.05, 0), 1.0])
+	# Grobe Stollen rundum auf den Reifen (zwei versetzte Reihen, ein Zeichenaufruf je Rad)
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color(0.035, 0.035, 0.04)
+	rubber.roughness = 0.95
+	for w: VehicleWheel3D in front_wheels + rear_wheels:
+		var tw := CarModel.aabb(w).size.x
+		var lug := BoxMesh.new()
+		lug.size = Vector3(tw * 0.44, 0.07, 0.1)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = lug
+		mm.instance_count = 40
+		for k in 40:
+			var sx := 1.0 if k % 2 == 0 else -1.0
+			var turn := Basis(Vector3.RIGHT, TAU * k / 40.0)
+			mm.set_instance_transform(k, Transform3D(turn * Basis(Vector3.UP, sx * 0.35), turn * Vector3(sx * tw * 0.22, w.wheel_radius - 0.025, 0)))
+		var lugs := MultiMeshInstance3D.new()
+		lugs.multimesh = mm
+		lugs.material_override = rubber
+		w.add_child(lugs)
+	# Auspuffrohre links und rechts hinter dem Fahrerhaus
+	var bed_z: float = (_model.transform * Vector3(0, 0, float(_bed.cut))).z - 0.42
+	for sx in [1.0, -1.0]:
+		var at := Vector3(sx * (_hw - 0.3), 0.75, bed_z)
+		_tube(at, at + Vector3(0, _height - 0.45, 0), 0.055, chrome)
+		_tube(at + Vector3(0, _height - 0.46, 0), at + Vector3(0, _height - 0.28, -0.14), 0.055, chrome)
+	_update_monster()
+
+	# Kollision: Kasten von knapp über dem Boden bis zur Karosserie, so breit wie die Räder
+	var y0 := _ground_y() + 0.42
+	var y1 := 0.4
+	var hw: float = absf(front_wheels[0].position.x) + 0.2
+	var pts := PackedVector3Array()
+	for x in [-hw, hw]:
+		for sz in [-1.0, 1.0]:
+			pts.append(Vector3(x, y1, sz * _hl))
+			pts.append(Vector3(x, y0 + 0.4, sz * _hl))
+			pts.append(Vector3(x, y0, sz * (_hl - 0.8)))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	add_child(cs)
+
+
+## Rundes Rohr von a nach b
+func _tube(a: Vector3, b: Vector3, r: float, mat: Material, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = r
+	cy.bottom_radius = r
+	cy.height = 1.0
+	cy.radial_segments = 12
+	cy.rings = 1
+	mi.mesh = cy
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent else self).add_child(mi)
+	_stretch(mi, a, b)
+	return mi
+
+
+## Rohr (Höhe 1) so legen und strecken, dass es von a nach b reicht
+static func _stretch(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var up := d.normalized()
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(side, d, side.cross(up)), (a + b) * 0.5)
+
+
+## Achsen und Dämpfer folgen den Rädern beim Ein- und Ausfedern
+func _update_monster() -> void:
+	for e in _axles:
+		var l: Vector3 = e[1].position
+		var r: Vector3 = e[2].position
+		if l.x < r.x:
+			var t := l
+			l = r
+			r = t
+		(e[0] as Node3D).transform = Transform3D(Basis(Vector3.BACK, atan2(l.y - r.y, l.x - r.x)), (l + r) * 0.5)
+	for e in _links:
+		var top: Vector3 = e[1]
+		var foot: Vector3 = (e[2] as Node3D).transform * (e[3] as Vector3)
+		_stretch(e[0], top, top.lerp(foot, e[4]))
+
+
+## In der Luft richtet sich der Monstertruck sanft auf und landet auf allen vier Rädern
+func _level_in_air() -> void:
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			return
+	var f := global_basis.z
+	var r := global_basis.x
+	var err := global_basis.y.cross(Vector3.UP)
+	var acc := f * (err.dot(f) * 10.0 - angular_velocity.dot(f) * 4.0) + r * (err.dot(r) * 6.0 - angular_velocity.dot(r) * 3.0)
+	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
 
 
 ## Reifenqualm an den Hinterrädern beim Driften und Durchdrehen
@@ -960,7 +1121,7 @@ func _build_smoke() -> void:
 		p.scale_amount_curve = grow
 		p.color_ramp = ramp
 		p.color = Color(0.92, 0.91, 0.9)
-		p.position = Vector3(w.position.x, 0.12, w.position.z - 0.15)
+		p.position = Vector3(w.position.x, 0.12 + _ground_y(), w.position.z - 0.15)
 		add_child(p)
 		_smoke.append(p)
 
@@ -1112,6 +1273,8 @@ func _physics_process(delta: float) -> void:
 
 	if is_bike:
 		_balance()
+	elif not monster.is_empty():
+		_level_in_air()
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
 	_prev_vel = linear_velocity
@@ -1204,9 +1367,13 @@ func _on_hit(_body: Node) -> void:
 	elif is_player and _body is Car and (_body as Car).freeze and not (_body as Car).is_player \
 			and _prev_vel.length() > 5.0:
 		(_body as Car).bounce(_prev_vel, Tuning.ram_factor(tune))
+	# Monstertruck: Landung auf den Rädern steckt er weg, nur Aufprall von vorn oder der Seite zählt
+	if not monster.is_empty() and _body is StaticBody3D and global_basis.y.y > 0.5:
+		var dv := _prev_vel - linear_velocity
+		impact = maxf(Vector2(dv.x, dv.z).length() - absf(dv.y), 0.0)   # Reibung beim Aufsetzen abziehen
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
-		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune))
+		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune) * float(monster.get("damage", 1.0)))
 
 
 ## Geparktes Auto wird angefahren: es wird beweglich und fliegt weg (wie ein Verkehrsauto).
@@ -1332,6 +1499,8 @@ func _process(delta: float) -> void:
 	_update_calipers()
 	if is_bike:
 		_update_bike_look(delta)
+	elif not monster.is_empty():
+		_update_monster()
 	_blink_time += delta
 	var on := fmod(_blink_time, 0.8) < 0.4
 	var lit_l := on and (blinker == -1 or blinker == 2)
@@ -1414,7 +1583,7 @@ func reset_to_track() -> void:
 
 func place_at(pos: Vector3, dir: Vector3) -> void:
 	var basis := Basis.looking_at(-dir, Vector3.UP)  # Auto schaut in +Z
-	global_transform = Transform3D(basis, pos + Vector3.UP * 0.6)
+	global_transform = Transform3D(basis, pos + Vector3.UP * (0.6 if monster.is_empty() else show_lift() + 0.1))
 	# Sofort an die Physik weitergeben. Sonst überschreibt sie die neue Lage wieder mit der
 	# alten, wenn ein Fingertipp das Auto zwischen zwei Bildern umstellt (Rennen starten).
 	force_update_transform()

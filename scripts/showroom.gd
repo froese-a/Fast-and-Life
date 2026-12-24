@@ -63,6 +63,7 @@ func _ready() -> void:
 	_turntable.rotation.y = 2.4
 	_viewport.add_child(_turntable)
 	var cam := Camera3D.new()
+	_cam = cam
 	cam.position = Vector3(0, 2.4, 7.4)
 	cam.fov = 45
 	_viewport.add_child(cam)
@@ -126,6 +127,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 var _model: Node3D
+var _cam: Camera3D
 
 
 ## Zeigt ein beliebiges Modell (Boot, Flugzeug), auf die Größe der Drehscheibe verkleinert
@@ -156,3 +158,5 @@ func show_car(id: String, tune := {}, damage := 0.0) -> void:
 	_car.freeze = true
 	_turntable.add_child(_car)
 	_car.position = Vector3(0, 0.02 + _car.show_lift(), 0)
+	# Der Monstertruck ist viel höher: Ausschnitt größer
+	_cam.fov = 58.0 if CarData.is_monster(id) else 45.0

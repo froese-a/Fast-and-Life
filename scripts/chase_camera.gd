@@ -65,8 +65,13 @@ func snap() -> void:
 	if target == null:
 		return
 	_dir = _flat(target.global_basis.z)
-	global_position = target.global_position - _dir * distance + Vector3.UP * height
+	global_position = target.global_position - _dir * (distance + _extra()) + Vector3.UP * height
 	look_at(target.global_position + Vector3.UP, Vector3.UP)
+
+
+## Der Monstertruck ist viel größer: Kamera etwas weiter weg
+func _extra() -> float:
+	return 2.0 if target is Car and not target.monster.is_empty() else 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -114,7 +119,7 @@ func _physics_process(delta: float) -> void:
 		want = car_fwd.lerp(vel.normalized(), 0.35).normalized()
 	_dir = _flat(_dir.lerp(want, 1.0 - exp(-delta * 4.0)))
 	var view_dir := _dir.rotated(Vector3.UP, look_yaw)
-	var dist := distance * GameSettings.cam_dist
+	var dist := (distance + _extra()) * GameSettings.cam_dist
 	var lift := height + GameSettings.cam_angle * 6.0 * GameSettings.cam_dist
 	var desired := target.global_position - view_dir * dist * cos(look_pitch) + Vector3.UP * (lift + sin(look_pitch) * dist)
 	if flying:

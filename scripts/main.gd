@@ -652,9 +652,10 @@ func _process(_delta: float) -> void:
 				_zone = "fence"
 			elif kind == "paint" and can_respray() and Vector2(p.x, p.z).distance_to(_near_building.pillar) < RESPRAY_R:
 				_respray()
-			# Geparktes Auto knacken (nur im Stand, ohne Fahndung)
+			# Geparktes Auto knacken (nur im Stand, auch mit Fahndung). Im geklauten Auto
+			# geht der Hehler vor.
 			_steal_target = null
-			if not busy and (on_foot or absf(car.speed_kmh) < 4.0):
+			if (on_foot or absf(car.speed_kmh) < 4.0) and (crime.stolen_car == null or _zone == ""):
 				_steal_target = _best_parked(p, 7.5)
 				if _steal_target:
 					_zone = "steal"
@@ -677,7 +678,10 @@ func _process(_delta: float) -> void:
 	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		var bike := CarData.is_bike(sid)
-		hud.set_banner(("Geparktes Motorrad: " if bike else "Geparkter ") + CarData.full_name(sid), "%s  ·  Wert %s  ·  " % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))] + ("Schloss knacken" if bike else "Auto knacken"), Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
+		if Crime.is_hot(_steal_target):
+			hud.set_banner(("Geklautes Motorrad: " if bike else "Geklauter ") + CarData.full_name(sid), "Schon geknackt  ·  einfach einsteigen", Color(1, 0.4, 0.3), true, "Einsteigen", CarModel.car_path(CarData.get_model(sid).mesh, false), "car")
+		else:
+			hud.set_banner(("Geparktes Motorrad: " if bike else "Geparkter ") + CarData.full_name(sid), "%s  ·  Wert %s  ·  " % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))] + ("Schloss knacken" if bike else "Auto knacken"), Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
 	elif _zone == "mission":
 		var gd: Dictionary = _giver.def
 		var gcol := Missions.STORY_COLOR if String(gd.id).begins_with("s_") else Missions.JOB_COLOR
@@ -707,7 +711,7 @@ func _process(_delta: float) -> void:
 		elif _zone == "hangar":
 			_open_hangar()
 		elif _zone == "steal":
-			_open_crack()
+			_take_parked(_steal_target)
 		elif _zone == "mission":
 			missions.accept(_giver)
 			hud.set_banner("")
@@ -864,6 +868,16 @@ func _on_license_revoked() -> void:
 	car.place_at(s0.pos, s0.dir)
 
 
+## Geparktes Auto nehmen: ein schon geklautes steht offen, bei anderen erst das Schloss knacken
+func _take_parked(target: Car) -> void:
+	_steal_target = target
+	if Crime.is_hot(target):
+		hud.set_banner("")
+		crime.steal(target, false)
+	else:
+		_open_crack()
+
+
 func _open_crack() -> void:
 	car.controls_enabled = false
 	hud.set_banner("")
@@ -876,7 +890,7 @@ func _open_crack() -> void:
 		if ok:
 			crime.steal(target, alarm)
 		elif alarm:
-			crime.set_wanted(1))
+			crime.set_wanted(maxi(crime.wanted, 1)))
 	_show_crack()
 
 
@@ -1764,9 +1778,9 @@ func _door_candidate() -> Dictionary:
 	# Alle Autos in Reichweite sammeln und das beste nehmen: das, dessen Karosserie am
 	# nächsten ist und vor dem man steht (nicht einfach das erste in der Liste)
 	var cands: Array = []
-	if traffic and not busy:
+	if traffic:
 		for tc in traffic.cars:
-			if is_instance_valid(tc) and tc.global_position.distance_to(p) < 4.8:
+			if is_instance_valid(tc) and float(tc.get("speed")) * 3.6 <= CARJACK_KMH and tc.global_position.distance_to(p) < 4.8:
 				cands.append({"type": "traffic", "node": tc})
 	if on_foot:
 		var cab := taxi.near(p) if taxi else null
@@ -1782,10 +1796,9 @@ func _door_candidate() -> Dictionary:
 				return {"type": "boat", "node": rb}
 		if car.global_position.distance_to(p) < 5.0:
 			cands.append({"type": "own", "node": car})
-		if not busy:
-			var pc := _best_parked(p, 5.0)
-			if pc:
-				cands.append({"type": "parked", "node": pc})
+		var pc := _best_parked(p, 5.0)
+		if pc:
+			cands.append({"type": "parked", "node": pc})
 	var best := {}
 	var best_score := INF
 	for c: Dictionary in cands:
@@ -1979,7 +1992,8 @@ func _update_door() -> void:
 		if cand.type == "traffic":
 			label = "Motorrad klauen (Fahrer runterwerfen)" if CarData.is_bike(String(cand.node.get("model_id"))) else "Auto klauen (Fahrer rauswerfen)"
 		elif cand.type == "parked":
-			label = "Schloss knacken" if CarData.is_bike(cand.node.model_id) else "Auto knacken"
+			if not Crime.is_hot(cand.node):
+				label = "Schloss knacken" if CarData.is_bike(cand.node.model_id) else "Auto knacken"
 		elif cand.type == "boat":
 			label = cand.node.enter_label()
 		hud.set_door(true, label)
@@ -2004,8 +2018,7 @@ func _door_pressed(cand: Dictionary) -> void:
 			"own":
 				_enter_own_car()
 			"parked":
-				_steal_target = cand.node
-				_open_crack()
+				_take_parked(cand.node)
 		return
 	if on_foot:
 		return
@@ -2081,7 +2094,7 @@ func _spawn_walker_beside(c: Car) -> void:
 
 
 ## Aus dem geklauten Auto aussteigen, ohne es zum Hehler zu bringen: es bleibt stehen
-## (man kann es später wieder knacken), dein eigenes Auto steht weiter dort, wo du es
+## (man kann jederzeit ohne Knacken wieder einsteigen), dein eigenes Auto steht weiter dort, wo du es
 ## zurückgelassen hast. Eine laufende Fahndung bleibt bestehen.
 func _abandon_stolen() -> void:
 	var stolen: Car = crime.stolen_car
@@ -2281,12 +2294,13 @@ func _enter_own_car() -> void:
 	_set_player_refs()
 
 
+const CARJACK_KMH := 30.0        ## schnellere Verkehrsautos lassen sich nicht anhalten
+
+
 ## Auto mit Fahrer klauen: Fahrer wird rausgeworfen und rennt weg, Polizei ist sofort hinter dir
 func _carjack(tc: Node3D) -> void:
 	var speed: float = tc.get("speed") * 3.6
-	if speed > 30.0:
-		return
-	if crime.stolen_car != null:
+	if speed > CARJACK_KMH:
 		return
 	var xf := tc.global_transform
 	var c := Car.new()
@@ -2302,7 +2316,7 @@ func _carjack(tc: Node3D) -> void:
 	tc.queue_free()
 	crime.parked.append(c)
 	crime.steal(c, true)
-	crime.set_wanted(2)
+	crime.set_wanted(maxi(crime.wanted, 2))
 
 
 func _spawn_fleeing_driver(pos: Vector3, away: Vector3) -> void:

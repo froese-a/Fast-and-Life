@@ -50,7 +50,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit, Haltbarkeit und Rammbügel in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
 - **Kein Tanken:** Autos fahren unbegrenzt weit, es gibt keinen Tank und keine Tankstellen. Wer früher einen größeren Tank gekauft hat, bekommt das Geld beim nächsten Laden einmalig zurück.
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
-- **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
+- **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Klauen geht auch während der Fahndung, die Sterne bleiben dabei. In ein geklautes Auto, aus dem du ausgestiegen bist, steigst du ohne Knacken wieder ein. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Deine Garage:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
 - **Vegas Bank:** Sparkonto mit Zinseszins: Geld einzahlen, abheben und wachsen lassen. Filialen gibt es in der Stadt und an jeder Rennstrecke (große Karte, „Nur Rennstrecke“ und Online-Rennbahn), überall mit demselben Konto. Test: `tests/track_bank_test.gd`.
 
@@ -251,6 +251,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/park_test.gd` | Test: quer durch alle Parks fahren, ohne an Hügeln hängen zu bleiben |
 | `tests/door_pick_test.gd` | Test: bei mehreren Autos nebeneinander wird das Auto vor der Figur gewählt |
 | `tests/drag_scroll_test.gd` | Test: Autohaus-Liste mit dem Finger auf den Einträgen scrollen, ohne etwas auszuwählen |
+| `tests/wanted_steal_test.gd` | Test: mit Fahndung knacken, Autos mit Fahrer klauen, ins geklaute Auto wieder einsteigen, direkt umsteigen |
 | `tests/crack_test.gd` | Test: Schloss knacken hält die Welt an, Zeiger läuft gleichmäßig, drei Treffer klauen das Auto |
 | `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd mit eigenem und geklautem Auto, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |

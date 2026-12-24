@@ -180,6 +180,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
 | `scripts/dealer_ui.gd` | Menü des Autohauses |
+| `scripts/dealership.gd` | Gebäude und Vorplatz von Sunset Motors (Ausstellung, Drehscheibe, Schild) |
+| `tests/dealer_test.gd`, `tests/screenshots_dealer.gd` | Test: auf den Hof fahren, Wände, freie Einfahrt; Bilder vom Autohaus |
 | `scripts/showroom.gd` | 3D-Drehscheibe für Autos in Menüs |
 | `scripts/garage_ui.gd` | Tuning-Garage |
 | `scripts/nitros.gd` | Nitro-Flaschen zum Einsammeln |

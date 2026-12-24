@@ -104,6 +104,11 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
 - Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
 
+**Statistik (neu):**
+- Knopf **Statistik** im Startmenü: Gesamtspielzeit, gespielte Tage, wie oft dich die Polizei geschnappt hat, abgehängt, geklaute Autos, Strafen, gefahrene Kilometer, höchstes Tempo, Totalschäden, Sprünge, Rennen, Aufträge und mehr. Menü und Pause zählen nicht als Spielzeit.
+- Der Admin sieht dieselben Werte bei jedem Spieler mit Konto, die Spielzeit steht schon in der Liste.
+- Technik: Die Werte stehen in `scripts/stats.gd` (`Stats.LIST`) und liegen im Spielstand (`save.stats`). Ein neuer Wert in der Liste erscheint in beiden Fenstern, gezählt wird er mit `Stats.add` oder `Stats.EVENTS`.
+
 **Admin-Bereich (neu):**
 - Knopf **Admin** auf der Startseite und im Startmenü, sichtbar nur für ein bestimmtes Google-Konto. Zeigt alle Spieler mit Konto.
 - Je Spieler: Geld, Sparkonto, Stellplätze, Punkte, Nitro, Reparaturpakete und Fähigkeiten setzen, Autos löschen oder schenken, Tuning entfernen, alles reparieren, Nachricht schicken, Profil oder ganzen Spielstand zurücksetzen. An alle: Geld schenken und Nachricht.
@@ -155,6 +160,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tools/build_admin_data.py` | Autoliste für den Admin-Bereich aus `car_data.gd` |
 | `tests/admin_test.gd`, `tests/admin_test.js` | Tests: Admin-Änderungen im Spiel, Admin-Seite und Rechte |
 | `scripts/profile_card.gd` | Profil oben links im Startmenü |
+| `scripts/stats.gd`, `scripts/stats_ui.gd` | Spielerstatistik: Werte zählen, Fenster im Startmenü |
 | `tools/bake_avatars.gd` | rendert die Profilbilder aus den Spielmodellen |
 | `tests/profile_test.gd` | Test: Profil ändern, speichern und anzeigen |
 | `tests/konto_test.js` | Test: Anmelden, Übernahme, zwei Geräte, ohne Netz (Anleitung in der Datei) |
@@ -205,6 +211,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/audio_test.gd` | Test: Motorklang, Musikwechsel, Lautstärke, Sirene |
 | `tests/drive_test.gd` | automatischer Test: Fahren, Runde, Rennen, StVO, Diebstahl, Sparkonto, Autoverkauf |
 | `tests/craft_test.gd` | Test: Motorräder, Jetski, Flugzeuge, Hubschrauber, Fallschirm, Absturz, Flughafen und Hafen |
+| `tests/stats_test.gd` | Test: Statistik zählt, wird gespeichert und steht im Startmenü |
 | `tests/menu_test.gd` | Test: Startmenü, Start in der Stadt, Lenkrad |
 | `tests/damage_test.gd` | Test: Rauch bei Schaden, Reparaturpaket |
 | `tests/nitro_test.gd` | Test: Nitro einsammeln, Vorrat voll, zünden, Schub, Wiederkommen |

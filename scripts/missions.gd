@@ -415,6 +415,7 @@ static func task_icon(t: Dictionary) -> String:
 func _add(id: String, amount: float) -> void:
 	if amount <= 0.0:
 		return
+	Stats.event(save, id, amount)
 	for t in tasks():
 		if t.id == id and not t.done:
 			t.progress = float(t.progress) + amount
@@ -683,6 +684,7 @@ func _process(delta: float) -> void:
 		_ensure_day()
 	if main.start_menu != null:
 		return
+	Stats.play(save, delta)
 	_track(delta)
 	if not active.is_empty():
 		_update_active(delta)
@@ -743,6 +745,7 @@ func _track(delta: float) -> void:
 		_stvo_run = 0.0
 	if driving:
 		_set_max("top_speed", absf(car.speed_kmh))
+		Stats.best(save, "top_speed", absf(car.speed_kmh))
 		# Driften: Heck rutscht seitlich weg
 		var on_ground := car.rear_wheels.size() > 0 and car.rear_wheels[0].is_in_contact()
 		var side := absf(car.linear_velocity.dot(car.global_basis.x))

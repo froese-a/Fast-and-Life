@@ -1,4 +1,4 @@
-"""Autoliste für den Admin-Bereich (web/admin.js) aus scripts/car_data.gd lesen.
+"""Autoliste (scripts/car_data.gd) und Statistik-Werte (scripts/stats.gd) für den Admin-Bereich (web/admin.js) lesen.
 
 Aufruf: python3 tools/build_admin_data.py <ziel>/autos.json
 """
@@ -19,5 +19,9 @@ buy = [i for block in re.findall(r"^const (?:ORDER|BIKES) := \[(.*?)\]", rest, r
 missing = [i for i in buy if i not in cars]
 if missing or len(buy) < 10:
     sys.exit(f"Autoliste nicht lesbar: {missing}")
-json.dump({"autos": cars, "kaufbar": buy}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+stats_src = open(os.path.join(os.path.dirname(__file__), "..", "scripts", "stats.gd"), encoding="utf-8").read()
+stats = [json.loads(m) for m in re.findall(r"^\t(\[.*\]),$", stats_src.split("const LIST := [", 1)[1].split("\n]\n", 1)[0], re.M)]
+if len(stats) < 10 or any(len(s) != 4 for s in stats):
+    sys.exit("Statistik-Werte nicht lesbar")
+json.dump({"autos": cars, "kaufbar": buy, "statistik": stats}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
 print(len(cars), "Autos für den Admin-Bereich")

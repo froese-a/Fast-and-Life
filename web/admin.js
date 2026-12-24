@@ -28,6 +28,7 @@
     ".felder{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:12px}.felder label{color:#b9b0cf;font-size:15px}.felder input{margin-top:4px;font-size:18px}" +
     ".zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #2b2342}.zeile span{flex:1;min-width:180px}" +
     ".reihe{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.reihe>input,.reihe>select{flex:1;width:auto;min-width:200px}" +
+    ".werte{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:0}.werte dt{color:#b9b0cf;font-size:15px}.werte dd{margin:0;font-size:18px}" +
     ".post{white-space:pre-wrap;overflow-wrap:anywhere}.rot{border-color:#b3453a;color:#ffb3a6}pre{max-height:220px;overflow:auto;padding:12px;background:#0d0a18;border-radius:10px;font-size:13px;user-select:all;-webkit-user-select:all}" +
     "ol{margin:0 0 14px;padding-left:24px;color:#b9b0cf}li{margin-bottom:8px}a{color:#ffcc4d}.meldung{min-height:26px;margin:12px 0 0;color:#8cf09a}.meldung.fehler{color:#ff9d8a;display:block}";
 
@@ -100,7 +101,7 @@
       geld: hol("player/money", 3000), sparen: Math.round(hol("bank/savings", 0)), autos: hol("player/owned", ["pico"]).slice(),
       stellplaetze: hol("cars/garage_slots", 4), punkte: hol("stvo/points", 0), nitro: hol("cars/nitros", 0), pakete: hol("cars/repair_packs", 0),
       health: +f.health || 0, stamina: +f.stamina || 0, police: +f.police || 0, siege: hol("player/races_won", 0),
-      aktuell: hol("player/current", ""), stufen: stufen, name: String(p.name || ""), bild: String(p.bild || "")
+      aktuell: hol("player/current", ""), stufen: stufen, statistik: hol("stats/data", {}), name: String(p.name || ""), bild: String(p.bild || "")
     };
   }
 
@@ -120,10 +121,22 @@
   // ------------------------------------------------------------ Fenster
 
   function zahl(n) { return Number(n).toLocaleString("de-DE"); }
+  // Wert der Statistik als Text (Gegenstück: Stats.text in scripts/stats.gd)
+  function statText(w, art) {
+    var v = Number(w) || 0, m = Math.floor(v / 60), cs = Math.round(v * 100);
+    function komma(n) { return n.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+    function zwei(n) { return String(n).padStart(2, "0"); }
+    if (art === "zeit") return m >= 60 ? zahl(Math.floor(m / 60)) + " Std. " + m % 60 + " Min." : m + " Min.";
+    if (art === "km" || art === "m") return komma(v) + " " + art;
+    if (art === "kmh") return Math.round(v) + " km/h";
+    if (art === "geld") return zahl(Math.floor(v)) + " $";
+    if (art === "runde") return v <= 0 ? "noch keine" : Math.floor(cs / 6000) + ":" + zwei(Math.floor(cs / 100) % 60) + "," + zwei(cs % 100);
+    return zahl(Math.floor(v));
+  }
   function plural(n, eins, viele) { return n === 1 ? "1 " + eins : zahl(n) + " " + viele; }
 
   window.AdminBereich = function (k) {
-    var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [] };
+    var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [], statistik: [] };
     var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, nurMitKonto = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
@@ -286,7 +299,7 @@
         spieler.filter(function (p) { return (p.name + " " + p.google).toLowerCase().indexOf(s) >= 0; }).forEach(function (p) {
           liste.appendChild(el("button.spieler", "", { type: "button", onclick: function () { offen = p.uid; zeigeSpieler(p.uid); } }, [bild(p.stand),
             el("span", p.name + (p.uid === k.uid ? " (du)" : ""), {}, [
-              el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos")),
+              el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos") + (p.stand.statistik.since ? "  ·  Spielzeit: " + statText(p.stand.statistik.time, "zeit") : "")),
               el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
               p.wartet.length ? el("small.wartet", plural(p.wartet.length, "Änderung wartet", "Änderungen warten")) : null])]));
         });
@@ -369,6 +382,10 @@
         return el("option", autoName(id) + " (" + zahl(auto.autos[id].preis) + " $)", { value: id });
       }));
       wahl.setAttribute("aria-label", "Auto zum Schenken");
+      var seit = String(s.statistik.since || "").split("-").reverse().join(".");
+      var statistik = seit ? el("dl.werte", "", {}, auto.statistik.map(function (z) {
+        return el("div", "", {}, [el("dt", z[2]), el("dd", statText(s.statistik[z[1]], z[3]))]);
+      })) : null;
       var text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
       text.setAttribute("aria-label", "Nachricht an " + p.name);
       zeige([kopf(p.name, true),
@@ -382,6 +399,7 @@
             }, "Zurückgenommen.");
           })]);
         }), [
+        el("h3", "Statistik"), el("p", seit ? "Gezählt seit dem " + seit : "Noch keine Werte. Sie kommen, sobald " + p.name + " wieder spielt."), statistik,
         el("h3", "Werte"), werte, knopf("Werte speichern", speichern, ".haupt"),
         el("h3", "Autos (" + s.autos.length + ")")], autos, [
         wahl.options.length ? el("div.reihe", "", {}, [wahl, knopf("Auto schenken", function () { aendere(p, [{ art: "auto_dazu", auto: wahl.value }], autoName(wahl.value) + " ist geschenkt."); })]) : null,

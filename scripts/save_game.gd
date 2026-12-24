@@ -51,6 +51,7 @@ var profile := {"name": "", "bild": ""}   ## Benutzername und Profilbild (JPEG a
 var admin_notes: Array[String] = []   ## Hinweise zu Änderungen vom Admin, noch nicht angezeigt
 var admin_restart := false      ## Admin-Änderung, für die das laufende Spiel neu laden muss
 var admin_repair := false       ## Admin hat alle Autos repariert: auch das Auto auf der Straße
+var stats := {}                 ## Spielerstatistik (siehe Stats)
 var quests := {}                ## Tagesaufgaben, Missionen, Sonderlacke, Unterboden, Gutscheine
 
 
@@ -121,6 +122,7 @@ func load_game() -> void:
 	skills = cfg.get_value("player", "skills", {})
 	profile = cfg.get_value("player", "profile", profile)
 	quests = cfg.get_value("quests", "data", {})
+	stats = cfg.get_value("stats", "data", {})
 	hangar = cfg.get_value("hangar", "data", Hangar.default_data())
 	# Getankt wird nicht mehr: gekaufte größere Tanks ausbauen und einmalig den Preis erstatten
 	tank_payout = 0
@@ -278,6 +280,7 @@ func save_game() -> void:
 	cfg.set_value("player", "skills", skills)
 	cfg.set_value("player", "profile", profile)
 	cfg.set_value("quests", "data", quests)
+	cfg.set_value("stats", "data", Stats.sync(self))
 	cfg.set_value("hangar", "data", hangar)
 	_write(cfg)
 

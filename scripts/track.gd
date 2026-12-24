@@ -38,7 +38,7 @@ func _ready() -> void:
 
 func _build_curve() -> void:
 	# Catmull-Rom-Spline als Bezier: weiche Kurven durch alle Punkte.
-	var points := POINTS_ONLINE if Gfx.online == "rennbahn" else POINTS
+	var points := POINTS_ONLINE if Gfx.site == "rennbahn" else POINTS
 	var n := points.size()
 	curve.bake_interval = 1.0
 	for i in n:

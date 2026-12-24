@@ -97,7 +97,7 @@ func _ready() -> void:
 	if Gfx.has_city:
 		city = City.new()
 	else:
-		var park := OnlineMap.new() if Gfx.online != "" else RacePark.new()
+		var park := OnlineMap.new() if Gfx.site != "" else RacePark.new()
 		park.track = track
 		city = park
 	city.name = "City"

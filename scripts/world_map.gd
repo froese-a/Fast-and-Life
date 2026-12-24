@@ -17,7 +17,7 @@ var markers: Array = []
 const MARKER_PX := 30.0   ## Größe der Orts-Symbole auf der Karte
 ## x, z Bereich der Karte
 static var WORLD: Rect2 = Rect2(Terrain.X0, Terrain.Z0, Terrain.X1 - Terrain.X0, Terrain.Z1 - Terrain.Z0) if Gfx.small_map \
-	else OnlineMap.FLAT[Gfx.online].grow(90.0) if Gfx.online != "" \
+	else OnlineMap.FLAT[Gfx.site].grow(90.0) if Gfx.site != "" \
 	else (Rect2(-560, -560, 1120, 1120) if Gfx.track_only else Rect2(-800, -1120, 1600, 2020))
 
 var _canvas: Control

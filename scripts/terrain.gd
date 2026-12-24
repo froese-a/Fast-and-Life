@@ -5,10 +5,10 @@ extends Node3D
 
 const WATER_Y := -0.6
 ## Rand der Welt. Kleine Karte: nur die Stadt, der Stunt-Park und ein Ring aus Hügeln
-static var X0 := -380.0 if Gfx.small_map else (OnlineMap.WORLD.position.x if Gfx.online == "stadt" else (-600.0 if Gfx.track_only else -1200.0))
-static var X1 := 680.0 if Gfx.small_map else (OnlineMap.WORLD.end.x if Gfx.online == "stadt" else (600.0 if Gfx.track_only else 1200.0))
-static var Z0 := -1200.0 if Gfx.small_map else (OnlineMap.WORLD.position.y if Gfx.online == "stadt" else (-600.0 if Gfx.track_only else -1300.0))
-static var Z1 := -20.0 if Gfx.small_map else (OnlineMap.WORLD.end.y if Gfx.online == "stadt" else (600.0 if Gfx.track_only else 1100.0))
+static var X0 := -380.0 if Gfx.small_map else (OnlineMap.WORLD.position.x if Gfx.site == "stadt" else (-600.0 if Gfx.track_only else -1200.0))
+static var X1 := 680.0 if Gfx.small_map else (OnlineMap.WORLD.end.x if Gfx.site == "stadt" else (600.0 if Gfx.track_only else 1200.0))
+static var Z0 := -1200.0 if Gfx.small_map else (OnlineMap.WORLD.position.y if Gfx.site == "stadt" else (-600.0 if Gfx.track_only else -1300.0))
+static var Z1 := -20.0 if Gfx.small_map else (OnlineMap.WORLD.end.y if Gfx.site == "stadt" else (600.0 if Gfx.track_only else 1100.0))
 const STEP := 10.0
 const BED := -4.5
 
@@ -54,7 +54,7 @@ const FLAT := [
 	Rect2(225, -430, 200, 250),        # Hafen
 	Rect2(-210, -430, 320, 230),       # Stunt-Park (City.STUNT_C)
 ]
-static var FLAT_TRACK: Rect2 = OnlineMap.FLAT[Gfx.online] if Gfx.online != "" else Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
+static var FLAT_TRACK: Rect2 = OnlineMap.FLAT[Gfx.site] if Gfx.site != "" else Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
 ## Kleine Karte: Hier beginnen die Hügel direkt hinter den letzten Häusern. City trägt dafür vor dem
 ## Bau des Geländes alles Gebaute als Kreise ein: [Mitte (Vector2), Radius]
 static var BUILT: Array = []
@@ -252,7 +252,7 @@ static func boat_depth(x: float, z: float) -> float:
 static func is_site(x: float, z: float, margin := 0.0) -> bool:
 	var p := Vector2(x, z)
 	if Gfx.track_only:
-		return OnlineMap.is_built(p, margin) if Gfx.online != "" else RacePark.is_built(p, margin)
+		return OnlineMap.is_built(p, margin) if Gfx.site != "" else RacePark.is_built(p, margin)
 	return (Gfx.has_airport and FLAT[FLAT_AIRPORT].grow(margin).has_point(p)) \
 		or (Gfx.has_harbor and FLAT[FLAT_HARBOR].grow(margin).has_point(p)) \
 		or FLAT[FLAT_STUNT].grow(margin).has_point(p) \

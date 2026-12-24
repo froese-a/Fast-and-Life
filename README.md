@@ -8,6 +8,7 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
 - **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Direkt hinter den letzten Häusern beginnen Hügel. Alle wichtigen Orte der Stadt und der Stunt-Park sind dabei. Flughafen, Hafen (mit Hangar), Bergwerk und Rennstrecke gibt es nur auf der großen Karte (Schalter `Gfx.has_...` in `scripts/gfx.gd`); Missionen und Tagesaufgaben dafür erscheinen auf der kleinen Karte nicht. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
 - **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage, der Turbo Garage und der Vegas Bank sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
+- **Stuntpark:** derselbe Platz wie beim Online-Spielen (acht Bahnen, vor jeder Rampe mindestens 150 m Anlauf), aber allein und ohne Verbindung zu anderen. Deine Garage und die Turbo Garage stehen am Rand. Test: `godot --headless --fixed-fps 60 -s tests/stunt_map_test.gd -- --karte=stunt`.
 - **Online spielen:** drei eigene Karten mit anderen Spielern, siehe unten.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 

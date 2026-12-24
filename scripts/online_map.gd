@@ -1,6 +1,6 @@
 class_name OnlineMap
 extends RacePark
-## Die drei Karten zum Online-Spielen (Gfx.online):
+## Die drei Karten zum Online-Spielen (Gfx.site). Den Stuntpark gibt es auch allein (Gfx.online leer):
 ## - "rennbahn": eigene, längere Rennstrecke mit Boxengasse und Tribünen
 ## - "stunt": großer Platz mit Rampen, vor jeder Rampe mindestens 150 m Anlauf
 ## - "stadt": kleine Stadt mit eigenem Straßennetz, Autohaus und Läden
@@ -54,7 +54,7 @@ func _ready() -> void:
 	Terrain.BUILT = []
 	_body = StaticBody3D.new()
 	add_child(_body)
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			_build_race_site()
 		"stunt":
@@ -64,7 +64,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Gfx.online == "stadt":
+	if Gfx.site == "stadt":
 		_phase_time += delta
 		if _phase_time >= PHASE_TIMES[light_phase]:
 			_phase_time = 0.0
@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 
 ## Felsen und Kakteen bleiben hier weg
 static func is_built(p: Vector2, margin := 0.0) -> bool:
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			return ONLINE_PIT.grow(margin).has_point(p) or ONLINE_STANDS.any(func(s: Rect2): return s.grow(margin).has_point(p))
 		"stunt":
@@ -85,7 +85,7 @@ static func is_built(p: Vector2, margin := 0.0) -> bool:
 
 func is_on_road(p: Vector3) -> bool:
 	var v := Vector2(p.x, p.z)
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			return ONLINE_PIT.has_point(v)
 		"stunt":
@@ -95,7 +95,7 @@ func is_on_road(p: Vector3) -> bool:
 
 func nearest_road_pose(p: Vector3) -> Dictionary:
 	var here := Vector3(p.x, 0, p.z)
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			if ONLINE_PIT.has_point(Vector2(p.x, p.z)):
 				var q := Vector3(clampf(p.x, ONLINE_PIT.position.x + 8.0, ONLINE_PIT.end.x - 8.0), 0, ONLINE_FRONT + 10.0)
@@ -122,7 +122,7 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 
 
 func random_road_point(rng: RandomNumberGenerator) -> Vector3:
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			return track.sample(rng.randf() * track.length).pos
 		"stunt":
@@ -132,7 +132,7 @@ func random_road_point(rng: RandomNumberGenerator) -> Vector3:
 
 ## Startplatz: jeder der acht Spieler steht woanders
 func spawn_pose(slot := 0) -> Dictionary:
-	match Gfx.online:
+	match Gfx.site:
 		"rennbahn":
 			return {"pos": Vector3(-30.0 + slot * 9.0, 0, ONLINE_FRONT + 13.0), "dir": Vector3.RIGHT}
 		"stunt":

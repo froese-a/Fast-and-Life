@@ -385,6 +385,8 @@ func _busted() -> void:
 		main.force_exit_boat()
 	var fine := 500 * wanted
 	busts += 1
+	Stats.add(main.save, "busts")
+	Stats.add(main.save, "bust_fines", fine)
 	_bust_time = 0.0
 	set_wanted(0)
 	var station := Vector3.ZERO

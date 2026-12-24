@@ -20,6 +20,8 @@ var admin_button: Button
 var logout_button: Button
 var message_button: Button
 var map_button: Button
+var stats_button: Button
+var stats_ui: StatsUI
 var _admin_check_t := 0.0
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
@@ -133,7 +135,14 @@ func _ready() -> void:
 	# Zurück zur Startseite (web/index.html), die gibt es nur im Browser
 	map_button = _button("Karte wählen", func(): choose_map.emit(), 24)
 	map_button.visible = SaveGame.konto() != null
-	_main_box.add_child(map_button)
+	map_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row_map := HBoxContainer.new()
+	row_map.add_theme_constant_override("separation", 10)
+	_main_box.add_child(row_map)
+	row_map.add_child(map_button)
+	stats_button = _button("Statistik", _show_stats, 24)
+	stats_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row_map.add_child(stats_button)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
 	_main_box.add_child(row2)
@@ -358,6 +367,21 @@ func _update_labels() -> void:
 		_mode_buttons[m].button_pressed = (m == GameSettings.steer_mode)
 	_sens_label.text = "Empfindlichkeit:  %d %%" % int(round(GameSettings.steer_sens * 100.0))
 	_range_label.text = "Lenkrad-Drehung (Vollausschlag):  %d°" % int(GameSettings.wheel_range)
+
+
+func _show_stats() -> void:
+	if stats_ui:
+		return
+	stats_ui = StatsUI.new()
+	stats_ui.save = save
+	stats_ui.closed.connect(_hide_stats)
+	add_child(stats_ui)
+
+
+func _hide_stats() -> void:
+	if stats_ui:
+		stats_ui.queue_free()
+		stats_ui = null
 
 
 func _show_settings() -> void:

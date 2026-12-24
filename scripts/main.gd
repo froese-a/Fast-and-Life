@@ -1608,6 +1608,7 @@ func _on_car_exploded() -> void:
 		save.save_game()
 		hud.set_repair_packs(save.repair_packs)
 		return
+	Stats.add(save, "wrecks")
 	var dead := car
 	var pos := dead.global_position
 	_explosion_fx(pos)

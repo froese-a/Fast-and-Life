@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "online": {
+      "$karte": {
+        "$raum": {
+          ".read": "auth != null && $karte.matches(/^(rennbahn|stunt|stadt)$/) && $raum.matches(/^([1-9]|1[0-2])$/)",
+          "spieler": {
+            "$platz": {
+              ".write": "auth != null && $karte.matches(/^(rennbahn|stunt|stadt)$/) && $raum.matches(/^([1-9]|1[0-2])$/) && $platz.matches(/^[0-7]$/) && (!data.exists() || data.child('u').val() === auth.uid)",
+              ".validate": "newData.hasChildren(['u', 'k', 'n', 'a', 'h'])",
+              "u": { ".validate": "newData.val() === auth.uid" },
+              "k": { ".validate": "newData.isString() && newData.val().length <= 12" },
+              "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
+              "a": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]+$/) && newData.val().length <= 40" },
+              "f": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{6}$/)" },
+              "h": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99" },
+              "g": { ".validate": "newData.isString() && newData.val().matches(/^[a-z]+$/) && newData.val().length <= 12" },
+              "$rest": { ".validate": false }
+            }
+          },
+          "pos": {
+            "$platz": {
+              ".write": "auth != null && (data.parent().parent().child('spieler').child($platz).child('u').val() === auth.uid || (!newData.exists() && !data.parent().parent().child('spieler').child($platz).exists()))",
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            }
+          },
+          "chat": {
+            "$platz": {
+              ".write": "auth != null && ((!newData.exists() && !data.parent().parent().child('spieler').child($platz).exists()) || (data.parent().parent().child('spieler').child($platz).child('u').val() === auth.uid && (!data.exists() || !newData.exists() || data.child('z').val() < now - 1000)))",
+              ".validate": "newData.hasChildren(['t', 'z'])",
+              "t": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 240" },
+              "z": { ".validate": "newData.val() === now" },
+              "$rest": { ".validate": false }
+            }
+          },
+          "rennen": {
+            ".write": "auth != null && newData.exists() && (!data.exists() || data.child('s').val() < now)",
+            ".validate": "$karte === 'rennbahn' && newData.hasChildren(['s', 'p'])",
+            "s": { ".validate": "newData.isNumber() && newData.val() > now && newData.val() < now + 60000" },
+            "p": { ".validate": "newData.isNumber() && data.parent().parent().child('spieler').child('' + newData.val()).child('u').val() === auth.uid" },
+            "$rest": { ".validate": false }
+          },
+          "fahrer": {
+            "$platz": {
+              ".write": "auth != null && (data.parent().parent().child('spieler').child($platz).child('u').val() === auth.uid || (!newData.exists() && !data.parent().parent().child('spieler').child($platz).exists()))",
+              ".validate": "newData.hasChildren(['r', 'z'])",
+              "r": { ".validate": "newData.isNumber() && newData.val() === data.parent().parent().parent().child('rennen/s').val()" },
+              "z": { ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === -1 || (newData.val() < now + 5000 && newData.val() > newData.parent().child('r').val() + 30000))" },
+              "$rest": { ".validate": false }
+            }
+          },
+          "$rest": { ".validate": false }
+        }
+      }
+    }
+  }
+}

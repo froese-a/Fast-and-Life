@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fast and Life</title>
-<meta name="description" content="Open-World-Autospiel im Browser. Wähle große Karte, kleine Karte oder nur die Rennstrecke, gute oder einfache Grafik.">
+<meta name="description" content="Open-World-Autospiel im Browser. Wähle große Karte, kleine Karte oder nur die Rennstrecke, oder fahr online mit anderen Spielern.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d0a18">
 <link rel="icon" href="index.icon.png">
@@ -34,6 +34,15 @@ header p { margin: 6px 0 0; color: var(--soft); }
 #konto { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 900px) { header { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; } #konten { flex: none; flex-wrap: nowrap; margin: 0; } }
 main { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(14px, 2.4vw, 28px); }
+main[hidden] { display: none; }
+#karten .online { grid-column: 1 / -1; flex-direction: row; align-items: center; border-color: var(--pink); }
+#karten .online img { width: clamp(150px, 24%, 300px); }
+#onlinekarten { grid-template-columns: repeat(3, 1fr); }
+#onlinekarten .oben { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.oben p { margin: 0; color: var(--soft); flex: 1 1 280px; }
+.zurueck { min-height: 48px; padding: 0 18px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; text-decoration: none; background: #1a1529; border: 2px solid #3b3158; border-radius: 10px; }
+.zurueck:hover { border-color: var(--pink); }
+.zurueck:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .wahl {
   display: flex; flex-direction: column; overflow: hidden;
   color: inherit; text-decoration: none; background: #1a1529;
@@ -48,10 +57,12 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
 .text p { margin: 4px 0 0; color: var(--soft); font-size: 16px; }
 .zuletzt h2::after { content: "zuletzt gespielt"; display: inline-block; margin-left: 10px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 900px) and (min-height: 481px) {
-  main { grid-template-columns: repeat(2, 1fr); }
+  #karten { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  main { grid-template-columns: 1fr; }
+  #karten, #onlinekarten { grid-template-columns: 1fr; }
+  #karten .online { flex-direction: column; align-items: stretch; }
+  #karten .online img { width: 100%; }
 }
 @media (max-height: 480px) {
   header, main { max-width: none; }
@@ -75,7 +86,14 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
     <button id="abmelden" type="button" hidden>Abmelden</button>
   </div>
 </header>
-<main>
+<main id="karten">
+  <a class="wahl online" href="#online">
+    <img src="karte-online-rennbahn.jpg?v=__VERSION__" width="960" height="540" alt="Mehrere Spieler mit Namen über den Autos vor der Startlinie">
+    <div class="text">
+      <h2>Online spielen</h2>
+      <p>Fahr mit anderen Spielern auf derselben Karte, schreibt euch im Chat und fahrt Rennen gegeneinander.</p>
+    </div>
+  </a>
   <a class="wahl" data-grafik="normal" href="spiel.html?grafik=normal&amp;v=__VERSION__">
     <img src="grafik-normal.jpg?v=__VERSION__" width="960" height="540" alt="Gelbes Auto in der Stadt mit Schatten und Straßenstruktur">
     <div class="text">
@@ -105,6 +123,33 @@ h2 { margin: 0; font-size: 22px; line-height: 1.2; }
     </div>
   </a>
 </main>
+<main id="onlinekarten" hidden>
+  <div class="oben">
+    <a class="zurueck" href="#">Zurück</a>
+    <p>Online spielen: Such dir eine Karte aus. Du brauchst dafür ein Konto, es ist kostenlos.</p>
+  </div>
+  <a class="wahl" data-grafik="online-rennbahn" href="spiel.html?grafik=normal&amp;karte=online-rennbahn&amp;v=__VERSION__">
+    <img src="karte-online-rennbahn.jpg?v=__VERSION__" width="960" height="540" loading="lazy" alt="Autos mit Namen vor der Startlinie der Rennbahn">
+    <div class="text">
+      <h2>Rennbahn</h2>
+      <p>Lange Strecke mit Boxengasse. Bis zu acht fahren gegeneinander.</p>
+    </div>
+  </a>
+  <a class="wahl" data-grafik="online-stunt" href="spiel.html?grafik=normal&amp;karte=online-stunt&amp;v=__VERSION__">
+    <img src="karte-online-stunt.jpg?v=__VERSION__" width="960" height="540" loading="lazy" alt="Autos nehmen Anlauf, eins springt über die Rampe">
+    <div class="text">
+      <h2>Stuntpark</h2>
+      <p>Acht Bahnen mit Rampen und viel Platz zum Anlaufnehmen.</p>
+    </div>
+  </a>
+  <a class="wahl" data-grafik="online-stadt" href="spiel.html?grafik=normal&amp;karte=online-stadt&amp;v=__VERSION__">
+    <img src="karte-online-stadt.jpg?v=__VERSION__" width="960" height="540" loading="lazy" alt="Autos auf einer Straße der kleinen Stadt">
+    <div class="text">
+      <h2>Kleine Stadt</h2>
+      <p>Straßen, Autohaus, Garage und Läden. Treffpunkt zum Cruisen.</p>
+    </div>
+  </a>
+</main>
 <script src="firebase-config.js?v=__VERSION__"></script>
 <script src="konto.js?v=__VERSION__"></script>
 <script>
@@ -125,10 +170,19 @@ if (window.Konto && Konto.verfuegbar) {
     adminKnopf.hidden = !Konto.istAdmin() && !(Konto.angemeldet() && new URLSearchParams(location.search).has("admin"));
   });
 }
+// "Online spielen" zeigt die drei Online-Karten, die Zurück-Taste führt wieder hierher
+function ansicht() {
+  var online = location.hash === "#online";
+  document.getElementById("karten").hidden = online;
+  document.getElementById("onlinekarten").hidden = !online;
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", ansicht);
+ansicht();
 // Merkt sich die letzte Wahl nur, um sie zu markieren. Gewählt wird jedes Mal neu.
 try {
   var zuletzt = localStorage.getItem("grafik");
-  document.querySelectorAll(".wahl").forEach(function (a) {
+  document.querySelectorAll(".wahl[data-grafik]").forEach(function (a) {
     if (a.dataset.grafik === zuletzt) a.classList.add("zuletzt");
     a.addEventListener("click", function () {
       try { localStorage.setItem("grafik", a.dataset.grafik); } catch (e) {}

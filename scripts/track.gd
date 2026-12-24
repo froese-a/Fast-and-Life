@@ -15,6 +15,15 @@ const POINTS := [
 	Vector2(-170, 10), Vector2(-200, -80), Vector2(-140, -140),
 ]
 
+## Rennbahn zum Online-Spielen: länger und schneller, mit zwei langen Geraden
+const POINTS_ONLINE := [
+	Vector2(0, -180), Vector2(140, -182), Vector2(260, -165), Vector2(320, -95), Vector2(300, -10),
+	Vector2(220, 25), Vector2(130, 0), Vector2(50, 20), Vector2(30, 100), Vector2(90, 160),
+	Vector2(190, 165), Vector2(250, 215), Vector2(215, 285), Vector2(110, 300), Vector2(-10, 285),
+	Vector2(-90, 220), Vector2(-110, 130), Vector2(-170, 70), Vector2(-260, 60), Vector2(-320, 0),
+	Vector2(-325, -90), Vector2(-260, -160), Vector2(-140, -180),
+]
+
 var curve := Curve3D.new()
 var length := 0.0
 
@@ -29,17 +38,18 @@ func _ready() -> void:
 
 func _build_curve() -> void:
 	# Catmull-Rom-Spline als Bezier: weiche Kurven durch alle Punkte.
-	var n := POINTS.size()
+	var points := POINTS_ONLINE if Gfx.online == "rennbahn" else POINTS
+	var n := points.size()
 	curve.bake_interval = 1.0
 	for i in n:
-		var p := _p3(POINTS[i])
-		var prev := _p3(POINTS[(i - 1 + n) % n])
-		var next := _p3(POINTS[(i + 1) % n])
+		var p := _p3(points[i])
+		var prev := _p3(points[(i - 1 + n) % n])
+		var next := _p3(points[(i + 1) % n])
 		var t := (next - prev) / 6.0
 		curve.add_point(p, -t, t)
 	# Punkt 0 noch einmal ans Ende, damit die Runde geschlossen ist.
-	var p0 := _p3(POINTS[0])
-	var t0 := (_p3(POINTS[1]) - _p3(POINTS[n - 1])) / 6.0
+	var p0 := _p3(points[0])
+	var t0 := (_p3(points[1]) - _p3(points[n - 1])) / 6.0
 	curve.add_point(p0, -t0, t0)
 	length = curve.get_baked_length()
 

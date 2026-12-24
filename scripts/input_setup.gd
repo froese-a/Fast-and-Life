@@ -31,6 +31,7 @@ static func setup() -> void:
 	_add("nose_down", [KEY_DOWN, KEY_S], [], [JOY_AXIS_LEFT_Y, 1.0])
 	_add("map", [KEY_M], [JOY_BUTTON_BACK], [])
 	_add("stvo_toggle", [KEY_V], [], [])
+	_add("chat", [KEY_T], [], [])
 	_add("missions", [KEY_J], [], [])
 	_add("help", [KEY_F1, KEY_ESCAPE], [JOY_BUTTON_START], [])
 

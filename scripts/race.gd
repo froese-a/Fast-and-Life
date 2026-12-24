@@ -92,18 +92,12 @@ func start(star_count := DEFAULT_STARS) -> void:
 	var lv := level(stars)
 	racers.clear()
 	_finish_order.clear()
-	var slots := []
-	for k in BOTS + 1:
-		var back := 14.0 + k * 9.0
-		var side := -3.5 if k % 2 == 0 else 3.5
-		slots.append([back, side])
 	var player_slot := 3
 	var bot_k := 0
 	var models := bot_models(stars, player.model_id)
-	for k in slots.size():
-		var s := track.sample(track.length - slots[k][0])
-		var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
-		var pos: Vector3 = s.pos + right * slots[k][1]
+	for k in BOTS + 1:
+		var s := grid_pose(track, k)
+		var pos: Vector3 = s.pos
 		var car: Car
 		var name := "Du"
 		var bot: RaceBot = null
@@ -123,7 +117,7 @@ func start(star_count := DEFAULT_STARS) -> void:
 			bot.car = car
 			bot.track = track
 			bot.skill = randf_range(lv.skill[0], lv.skill[1])
-			bot.side_offset = slots[k][1] * 0.3
+			bot.side_offset = s.side * 0.3
 			name = BOT_NAMES[bot_k]
 			bot_k += 1
 		car.place_at(pos, s.dir)
@@ -190,10 +184,18 @@ func _physics_process(delta: float) -> void:
 
 
 func _track_progress(r: Dictionary) -> void:
-	if r.done:
+	if r.done or not count_laps(r, track, r.car.global_position):
 		return
-	var off := track.offset_of(r.car.global_position)
-	var L := track.length
+	r.done = true
+	_finish_order.append(r)
+	if r.car == player:
+		_player_finished()
+
+
+## Runden eines Fahrers mitzählen: r braucht lap, last und progress. true = im Ziel
+static func count_laps(r: Dictionary, on: Track, pos: Vector3) -> bool:
+	var off := on.offset_of(pos)
+	var L := on.length
 	if r.last > L * 0.85 and off < L * 0.15:
 		r.lap += 1
 	elif r.last < L * 0.15 and off > L * 0.85:
@@ -201,11 +203,15 @@ func _track_progress(r: Dictionary) -> void:
 	r.last = off
 	r.progress = r.lap * L + off
 	# Ziel: nach LAPS Überquerungen der Ziellinie (die erste ist der Start)
-	if r.lap >= LAPS + 1:
-		r.done = true
-		_finish_order.append(r)
-		if r.car == player:
-			_player_finished()
+	return r.lap >= LAPS + 1
+
+
+## Startplatz k (0 = vorne) hinter der Linie: abwechselnd links und rechts
+static func grid_pose(on: Track, k: int) -> Dictionary:
+	var s := on.sample(on.length - 14.0 - k * 9.0)
+	var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
+	var side := -3.5 if k % 2 == 0 else 3.5
+	return {"pos": s.pos + right * side, "dir": s.dir, "side": side}
 
 
 func _player_finished() -> void:

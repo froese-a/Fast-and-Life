@@ -473,7 +473,8 @@ func next_story() -> Dictionary:
 
 ## Gibt es den Ort des Auftraggebers auf dieser Karte?
 static func playable(d: Dictionary) -> bool:
-	return Gfx.has_city or String(d.at[0]) == "race"
+	# Online fährt man an der Startlinie gegen andere Spieler, nicht gegen Bots
+	return Gfx.has_city or (String(d.at[0]) == "race" and Gfx.online == "")
 
 
 func story_done() -> int:

@@ -28,6 +28,7 @@ var theft: BoatTheft         ## fremde Boote zum Klauen
 var hangar_ui: HangarUI
 var audio: GameAudio           ## Motoren, Geräusche und Musik
 var taxi: TaxiService          ## Taxi per Handy
+var online: OnlinePlay         ## die anderen Spieler, nur auf den Online-Karten
 var _water_time := 0.0
 ## Leben der Figur 0..100. Aussteigen in voller Fahrt tut weh; erholt sich langsam von selbst.
 var person_health := 100.0
@@ -78,6 +79,7 @@ var _near_building := {}
 var _lap_running := false
 var _lap_time := 0.0
 var _last_lap := -1.0
+var _online_best := -1.0
 var _laps := 0
 var _last_offset := 0.0
 var _checkpoints := [false, false, false]
@@ -95,7 +97,7 @@ func _ready() -> void:
 	if Gfx.has_city:
 		city = City.new()
 	else:
-		var park := RacePark.new()
+		var park := OnlineMap.new() if Gfx.online != "" else RacePark.new()
 		park.track = track
 		city = park
 	city.name = "City"
@@ -139,7 +141,7 @@ func _ready() -> void:
 	var with_menu := not SaveGame.disabled or StartMenu.force
 	if with_menu:
 		# Start in der Stadt, mit Startbildschirm
-		var spawn: Dictionary = city.nearest_road_pose(_building_pos("home"))
+		var spawn: Dictionary = city.spawn_pose() if city is OnlineMap else city.nearest_road_pose(_building_pos("home"))
 		_spawn_car(save.current, spawn.pos, spawn.dir)
 		_last_offset = 0.0
 	else:
@@ -237,7 +239,7 @@ func _ready() -> void:
 	markers = []
 	if Gfx.has_track:
 		markers.append({"pos": race_zone, "color": Color(0.3, 1, 0.4), "name": "Rennstrecke", "kind": "race"})
-	if Gfx.has_city:
+	if dealer_zone != Vector3.ZERO:
 		markers.append({"pos": dealer_zone, "color": Color(0.3, 0.8, 1), "name": "Autohaus Sunset Motors", "kind": "dealer"})
 	# Nur Gebäude mit Punkt auf der Karte zeigen beim Vorbeifahren ein Banner (on_map).
 	# Alle Kasinos kommen auf die Karte, auch die ohne festen Ort.
@@ -271,6 +273,13 @@ func _ready() -> void:
 		if not ui_blocked():
 			_open_map())
 	# Tagesaufgaben und Missionen
+	if Gfx.online != "":
+		online = OnlinePlay.new()
+		online.name = "Online"
+		online.main = self
+		add_child(online)
+		hud.add_online(online)
+		hud.minimap.online = online
 	missions = Missions.new()
 	missions.name = "Missions"
 	missions.main = self
@@ -421,6 +430,8 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 ## Startplatz außerhalb der Stadt (auch bei Fahrverbot): vor der Ziellinie der Rennstrecke,
 ## ohne Rennstrecke am Ende des Zubringers beim Stunt-Park
 func _outside_pose() -> Dictionary:
+	if city is OnlineMap:
+		return city.spawn_pose()
 	if Gfx.has_track or city.connector_edge < 0:
 		return track.sample(track.length - 25.0)
 	var e: Dictionary = city.edges[city.connector_edge]
@@ -587,7 +598,7 @@ func _process(_delta: float) -> void:
 	hud.set_nitro(save.nitros, car.nitro_left / Car.NITRO_TIME, avatar == car)
 	_update_person_health(_delta)
 	# Rundenzeiten nur im Rennen oder auf der Rennstrecke
-	hud.laps_visible = race.is_active() or track.distance_to_center(avatar.global_position) < 22.0
+	hud.laps_visible = racing() or track.distance_to_center(avatar.global_position) < 22.0
 	if ui_blocked():
 		return
 	if Gfx.has_city and Input.is_action_just_pressed("stvo_toggle"):
@@ -624,7 +635,10 @@ func _process(_delta: float) -> void:
 	if riding is Aircraft:
 		hud.set_banner("")
 		return
-	if not race.is_active():
+	if online and Input.is_action_just_pressed("chat"):
+		online.open_chat()
+		return
+	if not racing():
 		var p := avatar.global_position
 		if not on_foot and Vector2(p.x, p.z).distance_to(Vector2(race_pillar.x, race_pillar.z)) < BANNER_R:
 			_zone = "race"
@@ -654,7 +668,13 @@ func _process(_delta: float) -> void:
 					other = Vector2(p.x, p.z).distance_to(_near_building.pillar)
 				if gd2 < other:
 					_zone = "mission"
-	if _zone == "steal":
+	var offer := {}
+	if online and _zone in ["", "race"]:
+		offer = online.race.banner(_zone == "race")
+		_zone = "race" if offer.get("action", "") != "" else ""
+	if not offer.is_empty():
+		hud.set_banner(offer.title, offer.sub, Color(0.3, 1, 0.4), offer.action != "", offer.action, "", "race")
+	elif _zone == "steal":
 		var sid := _steal_target.model_id
 		var bike := CarData.is_bike(sid)
 		hud.set_banner(("Geparktes Motorrad: " if bike else "Geparkter ") + CarData.full_name(sid), "%s  ·  Wert %s  ·  " % [CarData.rarity_name(sid), SaveGame.fmt_money(Crime.car_value(sid))] + ("Schloss knacken" if bike else "Auto knacken"), Color(1, 0.4, 0.3), true, "Knacken", CarModel.car_path(CarData.get_model(sid).mesh, false), "steal")
@@ -670,7 +690,9 @@ func _process(_delta: float) -> void:
 	else:
 		hud.set_banner("")
 	if Input.is_action_just_pressed("interact") and _zone != "":
-		if _zone == "race":
+		if _zone == "race" and online:
+			online.race.press()
+		elif _zone == "race":
 			_open_race()
 		elif _zone == "garage":
 			_open_garage()
@@ -1054,6 +1076,7 @@ func _open_map() -> void:
 	world_map.boats = boats
 	world_map.fleet = fleet
 	world_map.markers = markers
+	world_map.online = online
 	world_map.closed.connect(_close_map)
 	add_child(world_map)
 	hud.visible = false
@@ -1132,6 +1155,11 @@ func _close_race_pause() -> void:
 		race_pause = null
 	get_tree().paused = false
 	hud.visible = true
+
+
+## Läuft gerade ein Rennen, gegen Bots oder online?
+func racing() -> bool:
+	return race.is_active() or (online != null and online.race.is_racing())
 
 
 func _race_allowed() -> bool:
@@ -1216,7 +1244,7 @@ func _on_select(id: String) -> void:
 func _physics_process(delta: float) -> void:
 	if _menu_pause_pending:
 		_settle_for_menu(delta)
-	if Gfx.has_track and not race.is_active():
+	if Gfx.has_track and not racing():
 		_update_laps(delta)
 
 
@@ -1247,7 +1275,12 @@ func _update_laps(delta: float) -> void:
 func _finish_lap() -> void:
 	_laps += 1
 	_last_lap = _lap_time
-	if save.best_lap < 0.0 or _lap_time < save.best_lap:
+	if online:
+		# Andere Strecke als sonst: Die Bestzeit im Spielstand gehört der in Las Vegas
+		if _online_best < 0.0 or _lap_time < _online_best:
+			_online_best = _lap_time
+		hud.show_toast("Runde " + _fmt(_lap_time), 2.5)
+	elif save.best_lap < 0.0 or _lap_time < save.best_lap:
 		save.best_lap = _lap_time
 		save.money += NEW_BEST_BONUS
 		hud.set_money(save.money)
@@ -1260,7 +1293,8 @@ func _finish_lap() -> void:
 func _update_lap_text() -> void:
 	var t := "Runde  %s\n" % (_fmt(_lap_time) if _lap_running else "--:--.--")
 	t += "Letzte  %s\n" % (_fmt(_last_lap) if _last_lap >= 0.0 else "--:--.--")
-	t += "Beste   %s\n" % (_fmt(save.best_lap) if save.best_lap >= 0.0 else "--:--.--")
+	var best := _online_best if online else save.best_lap
+	t += "Beste   %s\n" % (_fmt(best) if best >= 0.0 else "--:--.--")
 	t += CarData.full_name(car.model_id)
 	hud.set_lap_text(t)
 
@@ -1374,6 +1408,8 @@ func _open_start_menu() -> void:
 	elif race.is_active():
 		_open_race_pause()
 		return
+	elif online and online.race.is_racing():
+		online.race.give_up()      # die anderen fahren weiter, eine Pause gibt es online nicht
 	_restore_paint()
 	car.controls_enabled = false
 	hud.visible = false
@@ -1630,7 +1666,7 @@ func _on_car_exploded() -> void:
 	save.save_game()
 	hud.set_money(save.money)
 	# Im Rennen geht es an derselben Stelle der Strecke in Fahrtrichtung weiter
-	var pose: Dictionary = track.sample(track.offset_of(pos)) if race.is_active() else nearest_road_pose(pos)
+	var pose: Dictionary = track.sample(track.offset_of(pos)) if racing() else nearest_road_pose(pos)
 	_spawn_car(id, pose.pos, pose.dir)
 
 
@@ -1923,7 +1959,7 @@ func _update_door() -> void:
 				_exit_boat()
 		return
 	hud.set_climb(on_foot and walker != null and walker.can_climb)
-	if race.is_active() or ui_blocked() or interior != null:
+	if racing() or ui_blocked() or interior != null:
 		hud.set_door(false)
 		_show_door_marker({})
 		return

@@ -293,9 +293,10 @@
 
   // Vor dem Spielstart: hält an, bis man angemeldet ist
   async function sperreOhneKonto() {
-    if (modus === "konto" || !await anmeldungPflicht()) return;
+    var online = !!onlineKarte();
+    if (modus === "konto" || !online && !await anmeldungPflicht()) return;
     await new Promise(function (weiter) {
-      var w = offen = fenster('<h2>Bitte melde dich an</h2><p>Zum Spielen brauchst du gerade ein Konto. Es ist kostenlos und schnell erstellt.</p>' + kontoHtml() +
+      var w = offen = fenster('<h2>Bitte melde dich an</h2><p>' + (online ? "Zum Online-Spielen" : "Zum Spielen") + ' brauchst du ' + (online ? "" : "gerade ") + 'ein Konto. Es ist kostenlos und schnell erstellt.</p>' + kontoHtml() +
         '<div class="ende"><button class="knopf start">Zur Startseite</button></div>', "Bitte melde dich an");
       w.querySelector(".start").onclick = function () { location.href = basis || "./"; };
       verbindeKonto(w, function () { offen = null; w.host.remove(); weiter(); });
@@ -311,6 +312,26 @@
     gemeldet = true;
     await frage("Bitte melde dich an", "Zum Spielen brauchst du ab jetzt ein Konto. Dein Fortschritt bleibt erhalten und kommt beim Anmelden mit.", ["Zur Anmeldung"]);
     location.reload();
+  }
+
+  // ------------------------------------------------------------ Online spielen
+
+  // "rennbahn", "stunt", "stadt" oder "" (siehe scripts/online_map.gd)
+  function onlineKarte() {
+    var m = (new URLSearchParams(location.search).get("karte") || "").match(/^online-(\w+)$/);
+    return m && cfg ? m[1] : "";
+  }
+
+  // Läuft neben dem Spielstart her, das Spiel wartet nicht auf die Verbindung
+  function starteOnline() {
+    // Andere sehen nur den Benutzernamen, nie die E-Mail oder den Namen aus dem Google-Konto
+    var mail = nutzer.email || "", ende = adresse("");
+    var name = mail.slice(-ende.length) === ende ? nutzer.displayName || mail.slice(0, -ende.length) : "";
+    return Online.starte({
+      lade: function () { return ladeSkript("firebase-database-compat.js"); },
+      karte: onlineKarte(), uid: nutzer.uid, name: name, fenster: fenster, frage: frage, sendePost: sendePost,
+      adressen: cfg.testDatabase || [cfg.databaseURL, "https://" + cfg.projectId + "-default-rtdb.firebaseio.com"]
+    });
   }
 
   // ------------------------------------------------------------ Nachricht an den Admin
@@ -850,6 +871,9 @@
       imSpiel = true;
       return vorbereiten().then(sperreOhneKonto).then(function () {
         if (modus === "konto") still(hochladen(true));
+        // Vor dem Spiel, denn das sucht gleich beim Start nach window.Online
+        if (modus === "konto" && onlineKarte()) return ladeSkript("../online.js").then(function () { still(starteOnline()); }).catch(function (e) { console.warn("Konto:", e.message); });
+      }).then(function () {
         return engine.startGame(optionen);
       });
     },

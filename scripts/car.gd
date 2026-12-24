@@ -75,6 +75,7 @@ var gear := 1
 var lights_on := false
 var blinker := 0              # -1 links, 1 rechts, 2 Warnblinker, 0 aus
 var horn := false
+var brake_lit := false
 
 # Zustand für "Bremse halten: bremsen, im Stand Rückwärts"
 var _stop_hold_time := 0.0
@@ -1464,11 +1465,16 @@ func _update_gearbox(v_fwd: float, gas: float, brake_in: float) -> void:
 		if gas > 0.1 and kmh < 3.0:
 			rpm = 2500.0
 	var braking_now := (not reverse_mode and brake_in > 0.1) or (reverse_mode and gas > 0.1) or _handbrake_now
+	show_brake_light(braking_now)
+
+
+func show_brake_light(on: bool) -> void:
+	brake_lit = on
 	for m in _brake_lights:
-		m.material_override = _mat_brake_on if braking_now else _mat_brake_off
+		m.material_override = _mat_brake_on if on else _mat_brake_off
 	if _real_brake:
-		_real_brake.emission = Color(1, 0.04, 0.03) if braking_now else Color(0.6, 0.02, 0.02)
-		_real_brake.emission_energy_multiplier = 4.0 if braking_now else 0.5
+		_real_brake.emission = Color(1, 0.04, 0.03) if on else Color(0.6, 0.02, 0.02)
+		_real_brake.emission_energy_multiplier = 4.0 if on else 0.5
 
 
 func _check_upside_down(delta: float) -> void:

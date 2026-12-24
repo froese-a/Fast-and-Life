@@ -86,41 +86,41 @@ func _build_pit() -> void:
 
 
 ## Box mit drei Rolltoren, Dach und Leuchtband
-func _build_box(sb: SiteBuilder, bname: String, kind: String, x: float, col: Color) -> void:
-	var c := Vector3(x, 0, PIT_FRONT - BOX_SIZE.y * 0.5)
+func _build_box(sb: SiteBuilder, bname: String, kind: String, x: float, col: Color, front := PIT_FRONT) -> void:
+	var c := Vector3(x, 0, front - BOX_SIZE.y * 0.5)
 	sb.box(c, Vector3(BOX_SIZE.x, 5.4, BOX_SIZE.y), Color(0.86, 0.86, 0.88), true)
 	sb.box(c + Vector3(0, 5.4, 0.8), Vector3(BOX_SIZE.x + 1.2, 0.5, BOX_SIZE.y + 2.8), Color(0.22, 0.23, 0.27))
-	sb.box(Vector3(x, 4.75, PIT_FRONT + 0.05), Vector3(BOX_SIZE.x, 0.3, 0.2), col, false, 0.0, "light")
+	sb.box(Vector3(x, 4.75, front + 0.05), Vector3(BOX_SIZE.x, 0.3, 0.2), col, false, 0.0, "light")
 	for k in 3:
 		var gx := x + (k - 1) * 8.2
-		sb.box(Vector3(gx, 0, PIT_FRONT), Vector3(6.8, 4.2, 0.16), SHUTTER)
+		sb.box(Vector3(gx, 0, front), Vector3(6.8, 4.2, 0.16), SHUTTER)
 		for r in range(1, 6):
-			sb.box(Vector3(gx, r * 0.7, PIT_FRONT + 0.06), Vector3(6.8, 0.06, 0.12), SHUTTER.darkened(0.35))
+			sb.box(Vector3(gx, r * 0.7, front + 0.06), Vector3(6.8, 0.06, 0.12), SHUTTER.darkened(0.35))
 	# Schild auf dem Dach
-	sb.box(Vector3(x, 5.9, PIT_FRONT + 1.0), Vector3(15, 2.2, 0.3), Color(0.08, 0.08, 0.11))
-	sb.label(bname.get_slice(" (", 0).to_upper(), Vector3(x, 7.0, PIT_FRONT + 1.18), 0.0, 72, col)
+	sb.box(Vector3(x, 5.9, front + 1.0), Vector3(15, 2.2, 0.3), Color(0.08, 0.08, 0.11))
+	sb.label(bname.get_slice(" (", 0).to_upper(), Vector3(x, 7.0, front + 1.18), 0.0, 72, col)
 	buildings.append({"name": bname, "kind": kind, "color": col, "model": "", "rot": 0.0, "height": 5.9,
 		"rect": Rect2(c.x - BOX_SIZE.x * 0.5, c.z - BOX_SIZE.y * 0.5, BOX_SIZE.x, BOX_SIZE.y),
-		"spot": Vector2(x, PIT_FRONT + 4.0)})
+		"spot": Vector2(x, front + 4.0)})
 
 
 ## Tribüne gegenüber der Boxengasse, bunte Sitzreihen
-func _build_stand(sb: SiteBuilder) -> void:
+func _build_stand(sb: SiteBuilder, at := STAND) -> void:
 	var rows := 6
 	var cols := [Color(0.85, 0.2, 0.25), Color(0.92, 0.92, 0.94), Color(0.2, 0.4, 0.8)]
-	var cx := STAND.get_center().x
+	var cx := at.get_center().x
 	for r in rows:
-		var z := STAND.position.y + 1.0 + r * 1.9
+		var z := at.position.y + 1.0 + r * 1.9
 		var h := 0.8 + r * 0.8
-		sb.box(Vector3(cx, 0, z), Vector3(STAND.size.x, h, 1.9), Color(0.62, 0.62, 0.65))
+		sb.box(Vector3(cx, 0, z), Vector3(at.size.x, h, 1.9), Color(0.62, 0.62, 0.65))
 		for k in 10:
-			sb.box(Vector3(STAND.position.x + 4.0 + k * 8.0, h, z + 0.3), Vector3(7.4, 0.45, 0.7), cols[(k + r / 2) % cols.size()])
+			sb.box(Vector3(at.position.x + 4.0 + k * 8.0, h, z + 0.3), Vector3(7.4, 0.45, 0.7), cols[(k + r / 2) % cols.size()])
 	var depth := rows * 1.9
 	var top := 0.8 + rows * 0.8
-	sb.collide(Vector3(cx, 0, STAND.position.y + 0.05 + depth * 0.5), Vector3(STAND.size.x, top, depth))
+	sb.collide(Vector3(cx, 0, at.position.y + 0.05 + depth * 0.5), Vector3(at.size.x, top, depth))
 	# Dach auf Stützen
-	var back := STAND.position.y + depth + 0.4
+	var back := at.position.y + depth + 0.4
 	for k in 6:
-		sb.box(Vector3(STAND.position.x + 2.0 + k * 15.2, 0, back), Vector3(0.4, 9.0, 0.4), Color(0.25, 0.26, 0.3), true)
-	sb.box(Vector3(cx, 9.0, back - 5.0), Vector3(STAND.size.x + 2.0, 0.35, 11.5), Color(0.9, 0.9, 0.92))
-	sb.box(Vector3(cx, 8.75, back - 10.7), Vector3(STAND.size.x + 2.0, 0.6, 0.2), Color(1.0, 0.25, 0.75), false, 0.0, "light")
+		sb.box(Vector3(at.position.x + 2.0 + k * 15.2, 0, back), Vector3(0.4, 9.0, 0.4), Color(0.25, 0.26, 0.3), true)
+	sb.box(Vector3(cx, 9.0, back - 5.0), Vector3(at.size.x + 2.0, 0.35, 11.5), Color(0.9, 0.9, 0.92))
+	sb.box(Vector3(cx, 8.75, back - 10.7), Vector3(at.size.x + 2.0, 0.6, 0.2), Color(1.0, 0.25, 0.75), false, 0.0, "light")

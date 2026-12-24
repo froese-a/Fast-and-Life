@@ -18,6 +18,7 @@ Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spi
 
 - Drei Karten: **Rennbahn** (längere Strecke mit Boxengasse), **Stuntpark** (acht Bahnen, vor jeder Rampe mindestens 150 m Anlauf) und **Kleine Stadt**. Man braucht ein Konto. Geld und Autos sind dieselben wie sonst.
 - Man sieht die anderen fahren und laufen, mit Namen darüber und als farbige Punkte auf den Karten. Ein Raum hat acht Plätze, danach geht der nächste auf.
+- **Flüssiges Bild:** Die anderen werden 0,2 bis 0,7 Sekunden verzögert gezeigt, je nachdem wie gleichmäßig ihre Daten ankommen. Je nach Grafik sind ihre Autos ab 14 bis 45 m vereinfacht. Unter 40 Bildern pro Sekunde wird die 3D-Auflösung schrittweise gesenkt.
 - **Zusammenstöße:** Autos der anderen sind nicht fest, sie schieben einen nur sanft weg.
 - **Chat:** Taste T oder die Sprechblase. Es gibt keinen Verlauf auf dem Server, nur die letzte Nachricht jedes Spielers. Spieler lassen sich stumm schalten und beim Admin melden, grobe Wörter werden ersetzt.
 - **Rennen:** An der grünen Lichtsäule der Rennbahn auf „Mitfahren“ gehen. 25 Sekunden später starten alle, die zugesagt haben, über drei Runden. Preisgeld gibt es ab zwei Fahrern.

@@ -4,11 +4,13 @@ extends Node3D
 ## Höhe und Wasser lassen sich überall mit Terrain.height() und Terrain.depth() abfragen.
 
 const WATER_Y := -0.6
+## Die Werte hier fragen die Karte selbst ab (Gfx.read_...): Je nachdem, welches Skript zuerst lädt, sind
+## die fertigen Schalter in Gfx noch leer.
 ## Rand der Welt. Kleine Karte: nur die Stadt, der Stunt-Park und ein Ring aus Hügeln
-static var X0 := -380.0 if Gfx.small_map else (OnlineMap.WORLD.position.x if Gfx.site == "stadt" else (-600.0 if Gfx.track_only else -1200.0))
-static var X1 := 680.0 if Gfx.small_map else (OnlineMap.WORLD.end.x if Gfx.site == "stadt" else (600.0 if Gfx.track_only else 1200.0))
-static var Z0 := -1200.0 if Gfx.small_map else (OnlineMap.WORLD.position.y if Gfx.site == "stadt" else (-600.0 if Gfx.track_only else -1300.0))
-static var Z1 := -20.0 if Gfx.small_map else (OnlineMap.WORLD.end.y if Gfx.site == "stadt" else (600.0 if Gfx.track_only else 1100.0))
+static var X0 := -380.0 if Gfx._read_small_map() else (OnlineMap.WORLD.position.x if Gfx.read_site() == "stadt" else (-600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else -1200.0))
+static var X1 := 680.0 if Gfx._read_small_map() else (OnlineMap.WORLD.end.x if Gfx.read_site() == "stadt" else (600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else 1200.0))
+static var Z0 := -1200.0 if Gfx._read_small_map() else (OnlineMap.WORLD.position.y if Gfx.read_site() == "stadt" else (-600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else -1300.0))
+static var Z1 := -20.0 if Gfx._read_small_map() else (OnlineMap.WORLD.end.y if Gfx.read_site() == "stadt" else (600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else 1100.0))
 const STEP := 10.0
 const BED := -4.5
 
@@ -54,7 +56,7 @@ const FLAT := [
 	Rect2(225, -430, 200, 250),        # Hafen
 	Rect2(-210, -430, 320, 230),       # Stunt-Park (City.STUNT_C)
 ]
-static var FLAT_TRACK: Rect2 = OnlineMap.FLAT[Gfx.site] if Gfx.site != "" else Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
+static var FLAT_TRACK: Rect2 = OnlineMap.FLAT[Gfx.read_site()] if Gfx.read_site() != "" else Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
 ## Kleine Karte: Hier beginnen die Hügel direkt hinter den letzten Häusern. City trägt dafür vor dem
 ## Bau des Geländes alles Gebaute als Kreise ein: [Mitte (Vector2), Radius]
 static var BUILT: Array = []

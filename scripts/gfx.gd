@@ -50,7 +50,7 @@ static func _read_small_map() -> bool:
 static var online := _read_map().trim_prefix("online-") if _read_map().begins_with("online-") else ""
 ## Eigene kleine Welt aus OnlineMap: "rennbahn", "stunt" oder "stadt", sonst leer. Den Stuntpark
 ## gibt es auch ohne andere Spieler: spiel.html?karte=stunt, dann ist online leer.
-static var site := "stunt" if _read_map() == "stunt" else online
+static var site := read_site()
 
 
 ## Karte nur mit der Rennstrecke: keine Stadt, kein Verkehr (siehe RacePark).
@@ -64,6 +64,11 @@ static var has_track := not small_map and site in ["", "rennbahn"]       ## Renn
 static var has_harbor := not track_only and not small_map      ## Hafen, Hangar und Bootsdiebstahl
 static var has_airport := not track_only and not small_map      ## Flughafen, Flugzeuge und Hubschrauber
 static var has_mine := not track_only and not small_map      ## Bergwerk mit Tagebau
+
+
+static func read_site() -> String:
+	var m := _read_map()
+	return "stunt" if m == "stunt" else (m.trim_prefix("online-") if m.begins_with("online-") else "")
 
 
 static func _read_map() -> String:

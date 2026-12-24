@@ -108,14 +108,14 @@ func _process(_d: float) -> bool:
 			_check(link.chats == 1, "Chat-Fenster geht mit der Taste nicht auf")
 	# Anna fährt mit 20 m/s an uns vorbei, achtmal in der Sekunde eine Lage
 	if frame >= 120 and frame <= 240:
-		var p: Vector3 = main.city.spawn_pose(2).pos + Vector3(-30 + (frame - 120) / 3.0, 0.5, 40)
+		var p: Vector3 = main.city.spawn_pose(2).pos + Vector3(-30 + (frame - 120) / 3.0, 0.5, 20)
 		if frame % 8 == 0:
 			_pose(0, p, PI / 2.0, 20.0)
 		if frame == 200:
 			var r: RemotePlayer = o.remotes[0]
 			var lag: float = p.x - r.global_position.x
 			_check(r.car.visible and r.mode == RemotePlayer.Mode.CAR and r.car.lights_on, "fahrender Mitspieler nicht zu sehen")
-			_check(lag > 0.0 and lag < 9.0 and absf(r.car.global_position.z - p.z) < 0.1, "Mitspieler am falschen Ort: %.1f m zurück" % lag)
+			_check(lag > 0.0 and lag < 12.0 and absf(r.car.global_position.z - p.z) < 0.1, "Mitspieler am falschen Ort: %.1f m zurück" % lag)
 			_check(absf(r.car.speed_kmh - 72.0) < 2.0, "Tempo %.0f" % r.car.speed_kmh)
 			at_start = r.global_position.x
 		if frame == 230:
@@ -140,6 +140,8 @@ func _process(_d: float) -> bool:
 			link.post.append(["weg", 1])
 		425:
 			_check(o.remotes.size() == 1, "Mitspieler geht nicht weg")
+			_jitter()
+			_scaling(o)
 			if Gfx.online != "rennbahn":
 				return _done()
 			main.car.place_at(main.track.sample(main.track.length - 60.0).pos, main.track.sample(main.track.length - 60.0).dir)
@@ -177,6 +179,47 @@ func _process(_d: float) -> bool:
 		_check(not o.race.is_racing() and main.save.best_lap < 0.0, "Rennen endet nicht oder Bestzeit der anderen Strecke geändert")
 		return _done()
 	return false
+
+
+## Lagen kommen ungleichmäßig an (bis 0,2 s Unterschied): Der Mitspieler muss trotzdem glatt fahren
+func _jitter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var r := RemotePlayer.new()
+	r.slot = 5
+	r.info = {"n": "Test", "a": "pico", "f": "", "h": 0, "g": ""}
+	main.add_child(r)
+	r.set_process(false)
+	var way: Array = []          # [Ankunft, Zeit beim Absender]
+	var last := 0.0
+	for k in 200:
+		last = maxf(last, k * 0.1 + 0.05 + rng.randf() * 0.2)
+		way.append([last, k * 0.1])
+	var prev := 0.0
+	var worst := 0.0
+	for f in range(1, 18 * 60):
+		while not way.is_empty() and way[0][0] <= f / 60.0:
+			r.push(RemotePlayer.pack(RemotePlayer.Mode.CAR, Transform3D(Basis(), Vector3(0, 0, way[0][1] * 25.0)), 25.0, 0.0, 0.0, 0, way[0][1]))
+			way.pop_front()
+		r._process(1.0 / 60.0)
+		if f > 6 * 60:
+			worst = maxf(worst, absf((r.position.z - prev) * 60.0 - 25.0))
+		prev = r.position.z
+	_check(worst < 5.0, "Mitspieler ruckelt bei ungleichmäßigem Netz: %.1f m/s daneben" % worst)
+	r.queue_free()
+
+
+## Gröberes Bild nur, solange es etwas bringt
+func _scaling(o: OnlinePlay) -> void:
+	root.scaling_3d_scale = 1.0
+	o.adapt_scale(55.0)
+	_check(root.scaling_3d_scale == 1.0, "Bild wird ohne Grund gröber")
+	o.adapt_scale(25.0)
+	o.adapt_scale(32.0)
+	_check(is_equal_approx(root.scaling_3d_scale, 0.7), "Bild wird bei wenig Bildern nicht gröber: %.2f" % root.scaling_3d_scale)
+	o.adapt_scale(32.0)
+	o.adapt_scale(32.0)
+	_check(is_equal_approx(root.scaling_3d_scale, 0.85), "Bild bleibt gröber, obwohl es nichts bringt: %.2f" % root.scaling_3d_scale)
 
 
 ## Was es auf jeder Karte geben muss

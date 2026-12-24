@@ -5,11 +5,11 @@ extends Node
 ## holt sich dieser Knoten jedes Bild die Neuigkeiten ab und schickt die eigene Lage hin.
 ## Läuft auch weiter, wenn das Spiel für ein Menü angehalten ist, sonst würden die anderen stehen.
 
-const SEND := 0.125              ## s zwischen zwei Lagen in Bewegung
 const SEND_IDLE := 1.0           ## s im Stand, sonst weiß niemand, ob man noch da ist
 const PUSH := 26.0               ## m/s² je Meter, den zwei Autos ineinander stehen
 const CHAT_TIME := 12.0          ## so lange steht eine Zeile im Bild
 const CHAT_LINES := 4
+const MIN_SCALE := 0.5           ## gröber wird das 3D-Bild nie
 
 var main: Node3D
 ## Gegenstelle mit hole(), sende(), ich(), rennen(), mitfahren(), ziel(), chat(). Im Browser
@@ -28,6 +28,14 @@ var _look := ""
 var _look_t := 0.0
 var _start_pos := Vector3.INF    ## wo das Auto beim Laden stand
 var _now := 0.0
+## Uhr der eigenen Lagen: läuft mit der Fahrphysik. Mit der echten Uhr passten Zeit und Ort bei
+## ungleichmäßiger Bildrate nicht zusammen, und das Auto ruckelte bei den anderen.
+var _drive_time := 0.0
+var _slow_t := 0.0
+var _frames := 0
+var _fps_before := 0.0           ## Bildrate vor dem letzten Vergröbern, 0 = keins offen
+var _scale_before := 1.0
+var _scale_done := false
 
 
 func _ready() -> void:
@@ -79,6 +87,7 @@ func open_chat() -> void:
 func _process(delta: float) -> void:
 	_now += delta
 	_fetch()
+	_keep_smooth(delta)
 	_look_t += delta
 	if _look_t > 0.5:
 		_look_t = 0.0
@@ -88,7 +97,38 @@ func _process(delta: float) -> void:
 	chat = chat.filter(func(c): return _now - c.t < CHAT_TIME)
 
 
-func _physics_process(_delta: float) -> void:
+## Schafft das Gerät keine 40 Bilder pro Sekunde, wird das 3D-Bild gröber (die Anzeigen bleiben scharf).
+## Hilft das nichts, liegt es nicht am Zeichnen (z. B. Stromsparmodus mit 30 Bildern): dann zurück.
+func _keep_smooth(delta: float) -> void:
+	if get_tree().paused or main.ui_blocked() or delta > 0.5:
+		_slow_t = 0.0
+		_frames = 0
+		return
+	_slow_t += delta
+	_frames += 1
+	if _slow_t < 3.0:
+		return
+	adapt_scale(_frames / _slow_t)
+	_slow_t = 0.0
+	_frames = 0
+
+
+func adapt_scale(fps: float) -> void:
+	var vp := get_viewport()
+	if _fps_before > 0.0 and fps < _fps_before * 1.08:
+		vp.scaling_3d_scale = _scale_before
+		_scale_done = true
+	_fps_before = 0.0
+	if _scale_done or fps >= 40.0 or vp.scaling_3d_scale <= MIN_SCALE:
+		return
+	_fps_before = fps
+	_scale_before = vp.scaling_3d_scale
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = maxf(vp.scaling_3d_scale - 0.15, MIN_SCALE)
+
+
+func _physics_process(delta: float) -> void:
+	_drive_time += delta
 	if not get_tree().paused:
 		_push_apart()
 
@@ -212,7 +252,7 @@ func _send_pose() -> void:
 	if link == null or state != "da" or my_slot < 0 or main.car == null:
 		return
 	var a: Node3D = main.avatar
-	if a == null or not a.global_position.is_finite() or _since < SEND:
+	if a == null or not a.global_position.is_finite() or _since < RemotePlayer.SEND:
 		return
 	var xf := a.global_transform
 	var moved := xf.origin.distance_to(_sent_xf.origin) > 0.03 or absf(xf.basis.get_rotation_quaternion().angle_to(_sent_xf.basis.get_rotation_quaternion())) > 0.015
@@ -226,7 +266,7 @@ func _send_pose() -> void:
 func pose_text() -> String:
 	var car: Car = main.car
 	var paused := get_tree().paused
-	var t := fmod(Time.get_ticks_msec() / 1000.0, 900000.0)
+	var t := fmod(_drive_time, 900000.0)
 	if main.interior != null or not car.visible or main.riding != null:
 		return RemotePlayer.pack(RemotePlayer.Mode.HIDDEN, car.global_transform, 0.0, 0.0, 0.0, 0, t)
 	var wheel := 0.0

@@ -738,12 +738,13 @@ const RESPRAY_TIME := 0.7      ## so lange steht die Farbwolke, bevor der neue L
 ## Tarnlack: Auto-ID -> Farbe. Absichtlich nicht im Spielstand: nach dem Neuladen ist
 ## der eigene Lack wieder da. Beim Pausieren kommt er zurück, wenn die Jagd vorbei ist.
 var _disguises := {}
+var _disguised_stolen: Array = []     # geklaute Autos mit Tarnlack (auch später abgestellte)
 var _respraying := false
 
 
-## Nur bei Polizeijagd und nur mit dem eigenen Auto
+## Nur bei Polizeijagd, mit dem eigenen oder einem geklauten Auto
 func can_respray() -> bool:
-	return crime.wanted > 0 and crime.stolen_car == null and not on_foot and riding == null \
+	return crime.wanted > 0 and not on_foot and riding == null \
 		and not _respraying and absf(car.speed_kmh) < RESPRAY_KMH
 
 
@@ -760,9 +761,15 @@ func _respray() -> void:
 	# Inzwischen erwischt oder Auto weg?
 	if not is_instance_valid(c) or c != car or crime.wanted == 0:
 		return
-	_disguises[c.model_id] = col
 	c.set_disguise(col)
 	crime.set_wanted(0)
+	if c == crime.stolen_car:
+		# Nicht unter der Auto-ID merken: dein eigenes Auto kann dasselbe Modell sein
+		if not _disguised_stolen.has(c):
+			_disguised_stolen.append(c)
+		crime.route_to_fence()
+	else:
+		_disguises[c.model_id] = col
 
 
 func _paint_cloud(c: Car, col: Color) -> void:
@@ -804,14 +811,15 @@ func _paint_cloud(c: Car, col: Color) -> void:
 	p.finished.connect(p.queue_free)
 
 
-## Jagd vorbei: eigener Lack wieder drauf (beim Pausieren)
+## Jagd vorbei: alter Lack wieder drauf (beim Pausieren)
 func _restore_paint() -> void:
-	if _disguises.is_empty() or crime.wanted > 0 or _respraying:
+	if (_disguises.is_empty() and _disguised_stolen.is_empty()) or crime.wanted > 0 or _respraying:
 		return
 	_disguises.clear()
-	for c in [car, crime.own_car]:
+	for c in [car, crime.own_car] + _disguised_stolen:
 		if is_instance_valid(c) and c.disguise.a > 0.0:
 			c.set_disguise(Color(0, 0, 0, 0))
+	_disguised_stolen.clear()
 
 
 func _open_garage() -> void:
@@ -1018,8 +1026,8 @@ func _to_foot() -> void:
 
 func _building_subtitle(b: Dictionary) -> String:
 	if b.kind == "paint":
-		if crime.stolen_car != null or on_foot:
-			return "Nur mit deinem eigenen Auto"
+		if on_foot:
+			return "Nur mit einem Auto"
 		if crime.wanted > 0 and absf(car.speed_kmh) >= RESPRAY_KMH:
 			return "Fahr langsamer an der Säule vorbei"
 		return "Bei Polizeijagd dicht an die Säule fahren: neuer Lack, die Polizei verliert dich"

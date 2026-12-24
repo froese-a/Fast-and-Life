@@ -211,6 +211,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/bridge_test.gd` | Test: auf einer Brücke kein Rauswurf aus dem Auto und kein Schwimmen |
 | `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
+| `tests/race_explode_test.gd` | Test: Totalschaden mitten im Rennen, das Rennen geht mit dem neuen Auto weiter |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/stock_payout_test.gd` | Test: Aktien und größere Tanks aus alten Spielständen werden einmal als Geld gutgeschrieben |

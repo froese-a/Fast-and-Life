@@ -1609,7 +1609,8 @@ func _on_car_exploded() -> void:
 	save.damage[id] = 40.0
 	save.save_game()
 	hud.set_money(save.money)
-	var pose := nearest_road_pose(pos)
+	# Im Rennen geht es an derselben Stelle der Strecke in Fahrtrichtung weiter
+	var pose: Dictionary = track.sample(track.offset_of(pos)) if race.is_active() else nearest_road_pose(pos)
 	_spawn_car(id, pose.pos, pose.dir)
 
 

@@ -6,11 +6,12 @@ extends Node
 var _cache := {}
 
 
+## tire: Reifengröße (Monstertruck: große Räder unter hochgesetzter Karosserie)
 ## paint: Lackfarbe (Alpha 0 = Farbe aus dem Modell). pickup: Werte aus CarData, um das Modell zum Pickup zu machen
-func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup := {}) -> Texture2D:
+func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup := {}, tire := 1.0) -> Texture2D:
 	if path == "":
 		return null
-	var key := "%s@%s@%s@%s" % [path, dist, paint.to_html(), str(pickup)]
+	var key := "%s@%s@%s@%s@%s" % [path, dist, paint.to_html(), str(pickup), tire]
 	if _cache.has(key):
 		return _cache[key]
 	var vp := SubViewport.new()
@@ -23,6 +24,11 @@ func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup :
 	vp.add_child(model)
 	if not pickup.is_empty() and CarModel.is_real(model):
 		CarModel.make_pickup(model, path, pickup.belt, pickup.cut, float(pickup.get("depth", 0.35)))
+	if tire > 1.0:
+		for w in model.get_children():
+			if w is Node3D and String(w.name).begins_with("wheel"):
+				w.scale *= tire
+				w.position += Vector3(signf(w.position.x) * 0.25, -0.5, 0)
 	if paint.a > 0.0 and CarModel.is_real(model):
 		CarModel.real_paint(model, paint)
 	var box := CarModel.aabb(model)

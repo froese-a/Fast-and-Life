@@ -54,6 +54,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Fahrzeuge (neu):**
 - **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
 - **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.
+- **Monstertruck Grizzly Titan** (legendär, 1.300.000 $): 1.500 PS, in etwa 2 Sekunden auf 100, riesige Reifen mit sichtbar arbeitenden Dämpfern. Er richtet sich im Sprung selbst auf, und Landungen auf den Rädern machen keinen Schaden: gebaut für den Stunt-Park. Es gibt ihn nur im Autohaus, nicht geparkt und nicht als Rennbot (`monster` in `scripts/car_data.gd`, Test `tests/monster_test.gd`).
 - **Federung in der Turbo Garage:** Sportfahrwerk (tiefer, straffer), Komfortfahrwerk (weich) und Geländefahrwerk (höher, viel Federweg). Einmal gekauft, jederzeit wechselbar.
 - Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
 

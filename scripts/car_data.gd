@@ -491,6 +491,20 @@ const MODELS := {
 		"offroad": 1.0, "lift": 0.22, "kit": ["bullbar", "lightbar", "snorkel"],
 		"pickup": {"belt": 1.11, "cut": -0.3, "depth": 0.4},
 	},
+	"grizzly_titan": {
+		"mesh": "real/suv_1965", "key": "",
+		"brand": "Grizzly", "name": "Titan", "kind": "Monstertruck", "class": "S",
+		"price": 1300000, "ps": 1500, "rarity": 4, "drive": "Allrad", "seats": 2,
+		"info": "1.500 PS auf riesigen Reifen. Schießt los wie eine Rakete, fliegt weit und landet weich: gebaut für den Stunt-Park.",
+		"engine": 45000.0, "top_kmh": 240.0, "mass": 2800.0,
+		"grip_front": 3.6, "grip_rear": 3.8, "brake": 48.0,
+		"size": Vector3(1.8, 0.55, 4.7), "cabin": Vector3(1.6, 0.55, 2.4), "cabin_z": -0.3,
+		"color": Color(0.35, 0.95, 0.05), "spoiler": false,
+		"offroad": 1.0, "lift": 0.42, "kit": ["lightbar"],
+		"pickup": {"belt": 1.11, "cut": -0.3, "depth": 0.4},
+		# Monstertruck: Reifengröße, Spur breiter je Seite (m), Federweg (m), Anteil am normalen Schaden
+		"monster": {"tire": 1.95, "track": 0.22, "travel": 0.5, "damage": 0.5},
+	},
 	"grizzly_obsidian": {
 		"mesh": "real/suv_1965", "key": "",
 		"brand": "Grizzly", "name": "Obsidian", "kind": "Legendärer Jeep", "class": "S",
@@ -686,7 +700,7 @@ const ORDER := ["pico", "kestrel_eco", "nova_flink", "pico_trekker", "ranger_hau
 	"mesa_trail", "atlas_expedition", "voltline_spark", "bulldog_v8", "kestrel_rally", "marlin_s", "aurora_nox",
 	"vortex_gt", "mesa_canyon", "grizzly_brute", "regent_royale", "marlin_rs", "vortex_turbo", "voltline_surge",
 	"grizzly_basalt", "regent_imperial", "vortex_apex", "vortex_baja", "grizzly_obsidian", "grizzly_goliath",
-	"halcyon_mirage", "halcyon_phantom"]
+	"halcyon_mirage", "halcyon_phantom", "grizzly_titan"]
 ## Motorräder im Autohändler. Sie fahren wie Autos (Klasse Car), nur auf zwei Rädern.
 const BIKES := ["b_zip", "b_dune", "b_drifter", "b_wasp", "b_nomad", "b_blade", "b_comet"]
 const PARKED_BIKES := 0.14      ## Anteil der Motorräder unter den geparkten Fahrzeugen
@@ -694,6 +708,11 @@ const PARKED_BIKES := 0.14      ## Anteil der Motorräder unter den geparkten Fa
 
 static func is_bike(id: String) -> bool:
 	return get_model(id).get("bike", false)
+
+
+## Monstertruck: gibt es nur im Autohaus, nicht geparkt zum Klauen und nicht als Rennbot
+static func is_monster(id: String) -> bool:
+	return get_model(id).has("monster")
 
 
 static func get_model(id: String) -> Dictionary:
@@ -706,10 +725,11 @@ static func random_parked(rng: RandomNumberGenerator) -> String:
 		return BIKES[rng.randi() % BIKES.size()]
 	var weights := [50.0, 25.0, 14.0, 6.0, 1.5]
 	var total := 0.0
-	for id in ORDER:
+	var pool := ORDER.filter(func(id): return not is_monster(id))
+	for id in pool:
 		total += weights[get_model(id).rarity]
 	var r := rng.randf() * total
-	for id in ORDER:
+	for id in pool:
 		r -= weights[get_model(id).rarity]
 		if r <= 0.0:
 			return id
@@ -764,6 +784,14 @@ static func offroad_style(id: String) -> Dictionary:
 	var m := get_model(id)
 	var t: int = m.rarity
 	var terrain := float(m.get("offroad", 0.0)) >= 0.8
+	if is_monster(id):
+		# Eigene Riesenreifen, Achsen und Dämpfer (Car._build_monster), nichts am Radkasten im Weg
+		return {
+			"tier": t, "pickup": true, "tire": float(m.monster.tire),
+			"flares": false, "steps": false, "winch": true, "skid": true, "rear_bumper": true,
+			"sport_bar": true, "dark_rims": true, "black_roof": false, "hood_vent": true,
+			"drl": true, "roof_markers": true,
+		}
 	return {
 		"tier": t,
 		"pickup": m.has("pickup"),

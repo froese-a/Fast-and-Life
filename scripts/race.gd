@@ -71,12 +71,13 @@ static func stars_text(star_count: int) -> String:
 
 
 ## Automodelle der Bots: alle Autos aus dem Autohaus mit der passenden Seltenheit, gemischt.
-## Ohne Motorräder und ohne das Modell des Spielers. Gibt es weniger Modelle als Bots,
+## Ohne Motorräder, ohne Monstertruck und ohne das Modell des Spielers. Gibt es weniger Modelle als Bots,
 ## kommt eins doppelt vor.
 static func bot_models(star_count: int, player_model: String) -> Array:
 	var pool := []
 	for id in CarData.ORDER:
-		if CarData.get_model(id).rarity == star_count - 1 and not CarData.is_bike(id) and id != player_model:
+		if CarData.get_model(id).rarity == star_count - 1 and not CarData.is_bike(id) \
+				and not CarData.is_monster(id) and id != player_model:
 			pool.append(id)
 	pool.shuffle()
 	var out := []

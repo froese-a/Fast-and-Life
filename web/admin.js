@@ -124,7 +124,7 @@
 
   window.AdminBereich = function (k) {
     var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [] };
-    var spieler = [], post = [], alteRegeln = false, offen = null, suche = "";
+    var spieler = [], post = [], alteRegeln = false, nurMitKonto = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
     w.appendChild(stil);
@@ -178,7 +178,12 @@
         if (e.status !== 403) throw e;
         alteRegeln = true;       // in der Konsole stehen noch Regeln ohne Nachrichten
         return [];
+      }), k.anfrage("/einstellungen/spiel").catch(function (e) {
+        if (e.status === 403) alteRegeln = true;
+        else if (e.status !== 404) throw e;      // 404: noch nie etwas eingestellt
+        return {};
       })]);
+      nurMitKonto = (((d[3].fields || {}).nurMitKonto) || {}).booleanValue === true;
       spieler = d[0].map(function (x) {
         var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [] };
         try { p.stand = vereinfache(liesSpielstand((f.text || {}).stringValue || "")); }
@@ -283,10 +288,18 @@
       function anAlle(a) { return function () { return auftrag(spieler.map(function (p) { return [p.uid, a]; })); }; }
       zeige([kopf("Spieler (" + spieler.length + ")"),
         el("p", "Hier stehen alle, die ein Konto haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
-        alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Damit Spieler dir schreiben können, fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
+        alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Der Admin-Bereich kann etwas Neues. Dafür fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
         post.length ? el("h3", "Nachrichten an dich (" + post.length + ")") : null].concat(zeigePost(post, true), [
         post.length ? el("h3", "Alle Spieler") : null,
-        feld, liste, el("h3", "An alle Spieler"),
+        feld, liste, alteRegeln ? null : el("h3", "Spielen ohne Konto"), alteRegeln ? null : el("div.zeile", "", {}, [
+          el("span", nurMitKonto ? "Gesperrt" : "Erlaubt", {}, [el("small", nurMitKonto ? "Nur wer angemeldet ist, kann spielen." : "Jeder kann spielen, auch ohne Anmeldung.")]),
+          knopf(nurMitKonto ? "Wieder erlauben" : "Sperren", async function () {
+            var an = !nurMitKonto;
+            if (an && !await sicher("Spielen ohne Konto sperren?", "Wer nicht angemeldet ist, muss sich erst anmelden oder ein Konto erstellen. Der Fortschritt bleibt dabei erhalten.", "Sperren")) return;
+            tu(function () {
+              return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/einstellungen/spiel", fields: { nurMitKonto: { booleanValue: an } } }, updateMask: { fieldPaths: ["nurMitKonto"] } }] });
+            }, an ? "Gesperrt. Wer gerade ohne Konto spielt, wird in den nächsten Minuten zur Anmeldung geschickt." : "Spielen ohne Konto ist wieder erlaubt.");
+          })]), el("h3", "An alle Spieler"),
         el("div.reihe", "", {}, [geld, knopf("Geld schenken", async function () {
           var n = liesZahl(geld, 1, MAX_GELD);
           if (n === null) return melde("Gib einen Betrag ohne Komma ein.", true);
@@ -395,7 +408,9 @@
         }, ".haupt"), knopf("Fertig, prüfen", async function () {
           melde("Einen Moment …");
           var da = await k.pruefeAdmin();
+          // Beides steht nur in der neuesten Fassung der Regeln
           if (da) await k.anfrage("/post?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
+          if (da) await k.anfrage("/einstellungen/spiel").catch(function (e) { if (e.status === 403) da = false; });
           if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }

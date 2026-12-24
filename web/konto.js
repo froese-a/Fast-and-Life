@@ -171,7 +171,9 @@
 
   function still(p) { p.catch(function (e) { console.warn("Konto:", e.message); zeigeStatus(); }); }
 
+  var takte = 0;
   setInterval(function () {
+    if (imSpiel && modus !== "konto" && ++takte % 10 === 0) pruefePflicht();
     if (imSpiel) still(holeAuftraege().then(function () { return hochladen(); }));
   }, cfg && cfg.testTakt || HOCHLADEN_ALLE);
   document.addEventListener("visibilitychange", function () {
@@ -244,6 +246,45 @@
         uid: nutzer.uid, projekt: cfg.projectId, dokumente: dokumente(), basis: basis, version: version
       });
     }, function (e) { adminSkript = null; adminOffen = false; console.warn("Konto:", e.message); });
+  }
+
+  // ------------------------------------------------------------ Spielen nur mit Anmeldung
+
+  // Schalter im Admin-Bereich (einstellungen/spiel). Ohne Netz gilt, was zuletzt bekannt war.
+  async function anmeldungPflicht() {
+    if (!cfg) return false;
+    try {
+      var r = await mitFrist(fetch(server() + dokumente() + "/einstellungen/spiel", { cache: "no-store" }), NETZ_WARTEN);
+      if (r.ok) {
+        var an = (((await r.json()).fields || {}).nurMitKonto || {}).booleanValue === true;
+        if (an) schreib("fl_pflicht", "1"); else weg("fl_pflicht");
+        return an;
+      }
+      if (r.status === 404 || r.status === 403) { weg("fl_pflicht"); return false; }   // nie eingestellt oder alte Regeln
+    } catch (e) { console.warn("Konto:", e.message); }
+    return !!lies("fl_pflicht");
+  }
+
+  // Vor dem Spielstart: hält an, bis man angemeldet ist
+  async function sperreOhneKonto() {
+    if (modus === "konto" || !await anmeldungPflicht()) return;
+    await new Promise(function (weiter) {
+      var w = offen = fenster('<h2>Bitte melde dich an</h2><p>Zum Spielen brauchst du gerade ein Konto. Es ist kostenlos und schnell erstellt.</p>' + kontoHtml() +
+        '<div class="ende"><button class="knopf start">Zur Startseite</button></div>', "Bitte melde dich an");
+      w.querySelector(".start").onclick = function () { location.href = basis || "./"; };
+      verbindeKonto(w, function () { offen = null; w.host.remove(); weiter(); });
+      zeigeStatus();
+    });
+    await holeAuftraege();
+  }
+
+  // Der Schalter kann auch umgelegt werden, während jemand ohne Konto spielt
+  var gemeldet = false;
+  async function pruefePflicht() {
+    if (gemeldet || offen || !await anmeldungPflicht() || modus === "konto" || gemeldet || offen) return;
+    gemeldet = true;
+    await frage("Bitte melde dich an", "Zum Spielen brauchst du ab jetzt ein Konto. Dein Fortschritt bleibt erhalten und kommt beim Anmelden mit.", ["Zur Anmeldung"]);
+    location.reload();
   }
 
   // ------------------------------------------------------------ Nachricht an den Admin
@@ -746,7 +787,7 @@
     /// Spiel starten, sobald feststeht, welcher Spielstand gilt
     starten: function (engine, optionen) {
       imSpiel = true;
-      return vorbereiten().then(function () {
+      return vorbereiten().then(sperreOhneKonto).then(function () {
         if (modus === "konto") still(hochladen(true));
         return engine.startGame(optionen);
       });

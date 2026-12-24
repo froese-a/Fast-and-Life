@@ -96,12 +96,23 @@ await schreibe(Q,'Hallo');await Q.getByText('noch nicht freigeschaltet').waitFor
 await A.getByRole('button',{name:'Regeln erneuern'}).click();await bild(A,'erneuern');await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Noch nicht freigeschaltet').waitFor();
 await regeln(await A.locator('pre').innerText());await A.getByRole('button',{name:'Fertig, prüfen'}).click();await A.getByText('Nachrichten an dich (5)').waitFor();ok(true,'Regeln erneuern');
 const gastSeite=await dev('gast','Gast');await start(gastSeite);await gastSeite.evaluate(()=>Konto.schreibeAdmin());await gastSeite.getByRole('button',{name:'Zur Anmeldung'}).click();ok(await gastSeite.locator('.google').isVisible(),'ohne Konto zur Anmeldung');
+// Spielen nur mit Anmeldung
+await gastSeite.locator('.ende .haupt').click();
+await A.getByRole('button',{name:'Sperren'}).click();await bild(A,'sperren');await A.locator('.wahl button').first().click();await A.getByText('Nur wer angemeldet ist').waitFor();
+await gastSeite.getByText('Zum Spielen brauchst du ab jetzt').waitFor({timeout:25000});await gastSeite.getByRole('button',{name:'Zur Anmeldung'}).click();
+await gastSeite.getByText('Zum Spielen brauchst du gerade').waitFor();ok(!await gastSeite.evaluate('gestartet'),'gesperrt: ohne Konto startet das Spiel nicht');await bild(gastSeite,'gesperrt');
+await gastSeite.keyboard.press('Escape');ok(await gastSeite.locator('.google').isVisible(),'Fenster lässt sich nicht wegklicken');
+await gastSeite.locator('.google').click();await gastSeite.waitForFunction('window.gestartet',null,{timeout:9000});ok((await lade(gastSeite)).startsWith('text:'),'nach dem Anmelden startet das Spiel mit Konto');
+await start(P);ok(true,'Angemeldete spielen wie immer');
+const ohne=await dev('ohne','Ohne');await ohne.goto(B+'mini.html');await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();
+await ohne.route('**/einstellungen/**',r=>r.abort());await ohne.reload();await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();ok(true,'ohne Netz gilt die letzte Einstellung');await ohne.unroute('**/einstellungen/**');
+await A.getByRole('button',{name:'Wieder erlauben'}).click();await A.getByText('Jeder kann spielen').waitFor();await start(ohne);ok(await lade(ohne)==='datei','wieder erlaubt: ohne Konto geht es');
 // Andere Spieler haben keine Rechte
 const rechte=await Q.evaluate(async([FS,mia])=>{const u=firebase.auth().currentUser,h={Authorization:'Bearer '+await u.getIdToken(),'Content-Type':'application/json'},D='projects/demo-fal/databases/(default)/documents';
   const g=async p=>(await fetch(FS+'v1/'+D+p,{headers:h})).status, c=async w=>(await fetch(FS+'v1/'+D+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:[w]})})).status;
   return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),post:await g('/post'),fremdePost:await c({update:{name:D+'/post/fremd_0',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),falscherName:await c({update:{name:D+'/post/'+u.uid+'_1',fields:{uid:{stringValue:'fremd'},text:{stringValue:'x'}}}}),zuViel:await c({update:{name:D+'/post/'+u.uid+'_5',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),admin:await g('/admin/zugang'),
     anlegen:await c({update:{name:D+'/auftraege/x',fields:{uid:{stringValue:u.uid},text:{stringValue:'{"art":"geld_plus","wert":9}'}}}}),
-    rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS]);
+    einstellung:await c({update:{name:D+'/einstellungen/spiel',fields:{nurMitKonto:{booleanValue:true}}}}),rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS]);
 ok(Object.values(rechte).every(s=>s===403),'Spieler ohne Rechte: '+JSON.stringify(rechte));
 await Q.goto(B);await Q.waitForFunction('Konto.angemeldet()');await Q.waitForTimeout(800);ok(await Q.locator('#admin').isHidden(),'anderer Spieler sieht keinen Admin-Knopf');
 const gast=(await fetch(FS+'v1/projects/demo-fal/databases/(default)/documents/spielstaende')).status;ok(gast===403,'ohne Anmeldung gesperrt');

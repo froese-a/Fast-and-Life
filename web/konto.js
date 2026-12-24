@@ -527,6 +527,18 @@
     location.reload();
   }
 
+  // Knopf auf der Startseite und im Startmenü
+  async function abmeldenMitFrage() {
+    if (offen || adminOffen || postOffen || modus !== "konto") return;
+    if (await frage("Abmelden?", "Du bist angemeldet als " + kontoName() + ". Dein Fortschritt bleibt im Konto, melde dich zum Weiterspielen einfach wieder an.", ["Abmelden", "Abbrechen"]) !== 0) return;
+    try {
+      await abmelden();
+    } catch (e) {
+      console.warn("Konto:", e.message);
+      await frage("Abmelden hat nicht geklappt", "Dein letzter Fortschritt ist noch nicht im Konto. Prüf die Verbindung und melde dich dann ab.", ["OK"]);
+    }
+  }
+
   // ------------------------------------------------------------ Fenster
 
   var STIL = "" +
@@ -807,6 +819,7 @@
     oeffneAdmin: oeffneAdmin,
     adminText: function () { return neuePost ? "Admin (" + neuePost + ")" : "Admin"; },
     schreibeAdmin: schreibeAdmin,
+    abmelden: abmeldenMitFrage,
 
     /// Spiel starten, sobald feststeht, welcher Spielstand gilt
     starten: function (engine, optionen) {

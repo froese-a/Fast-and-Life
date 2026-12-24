@@ -8,7 +8,7 @@ const CONFIG='window.FIREBASE_CONFIG={apiKey:"fake",authDomain:"demo-fal.firebas
 const SEITE='<!DOCTYPE html><meta charset=utf-8><canvas id=canvas></canvas><script src="firebase-config.js"></script><script src="konto.js"></script><script>window.gestartet=false;Konto.starten({startGame:async()=>{window.gestartet=true}},{});</script>';
 http.createServer((q,a)=>{const n=q.url.split('?')[0].slice(1);
   if(n==='mini.html'){a.setHeader('Content-Type','text/html');return a.end(SEITE)}
-  a.setHeader('Content-Type',n.endsWith('.js')?'text/javascript':'image/jpeg');
+  a.setHeader('Content-Type',n.endsWith('.js')?'text/javascript':n.endsWith('.html')?'text/html':'image/jpeg');
   if(n==='firebase-config.js')return a.end(CONFIG);
   fs.readFile(path.join(WEB,path.normalize('/'+n)),(e,d)=>{if(e)a.statusCode=404;a.end(d)})}).listen(8011,'127.0.0.1');
 const {chromium}=require('playwright');const B='http://127.0.0.1:8011/';
@@ -82,6 +82,10 @@ await save(M,S(5555));await flush(M);await start(M);ok((await load(M)).includes(
 // Karte wählen im Pausemenü: erst hochladen, dann zur Startseite
 await save(M,S(6666));await M.evaluate(()=>{Konto.zurKartenwahl('')});await M.waitForURL(B);
 await start(N);ok((await load(N)).includes('6666'),'Karte wählen speichert vorher im Konto');
+await M.goto(B+'index.html');await M.locator('#abmelden').click();await M.getByRole('button',{name:'Abbrechen'}).click();ok(await M.evaluate(()=>Konto.angemeldet())===name,'Abmelden abgebrochen');
+await M.locator('#abmelden').click();await M.locator('.wahl button').first().click();await M.waitForFunction(()=>window.Konto&&!document.getElementById('konto').hidden&&!Konto.angemeldet());ok(await M.locator('#abmelden').isHidden(),'Abmelden auf der Startseite');
+await start(N);await save(N,S(7777));await N.evaluate(()=>{Konto.abmelden()});await N.locator('.wahl button').first().click();await N.waitForFunction('window.gestartet&&!Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(500);
+await rein(N,name,'geheim1');await N.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(800);await N.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(N)).includes('7777'),'Abmelden im Spiel sichert den letzten Fortschritt');
 if(process.argv[2]){const h=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});const p=await h.newPage();await start(p);await p.evaluate(()=>Konto.oeffneKonto());await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/anmelden.png'});
   await p.setViewportSize({width:960,height:540});await p.locator('.fenster .ende button').click();await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/profil.png',fullPage:true})}
 // fremder Nutzer

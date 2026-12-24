@@ -78,7 +78,7 @@
   async function hole() {
     token = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
     var r = await mitFrist(fetch(server() + dokument(), { headers: { Authorization: "Bearer " + token }, cache: "no-store" }), NETZ_WARTEN);
-    if (r.status === 404) return null;
+    if (r.status === 404) { await pruefeGeloescht(); return null; }
     if (!r.ok) throw new Error("Laden: " + r.status);
     var d = await r.json(), f = d.fields || {};
     return {
@@ -121,7 +121,33 @@
     if (r.ok) return (await r.json()).writeResults[0].updateTime;
     if (r.status === 409 || r.status === 404) return false;
     if (r.status === 400 && (await r.text()).indexOf("FAILED_PRECONDITION") >= 0) return false;
+    if (r.status === 403 && !keepalive) await pruefeGeloescht();
     throw new Error("Speichern: " + r.status);
+  }
+
+  // Hat der Admin dieses Konto gelöscht (geloescht/<Nutzer-ID>)? Dann hier abmelden und neu laden,
+  // das Versprechen endet in dem Fall nie.
+  async function pruefeGeloescht() {
+    try { await anfrage("/geloescht/" + nutzer.uid); }
+    catch (e) {
+      if (e.status === 404 || e.status === 403) return;   // nicht gelöscht oder alte Regeln
+      throw e;
+    }
+    gesperrt = true;
+    vergissKonto();
+    // Den Zugang selbst kann nur der Spieler löschen, und nur kurz nach dem Anmelden. Klappt es jetzt
+    // nicht, dann beim nächsten Anmelden: Auch das landet wieder hier.
+    await mitFrist(nutzer.delete(), NETZ_WARTEN).catch(function (e) { console.warn("Konto:", e.message); });
+    await auth.signOut();
+    await frage("Dein Konto wurde gelöscht", "Der Admin hat dieses Konto mit dem ganzen Spielstand gelöscht. Wenn du magst, kannst du ein neues erstellen.", ["OK"]);
+    location.reload();
+    await new Promise(function () {});
+  }
+
+  function vergissKonto() {
+    weg("fl_konto_" + nutzer.uid);
+    weg("fl_angemeldet");
+    weg("fl_admin");
   }
 
   // ------------------------------------------------------------ Kopie und Upload
@@ -520,9 +546,7 @@
       await hochladen();
     }
     gesperrt = true;
-    weg("fl_konto_" + nutzer.uid);
-    weg("fl_angemeldet");
-    weg("fl_admin");
+    vergissKonto();
     await auth.signOut();
     location.reload();
   }

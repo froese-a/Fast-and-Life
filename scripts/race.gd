@@ -12,14 +12,15 @@ const LAPS := 3
 const BOTS := 5
 ## Schwierigkeit nach Sternen (LEVELS[0] = 1 Stern).
 ## skill: wie schnell die Bots durch Kurven fahren, speed: Anteil der Höchstgeschwindigkeit,
+## top: höchstens so schnell (km/h), damit man 2 Sterne auch mit gewöhnlichen Autos leicht gewinnt,
 ## tune: Tuning der Bots (wie in der Turbo Garage), prizes: Preisgeld für Platz 1 bis 6
 const LEVELS := [
 	{"name": "Anfänger", "info": "Gewöhnliche Autos", "fee": 50,
 		"prizes": [1500, 750, 350, 150, 80, 40],
-		"skill": [0.6, 0.7], "speed": [0.7, 0.78], "tune": {}},
+		"skill": [0.56, 0.64], "speed": [0.66, 0.73], "tune": {}},
 	{"name": "Hobby", "info": "Ungewöhnliche Autos", "fee": 100,
 		"prizes": [3000, 1500, 700, 300, 150, 80],
-		"skill": [0.76, 0.87], "speed": [0.82, 0.91], "tune": {}},
+		"skill": [0.68, 0.74], "speed": [0.76, 0.83], "top": 148.0, "tune": {}},
 	{"name": "Profi", "info": "Seltene Autos", "fee": 200,
 		"prizes": [5000, 2500, 1200, 600, 300, 150],
 		"skill": [0.86, 0.98], "speed": [0.9, 1.0], "tune": {}},
@@ -108,6 +109,8 @@ func start(star_count := DEFAULT_STARS) -> void:
 			car.is_player = false
 			car.model_id = models[bot_k]
 			car.top_speed_scale = randf_range(lv.speed[0], lv.speed[1])
+			if lv.has("top"):
+				car.top_speed_scale = minf(car.top_speed_scale, lv.top / CarData.get_model(car.model_id).top_kmh)
 			car.tune = lv.tune.duplicate()
 			car.paint_override = BOT_COLORS[bot_k]
 			car.roads = player.roads
@@ -252,6 +255,9 @@ func status_text() -> String:
 
 ## Steuert ein Bot-Auto um die Strecke (Rennlinie = Straßenmitte mit Versatz).
 class RaceBot extends RefCounted:
+	const CORNER_STEP := 16.0      ## Abstand der Messpunkte voraus (m)
+	const CORNER_ACC := 20.0       ## so viel Seitenkraft halten die Autos in Kurven aus (m/s²)
+	const BRAKE_ACC := 9.0         ## so stark rechnen die Bots mit ihrer Bremse (m/s²)
 	var car: Car
 	var track: Track
 	var skill := 0.92          # 1.0 = sehr schnell
@@ -288,7 +294,7 @@ class RaceBot extends RefCounted:
 		var b: Vector3 = track.sample(off + 45.0).dir
 		var curv := absf(a.signed_angle_to(b, Vector3.UP))
 		var top := car.top_speed_kmh
-		var target_kmh := clampf((top - curv * 260.0) * skill, 50.0, top)
+		var target_kmh := clampf(minf((top - curv * 260.0) * skill, _corner_limit(off) * skill), 50.0, top)
 		car.ai_handbrake = false
 		if v < target_kmh:
 			car.ai_gas = 1.0
@@ -310,3 +316,17 @@ class RaceBot extends RefCounted:
 			_stuck = 0.0
 
 	var _stuck := 0.0
+
+
+	## Höchstes Tempo (km/h), mit dem die nächsten Kurven noch zu schaffen sind. Schaut so weit
+	## voraus, dass auch sehr schnelle Autos rechtzeitig bremsen
+	func _corner_limit(off: float) -> float:
+		var best := INF
+		var d := 0.0
+		while d < 160.0:
+			var bend := absf(track.sample(off + d).dir.signed_angle_to(track.sample(off + d + CORNER_STEP).dir, Vector3.UP))
+			if bend > 0.01:
+				var v2 := CORNER_ACC * CORNER_STEP / bend + 2.0 * BRAKE_ACC * d
+				best = minf(best, v2)
+			d += CORNER_STEP
+		return sqrt(best) * 3.6

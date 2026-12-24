@@ -10,6 +10,8 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
+Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spielstand wird vorher gespeichert. Läuft ein Auftrag oder sitzt du in einem geklauten Auto, fragt das Spiel erst nach.
+
 ## Stand: Phase 3, Stadtleben
 
 **Phase 1 (fertig):** fahrbares Auto mit Sim-Arcade-Physik, Teststrecke mit Rundenzeiten, Steuerung per Tastatur, Touch und Controller, Web-Version auf GitHub Pages.

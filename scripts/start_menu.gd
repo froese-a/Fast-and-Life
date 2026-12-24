@@ -6,6 +6,7 @@ extends CanvasLayer
 signal play
 signal play_with_help
 signal play_practice
+signal choose_map
 
 static var force := false     ## Tests: Menü trotzdem zeigen
 
@@ -18,6 +19,7 @@ var profile_card: ProfileCard
 var admin_button: Button
 var logout_button: Button
 var message_button: Button
+var map_button: Button
 var _admin_check_t := 0.0
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
@@ -61,18 +63,18 @@ func _ready() -> void:
 	profile_card = ProfileCard.new()
 	profile_card.save = save
 	add_child(profile_card)
-	# Knöpfe unter dem Profil
-	var under_profile := HBoxContainer.new()
-	under_profile.position = Vector2(28, 14 + ProfileCard.PICTURE + 16 + 10)
-	under_profile.add_theme_constant_override("separation", 10)
-	add_child(under_profile)
+	# Knöpfe rechts neben dem Profil
+	var account_row := HBoxContainer.new()
+	account_row.position = Vector2(28 + 400 + 12, 14 + (ProfileCard.PICTURE + 16 - 48) / 2)
+	account_row.add_theme_constant_override("separation", 10)
+	add_child(account_row)
 	logout_button = Button.new()
 	logout_button.text = "Abmelden"
 	logout_button.custom_minimum_size = Vector2(150, 48)
 	logout_button.add_theme_font_size_override("font_size", 20)
 	logout_button.visible = false
 	logout_button.pressed.connect(func(): SaveGame.konto().abmelden())
-	under_profile.add_child(logout_button)
+	account_row.add_child(logout_button)
 	# Nur für den Admin: das Fenster dazu ist web/admin.js
 	admin_button = Button.new()
 	admin_button.text = "Admin"
@@ -80,7 +82,7 @@ func _ready() -> void:
 	admin_button.add_theme_font_size_override("font_size", 20)
 	admin_button.visible = false
 	admin_button.pressed.connect(func(): SaveGame.konto().oeffneAdmin())
-	under_profile.add_child(admin_button)
+	account_row.add_child(admin_button)
 	var holder := VBoxContainer.new()
 	panel.add_child(holder)
 
@@ -128,6 +130,10 @@ func _ready() -> void:
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb2.visible = Gfx.has_city      # StVO gilt nur in der Stadt
 	row.add_child(sb2)
+	# Zurück zur Startseite (web/index.html), die gibt es nur im Browser
+	map_button = _button("Karte wählen", func(): choose_map.emit(), 24)
+	map_button.visible = SaveGame.konto() != null
+	_main_box.add_child(map_button)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
 	_main_box.add_child(row2)

@@ -79,10 +79,13 @@ await rein(M,name,'falsch1');await M.getByText('ist falsch').waitFor();ok(await 
 await rein(M,name.toLowerCase(),'geheim1');await M.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await M.waitForTimeout(800);
 await M.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(M)).includes('4321'),'zweites Gerät mit Passwort: derselbe Stand');
 await save(M,S(5555));await flush(M);await start(M);ok((await load(M)).includes('5555'),'bleibt nach Neuladen angemeldet');
+// Karte wählen im Pausemenü: erst hochladen, dann zur Startseite
+await save(M,S(6666));await M.evaluate(()=>{Konto.zurKartenwahl('')});await M.waitForURL(B);
+await start(N);ok((await load(N)).includes('6666'),'Karte wählen speichert vorher im Konto');
 await M.goto(B+'index.html');await M.locator('#abmelden').click();await M.getByRole('button',{name:'Abbrechen'}).click();ok(await M.evaluate(()=>Konto.angemeldet())===name,'Abmelden abgebrochen');
 await M.locator('#abmelden').click();await M.locator('.wahl button').first().click();await M.waitForFunction(()=>window.Konto&&!document.getElementById('konto').hidden&&!Konto.angemeldet());ok(await M.locator('#abmelden').isHidden(),'Abmelden auf der Startseite');
-await start(N);await save(N,S(6666));await N.evaluate(()=>{Konto.abmelden()});await N.locator('.wahl button').first().click();await N.waitForFunction('window.gestartet&&!Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(500);
-await rein(N,name,'geheim1');await N.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(800);await N.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(N)).includes('6666'),'Abmelden im Spiel sichert den letzten Fortschritt');
+await start(N);await save(N,S(7777));await N.evaluate(()=>{Konto.abmelden()});await N.locator('.wahl button').first().click();await N.waitForFunction('window.gestartet&&!Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(500);
+await rein(N,name,'geheim1');await N.waitForFunction('window.gestartet&&Konto.angemeldet()',null,{timeout:15000});await N.waitForTimeout(800);await N.waitForFunction('window.gestartet&&Konto.angemeldet()');ok((await load(N)).includes('7777'),'Abmelden im Spiel sichert den letzten Fortschritt');
 if(process.argv[2]){const h=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});const p=await h.newPage();await start(p);await p.evaluate(()=>Konto.oeffneKonto());await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/anmelden.png'});
   await p.setViewportSize({width:960,height:540});await p.locator('.fenster .ende button').click();await p.evaluate(()=>Konto.oeffnen('{"name":"","bild":""}'));await p.waitForTimeout(500);await p.screenshot({path:process.argv[2]+'/profil.png',fullPage:true})}
 // fremder Nutzer

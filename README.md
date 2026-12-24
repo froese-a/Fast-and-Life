@@ -10,6 +10,8 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
+Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spielstand wird vorher gespeichert. Läuft ein Auftrag oder sitzt du in einem geklauten Auto, fragt das Spiel erst nach.
+
 ## Stand: Phase 3, Stadtleben
 
 **Phase 1 (fertig):** fahrbares Auto mit Sim-Arcade-Physik, Teststrecke mit Rundenzeiten, Steuerung per Tastatur, Touch und Controller, Web-Version auf GitHub Pages.
@@ -97,7 +99,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Profil und Google-Konto (neu):**
 - **Profil** oben links im Startmenü: Benutzername und Profilbild (acht Bilder aus dem Spiel oder ein eigenes Foto).
 - **Mit Google anmelden** (auf der Startseite oder im Profil): Der ganze Spielstand liegt dann im Konto statt nur im Browser und ist auf jedem Gerät derselbe. Der bisherige Fortschritt wird beim ersten Anmelden übernommen. Gibt es schon einen anderen Stand im Konto, fragt das Spiel, welcher bleibt.
-- **Abmelden:** Knopf auf der Startseite und im Startmenü unter dem Profil. Der letzte Fortschritt wird vorher ins Konto gespeichert.
+- **Abmelden:** Knopf auf der Startseite und im Startmenü neben dem Profil. Der letzte Fortschritt wird vorher ins Konto gespeichert.
 - **Benutzername und Passwort:** Wer kein Google-Konto nutzen will, erstellt sich im selben Fenster ein eigenes Konto (3 bis 16 Zeichen, Passwort ab 6). Firebase braucht dafür eine E-Mail-Adresse, das Spiel baut sie aus dem Namen (`name@<projekt>.firebaseapp.com`). Post kommt dort nicht an, ein vergessenes Passwort lässt sich also nicht zurücksetzen. In der Firebase-Konsole muss der Anbieter „E-Mail-Adresse/Passwort“ eingeschaltet sein.
 - Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
 - Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.

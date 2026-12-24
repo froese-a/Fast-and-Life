@@ -77,7 +77,7 @@ func destinations() -> Array:
 	first = first.filter(ok)
 	places = places.filter(ok)
 	places.sort_custom(func(a, b): return a.dist < b.dist)
-	# Von gleichnamigen Orten (Tankstellen) nur den nächsten zeigen
+	# Von gleichnamigen Orten nur den nächsten zeigen
 	var seen := {}
 	for e in places:
 		if not seen.has(e.name):

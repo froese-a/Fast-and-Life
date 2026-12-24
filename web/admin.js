@@ -94,7 +94,7 @@
     function hol(k, sonst) { return w[k] === undefined || w[k] === null ? sonst : w[k]; }
     var f = hol("player/skills", {}), p = hol("player/profile", {}), t = hol("cars/tuning", {}), stufen = {};
     Object.keys(t).forEach(function (id) {
-      stufen[id] = ["power", "speed", "health", "tank", "ram"].reduce(function (n, k) { return n + (+t[id][k] || 0); }, 0);
+      stufen[id] = ["power", "speed", "health", "ram"].reduce(function (n, k) { return n + (+t[id][k] || 0); }, 0);
     });
     return {
       geld: hol("player/money", 3000), sparen: Math.round(hol("bank/savings", 0)), autos: hol("player/owned", ["pico"]).slice(),
@@ -305,7 +305,7 @@
       if (a.art === "wert") return FELDER.find(function (f) { return f[0] === a.feld; })[1] + " auf " + zahl(a.wert);
       return {
         geld_plus: zahl(a.wert) + " $ dazu", auto_weg: autoName(a.auto) + " löschen", auto_dazu: autoName(a.auto) + " schenken",
-        tuning_weg: "Tuning entfernen: " + autoName(a.auto), reparieren: "Alle Autos reparieren und volltanken",
+        tuning_weg: "Tuning entfernen: " + autoName(a.auto), reparieren: "Alle Autos reparieren",
         profil_weg: "Name und Bild zurücksetzen", neustart: "Spielstand zurücksetzen", nachricht: "Nachricht: " + a.text
       }[a.art] || a.art;
     }
@@ -360,7 +360,7 @@
         el("h3", "Werte"), werte, knopf("Werte speichern", speichern, ".haupt"),
         el("h3", "Autos (" + s.autos.length + ")")], autos, [
         wahl.options.length ? el("div.reihe", "", {}, [wahl, knopf("Auto schenken", function () { aendere(p, [{ art: "auto_dazu", auto: wahl.value }], autoName(wahl.value) + " ist geschenkt."); })]) : null,
-        el("div.reihe", "", {}, [knopf("Alle Autos reparieren und volltanken", function () { aendere(p, [{ art: "reparieren" }], "Autos repariert."); })]),
+        el("div.reihe", "", {}, [knopf("Alle Autos reparieren", function () { aendere(p, [{ art: "reparieren" }], "Autos repariert."); })]),
         el("h3", briefe.length ? "Nachrichten von " + p.name : "Nachricht an " + p.name)], zeigePost(briefe), [
         el("div.reihe", "", {}, [text, knopf("Senden", function () {
           var t = text.value.trim();

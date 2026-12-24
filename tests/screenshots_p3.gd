@@ -55,12 +55,7 @@ func _process(_delta: float) -> bool:
 			main._close_bank()
 			if main.crime.stolen_car:
 				main.crime.sell_to_fence()
-			var st: Vector3 = main.fuel.stations[1]
-			main.car.fuel = 12.0
-			main.car.place_at(st + Vector3(0, 0, -6), Vector3(0, 0, 1))
-			main.cam.snap()
 		460:
-			_save("fuel_station")
 			main._open_map()
 			main.world_map.zoom_at(main.world_map._to_screen(Vector2(main.car.global_position.x, main.car.global_position.z)), 3.0)
 		500:

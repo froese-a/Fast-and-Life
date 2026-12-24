@@ -33,7 +33,6 @@ const DAILY := [
 	["lap", "race", "Fahre %s Runden auf der Rennstrecke (ohne Rennen)", 2, 5, 1, 220, "race"],
 	["drive_km", "drive", "Fahre %s km mit dem Auto", 5, 15, 1, 90, "car"],
 	["clean_km", "drive", "Fahre %s km am Stück ohne Unfall", 2, 4, 1, 300, "car"],
-	["refuel", "drive", "Tanke %s Liter", 20, 60, 5, 12, "fuel"],
 	["places", "drive", "Besuche %s verschiedene Orte (Banner auf der Karte)", 3, 6, 1, 150, "map"],
 	["stvo_km", "stvo", "Fahre %s km am Stück in der Stadt im StVO-Modus ohne Strafe", 2, 5, 1, 300, "stvo"],
 	["fence", "crime", "Verkaufe %s geklaute Autos beim Hehler", 1, 3, 1, 650, "fence"],
@@ -161,7 +160,6 @@ var _stvo_run := 0.0
 var _clean_run := 0.0
 var _last_car: Car
 var _last_damage := 0.0
-var _last_fuel := 0.0
 var _air := 0.0
 var _prev_wanted := 0
 var _prev_busts := 0
@@ -269,7 +267,7 @@ func _ensure_day() -> void:
 	changed.emit()
 
 
-## Heutige Aufgaben, die es nicht mehr gibt (z. B. Aktien) oder die auf dieser Karte nicht
+## Heutige Aufgaben, die es nicht mehr gibt (z. B. Aktien, Tanken) oder die auf dieser Karte nicht
 ## gehen (z. B. Rennen auf der kleinen Karte), gegen neue tauschen.
 ## Geschaffte bleiben geschafft, damit der Tagesbonus nicht verloren geht.
 func _replace_retired() -> void:
@@ -712,7 +710,6 @@ func _track(delta: float) -> void:
 	if car != _last_car:
 		_last_car = car
 		_last_damage = car.damage
-		_last_fuel = car.fuel
 		_air = 0.0
 	if car.damage > _last_damage + 0.05:
 		_clean_run = 0.0
@@ -765,10 +762,6 @@ func _track(delta: float) -> void:
 				var meters := Vector2(p.x - _takeoff.x, p.z - _takeoff.z).length()
 				_on_jump(meters)
 			_air = 0.0
-		# Tanken: Tank wird an der Tankstelle voller
-		if car.fuel > _last_fuel + 1.0 and main.fuel.near(p):
-			_add("refuel", car.fuel - _last_fuel)
-	_last_fuel = car.fuel
 
 	# Zu Fuß und im Wasser
 	var w: Walker = main.walker

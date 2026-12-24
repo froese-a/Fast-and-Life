@@ -9,7 +9,6 @@ const PIT := Rect2(-80, -210, 145, 45)             ## Boxengasse mit Garagen (x,
 const PIT_FRONT := -187.0                          ## Tore der Boxen
 const PIT_LANE := -177.0                           ## hier rollt man vor den Boxen entlang
 const STAND := Rect2(-20, -133, 80, 14)            ## Tribüne auf der Innenseite
-const FUEL_AREA := Rect2(-130, -135, 45, 45)       ## Tankstelle (steht in main.gd)
 ## Boxen: Name und Art wie in City.LANDMARKS
 const BOXES := [
 	["Deine Garage", "home", -36.0, Color(1.0, 0.8, 0.3)],
@@ -36,7 +35,7 @@ func _process(_delta: float) -> void:
 
 ## Felsen und Kakteen bleiben hier weg
 static func is_built(p: Vector2, margin := 0.0) -> bool:
-	return PIT.grow(margin).has_point(p) or STAND.grow(margin).has_point(p) or FUEL_AREA.grow(margin).has_point(p)
+	return PIT.grow(margin).has_point(p) or STAND.grow(margin).has_point(p)
 
 
 func is_on_road(p: Vector3) -> bool:

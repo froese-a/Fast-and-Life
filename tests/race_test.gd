@@ -47,7 +47,6 @@ func _physics_process(delta: float) -> bool:
 	t += delta
 	money_before = main.save.money
 	var race: Race = main.race
-	main.car.fuel = main.car.fuel_capacity
 	if race.state == Race.State.DONE:
 		race._t = 0.0          # Rennen offen halten, bis alle Bots im Ziel sind
 	_drive()

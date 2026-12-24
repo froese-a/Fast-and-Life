@@ -1,6 +1,6 @@
 class_name ActionIcon
 extends Control
-## Rundes Symbol für eine Aktion (Tanken, Rennen, Kasino, Laufen, Klettern ...).
+## Rundes Symbol für eine Aktion (Rennen, Kasino, Laufen, Klettern ...).
 ## Wird mit Vektorbefehlen gezeichnet (scharf, kein Bild nötig).
 ## Hat einen TouchScreenButton als Kind, der die Eingabe-Aktion auslöst.
 
@@ -120,12 +120,6 @@ func _draw() -> void:
 	_ring(50, 50, 46, 3.5, accent.lightened(0.35))
 	var hole := bg   # "Löcher" im Symbol in Hintergrundfarbe
 	match kind:
-		"fuel":
-			_rect(28, 24, 58, 78)
-			_rect(24, 76, 62, 82)
-			_rect(33, 30, 53, 44, hole)
-			_line([Vector2(58, 34), Vector2(68, 40), Vector2(68, 64), Vector2(74, 64), Vector2(76, 36)], 4.5)
-			_poly([Vector2(71, 28), Vector2(80, 30), Vector2(78, 38), Vector2(73, 37)])
 		"nitro":
 			# Gasflasche mit Flamme
 			_rect(34, 34, 58, 80)

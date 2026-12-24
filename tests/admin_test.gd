@@ -51,11 +51,10 @@ func _process(_d: float) -> bool:
 	s.admin_restart = false
 	# Laufendes Spiel: Anzeige und Auto ziehen mit
 	main.car.damage = 60.0
-	main.car.fuel = 3.0
 	s.apply_admin({"art": "reparieren"})
 	s.admin_notes.append("Hallo")
 	main._on_admin_changes()
-	check(main.car.damage == 0.0 and main.car.fuel == main.car.fuel_capacity, "Auto auf der Straße nicht repariert")
+	check(main.car.damage == 0.0, "Auto auf der Straße nicht repariert")
 	check(main.hud._money.text == "750 $" and main.hud._toast.text == "Hallo", "Anzeige nicht aufgefrischt")
 	s.profile = {"name": "Andi", "bild": ""}
 	s.apply_admin({"art": "neustart"})

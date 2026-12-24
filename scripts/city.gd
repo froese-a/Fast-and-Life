@@ -54,8 +54,6 @@ var mine_edge := -1
 var site_lines: Array = []
 ## Rampen zum Springen: {pos, dir}
 var ramps: Array = []
-## Platz für die Tankstelle in der Stadt: {pos, dir}
-var fuel_spots: Array = []
 
 ## Ort des Autohändlers (Parkplatz)
 var dealer_pos := Vector3.ZERO
@@ -152,9 +150,6 @@ func _built_circles() -> Array:
 			out.append([Vector2(e.pts[k].x, e.pts[k].z), ROAD_W * 0.5 + SIDEWALK])
 	for n in nodes:
 		out.append([Vector2(n.x, n.z), ROAD_W])
-	if connector_edge >= 0:
-		# Tankstelle am Zubringer
-		out.append([Vector2(CONNECTOR_X + 24.0, -280.0), 16.0])
 	return out
 
 
@@ -1206,7 +1201,7 @@ func _build_specials() -> void:
 				same.append(cl)
 				return cl
 		return {}
-	# Autohaus zentral, dazu Parks, Parkplätze, Hochhäuser, Tankstelle
+	# Autohaus zentral, dazu Parks, Parkplätze, Hochhäuser
 	var spec: Array = []
 	var cl_dealer: Dictionary = pick.call(0, 12, 0.0, spec)
 	if not cl_dealer.is_empty():
@@ -1216,10 +1211,11 @@ func _build_specials() -> void:
 	var edge_lots: Array = []
 	for k in (0 if Gfx.small_map else 2):
 		pick.call(cells.size() / 2, cells.size(), 450.0, edge_lots)
-	var fuel: Array = []
-	var cl_fuel: Dictionary = pick.call(cells.size() / 3, cells.size(), 0.0, fuel)
-	if not cl_fuel.is_empty():
-		_reserve_fuel(cl_fuel)
+	# Kleiner Parkplatz am Straßenrand (früher Tankstelle). Er belegt genau deren Fläche, damit
+	# alle anderen Gebäude an ihrem Platz bleiben.
+	var cl_small: Dictionary = pick.call(cells.size() / 3, cells.size(), 0.0, [])
+	if not cl_small.is_empty():
+		cl_small = _small_lot(cl_small)
 	var parks: Array = []
 	for k in (1 if Gfx.small_map else 4):
 		var cl: Dictionary = pick.call(0, cells.size(), 260.0, parks)
@@ -1237,6 +1233,8 @@ func _build_specials() -> void:
 			_build_parking(cl)
 	for cl: Dictionary in edge_lots:
 		_build_parking(cl)
+	if not cl_small.is_empty():
+		_build_parking(cl_small)
 
 
 ## Nur ein paar Kasinos ohne festen Ort (alle Kasinos stehen auf der Karte), der Rest sind Hotels
@@ -1610,13 +1608,12 @@ func in_stunt_park(v: Vector2) -> bool:
 	return l.x <= STUNT_HALF.x and l.y <= STUNT_HALF.y
 
 
-func _reserve_fuel(cl: Dictionary) -> void:
-	var side := _road_side(cl.c, cl.rot, cl.half)
-	var l: Vector2 = side * (cl.half - 9.0)
+## Fläche von 28 x 28 m an der Straßenseite eines Blocks (gleich belegt, gebaut wird später)
+func _small_lot(cl: Dictionary) -> Dictionary:
+	var l: Vector2 = _road_side(cl.c, cl.rot, cl.half) * (cl.half - 9.0)
 	var c: Vector2 = cl.c + l.rotated(cl.rot)
-	var along := Vector2(side.y, side.x).rotated(cl.rot)
-	fuel_spots.append({"pos": Vector3(c.x, 0, c.y), "dir": Vector3(along.x, 0, along.y).normalized()})
 	_occupy(c, Vector2(14, 14), cl.rot)
+	return {"c": c, "rot": cl.rot, "half": 11.0}     # _build_parking gibt 3 m dazu
 
 
 ## Rampe (Keil): beginnt bei base am Boden, steigt in Richtung dir auf Höhe h

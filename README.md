@@ -74,6 +74,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Motorräder, Boote und Flugzeuge (neu):**
 - **6 Motorräder** im Autohaus (Reiter „Motorräder“), vom Pico Zip 125 bis zum Superbike Vortex Blade R. Sie legen sich in die Kurve, der Fahrer sitzt sichtbar darauf. Sie fahren auch im Verkehr mit und stehen geparkt am Straßenrand.
+- **Wheelie:** Wer mit dem Motorrad kräftig Gas gibt, hebt das Vorderrad, je stärker der Motor, desto höher. Bei höherem Tempo, beim Bremsen oder ohne Gas kommt es sanft herunter (Werte `WHEELIE_...` in `scripts/car.gd`). Lenken geht bei jedem Fahrzeug auch, wenn die Vorderräder in der Luft sind und die Hinterräder am Boden.
 - **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
 - **Dein eigener Hangar** am Kai des Hafens (Lichtsäule mit Hallensymbol, eine an Land und eine im Wasser). Dort stehen deine Boote, dein Hubschrauber und dein Wasserflugzeug. 3 Bootsplätze sind frei, bis 6 kann man dazubauen. Hubschrauber und Wasserflugzeug in der Nähe landen und „Abstellen“ drücken, dann gehören sie dir. Düsenflugzeuge passen nicht, am Hafen gibt es keine Landebahn.
@@ -254,6 +255,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/crack_test.gd` | Test: Schloss knacken hält die Welt an, Zeiger läuft gleichmäßig, drei Treffer klauen das Auto |
 | `tests/paint_test.gd` | Test: Lackiererei bei Polizeijagd mit eigenem und geklautem Auto, alter Lack kommt beim Pausieren zurück |
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
+| `tests/wheelie_test.gd` | Test: Motorräder machen bei Vollgas einen Wheelie, alle Fahrzeuge lenken mit den Vorderrädern in der Luft |
 | `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
 | `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |

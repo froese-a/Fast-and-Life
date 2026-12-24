@@ -145,6 +145,9 @@ func _check_race() -> void:
 	for x in times:
 		sum += x
 	bot_avg.append(sum / times.size())
+	# Mit einem gewöhnlichen Auto soll man 2 Sterne leicht gewinnen
+	if stars <= 2 and CarData.get_model(main.car.model_id).rarity == 0 and results[0] != 1:
+		fails.append("Mit %s bei %d Sternen nur Platz %d" % [main.car.model_id, stars, results[0]])
 	var lv := Race.level(stars)
 	print("%s: Bots %.1f bis %.1f s, Mittel %.1f s, Testfahrer Platz %d, Preisgeld %d, %d mal zurückgesetzt" % [Race.stars_text(stars), times.min(), times.max(), bot_avg[-1], results[0], results[1], resets])
 	resets = 0
@@ -165,7 +168,17 @@ func _drive() -> void:
 		stuck_t = 0.0
 		resets += 1
 		car.place_at(track.sample(off).pos, track.sample(off).dir)
-	var to := car.to_local(track.sample(off + 10.0 + absf(car.speed_kmh) * 0.12).pos)
+	var s := track.sample(off + 10.0 + absf(car.speed_kmh) * 0.12)
+	# Langsamere Gegner überholen, statt hinten aufzufahren
+	var right: Vector3 = s.dir.cross(Vector3.UP).normalized()
+	var lateral := 0.0
+	for r in main.race.racers:
+		var rel: Vector3 = r.car.global_position - car.global_position
+		var ahead := rel.dot(car.global_basis.z)
+		if r.car != car and ahead > 0.0 and ahead < 25.0 and absf(rel.dot(right)) < 2.8:
+			var other: Vector3 = r.car.global_position - track.sample(track.offset_of(r.car.global_position)).pos
+			lateral = -3.5 if other.dot(right) > 0.0 else 3.5
+	var to := car.to_local(s.pos + right * lateral)
 	var steer := clampf(atan2(to.x, to.z) * 2.5, -1.0, 1.0)
 	Input.action_press("steer_left" if steer > 0.0 else "steer_right", absf(steer))
 	var curv := absf(track.sample(off + 10.0).dir.signed_angle_to(track.sample(off + 45.0).dir, Vector3.UP))

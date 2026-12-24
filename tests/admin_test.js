@@ -18,7 +18,9 @@ http.createServer((q,a)=>{const n=q.url.split('?')[0].slice(1)||'index.html';
 const {chromium}=require('playwright');const B='http://127.0.0.1:8012/',FS='http://127.0.0.1:8080/';
 let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FEHLER ')+m);if(!c)bad++};
 // Ein Spielstand, wie Godot ihn schreibt
-const S=(geld,name)=>`[player]\n\nmoney=${geld}\nowned=["pico", "ranger", "vortex_gt"]\ncurrent="ranger"\nraces_won=2\nshirts=[0, 3]\nskills={\n"health": 2\n}\nprofile={\n"bild": "",\n"name": "${name}"\n}\n\n[laps]\n\nbest=-1.0\n\n[cars]\n\ntuning={\n"ranger": {\n"color": Color(0.1, 0.2, 0.3, 1),\n"power": 3,\n"tires": "standard",\n"tires_owned": ["standard"]\n}\n}\ngarage_slots=4\n\n[bank]\n\nsavings=1234.5\n\n[quests]\n\ndata={\n"text": "Er sagt \\"Hallo\\" = [x]\nzweite Zeile",\n"list": Array[int]([1, 2]),\n"leer": null\n}\n\n[stats]\n\ndata={\n"best_lap": 83.456,\n"busts": 17.0,\n"drive_km": 1412.62,\n"since": "2026-12-24",\n"time": 45296.5\n}\n`;
+// Mia hat heute gespielt, die anderen zuletzt an einem früheren Tag
+const HEUTE=(d=>[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-"))(new Date());
+const S=(geld,name)=>`[player]\n\nmoney=${geld}\nowned=["pico", "ranger", "vortex_gt"]\ncurrent="ranger"\nraces_won=2\nshirts=[0, 3]\nskills={\n"health": 2\n}\nprofile={\n"bild": "",\n"name": "${name}"\n}\n\n[laps]\n\nbest=-1.0\n\n[cars]\n\ntuning={\n"ranger": {\n"color": Color(0.1, 0.2, 0.3, 1),\n"power": 3,\n"tires": "standard",\n"tires_owned": ["standard"]\n}\n}\ngarage_slots=4\n\n[bank]\n\nsavings=1234.5\n\n[quests]\n\ndata={\n"text": "Er sagt \\"Hallo\\" = [x]\nzweite Zeile",\n"list": Array[int]([1, 2]),\n"leer": null\n}\n\n[stats]\n\ndata={\n"best_lap": 83.456,\n"busts": 17.0,\n"drive_km": 1412.62,\n"last_day": "${name==='Mia'?HEUTE:'2020-01-01'}",\n"since": "2026-12-24",\n"time_today": 4500.5,\n"time": 45296.5\n}\n`;
 const stub=(id,name)=>`window.addEventListener('load',()=>{const t=setInterval(()=>{if(window.firebase&&firebase.auth&&firebase.auth.Auth){clearInterval(t);firebase.auth.Auth.prototype.signInWithPopup=function(){return this.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:'${id}',email:'${id}@test.de',name:'${name} Test',email_verified:true})))}}},20)})`;
 const regeln=async t=>{const r=await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-fal:securityRules',{method:'PUT',body:JSON.stringify({rules:{files:[{name:'firestore.rules',content:t}]}})});if(!r.ok)throw new Error('Regeln: '+await r.text())};
 (async()=>{
@@ -47,9 +49,10 @@ await A.locator('#admin').click();await A.locator('.spieler').first().waitFor();
 const l=await A.locator('.liste').innerText();await bild(A,'liste');
 ok(l.includes('Mia')&&l.includes('777.000 $')&&l.includes('3 Autos')&&l.includes('(du)'),'Liste: '+l.replace(/\n/g,' | '));
 ok(l.includes('Spielzeit: 12 Std. 34 Min.'),'Spielzeit in der Liste');
+ok(/Mia[^]*Heute gespielt: 1 Std\. 15 Min\./.test(await A.locator('.spieler',{hasText:'Mia'}).innerText())&&(await A.locator('.spieler',{hasText:'Ben'}).innerText()).includes('Heute gespielt: 0 Min.'),'heutige Spielzeit in der Liste, früherer Tag zählt nicht');
 await A.locator('.spieler',{hasText:'Mia'}).click();
 const st=(await A.locator('.werte').innerText()).replace(/\n+/g,' ');
-ok(['Gesamtspielzeit 12 Std. 34 Min.','Von der Polizei geschnappt 17','Gefahren 1.412,6 km','Beste Runde 1:23,46','Rennen gewonnen 0'].every(t=>st.includes(t))&&await A.getByText('Gezählt seit dem 24.12.2026').isVisible(),'Statistik: '+st);await bild(A,'statistik');
+ok(['Heute gespielt 1 Std. 15 Min.','Gesamtspielzeit 12 Std. 34 Min.','Von der Polizei geschnappt 17','Gefahren 1.412,6 km','Beste Runde 1:23,46','Rennen gewonnen 0'].every(t=>st.includes(t))&&await A.getByText('Gezählt seit dem 24.12.2026').isVisible(),'Statistik: '+st);await bild(A,'statistik');
 await A.getByLabel('Geld ($)').fill('abc');await A.getByRole('button',{name:'Werte speichern'}).click();ok(await A.getByText('Geld ($): Erlaubt sind').isVisible(),'falsche Eingabe wird erklärt');
 await A.getByLabel('Geld ($)').fill('123.456.789');await A.getByLabel('Gesundheit (Stufe)').fill('4');
 await A.getByRole('button',{name:'Werte speichern'}).click();await A.getByText('Gespeichert.').waitFor();

@@ -15,9 +15,9 @@ func _initialize() -> void:
 func _save(n: String) -> void:
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 func _put_car(kind: String) -> void:
-	var p: Vector3 = main.fuel.nearest(main.car.global_position) if kind == "fuel" else main._building_pos(kind)
+	var p: Vector3 = main._building_pos(kind)
 	var pose: Dictionary = main.city.nearest_road_pose(p)
-	main.car.place_at(p if kind == "fuel" else pose.pos, pose.dir)
+	main.car.place_at(pose.pos, pose.dir)
 func _spot(i: int) -> void:
 	var sp: Dictionary = main.interior.spots[i]
 	main.walker.global_position = main.interior.to_global(sp.pos) + Vector3.UP * 0.1
@@ -31,10 +31,6 @@ func _process(_d: float) -> bool:
 			main.hud._touch_root.visible = true
 			main.hud._layout_touch()
 			main.hud.set_money(123456)
-			_put_car("fuel")
-			main.car.fuel = 10.0
-		60:
-			_save("icon_fuel")
 			_put_car("casino")
 		120:
 			_save("icon_casino")

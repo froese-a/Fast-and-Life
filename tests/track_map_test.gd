@@ -1,5 +1,5 @@
 extends SceneTree
-## Test: Karte nur mit der Rennstrecke (nichts aus der Stadt, Garage, Tuning, Tanken, Rennen, Karte)
+## Test: Karte nur mit der Rennstrecke (nichts aus der Stadt, Garage, Tuning, Rennen, Karte)
 ##   godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke
 
 var main: Node3D
@@ -42,11 +42,9 @@ func _process(_d: float) -> bool:
 			_check(main.airport == null and main.harbor == null and main.hangar == null and main.fleet == null and main.boats == null, "Flughafen oder Hafen da")
 			var kinds: Array = main.markers.map(func(m): return m.kind)
 			kinds.sort()
-			_check(kinds == ["fuel", "garage", "home", "race"], "Orte auf der Karte: %s" % [kinds])
+			_check(kinds == ["garage", "home", "race"], "Orte auf der Karte: %s" % [kinds])
 			_check(main.nitros.bottles.is_empty(), "Nitro-Flaschen: %d" % main.nitros.bottles.size())
 			_check(RacePark.PIT.has_point(Vector2(main.car.global_position.x, main.car.global_position.z)), "Start nicht in der Boxengasse")
-			for st in main.fuel.stations:
-				_check(absf(st.x) < 300.0 and absf(st.z) < 300.0, "Tankstelle weit weg: %s" % st)
 			# Strecke und Boxengasse sind eben, außen herum Hügel, nirgends Wasser
 			for k in 100:
 				var p: Vector3 = main.track.sample(main.track.length * k / 100.0).pos
@@ -82,12 +80,10 @@ func _process(_d: float) -> bool:
 			main._open_missions()
 		175:
 			main._close_missions()
-			main.nav.set_target(main.fuel.stations[0], "Tankstelle")
-			_check(main.nav.route.size() > 1, "keine Route zur Tankstelle")
+			main.nav.set_target(main.race_zone, "Rennstrecke")
+			_check(main.nav.route.size() > 1, "keine Route zum Rennen")
 			main.nav.clear_target()
-			main.car.place_at(main.fuel.stations[0], Vector3.RIGHT)
 		200:
-			_check(main._zone == "fuel", "Tanken klappt nicht (%s)" % main._zone)
 			_check(main.taxi.refusal() != "", "Taxi auf der Rennstrecke")
 			_at("race")
 			var pose: Dictionary = main.track.sample(main.track.length - 60.0)

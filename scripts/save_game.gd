@@ -40,10 +40,10 @@ var damage := {}                ## Auto-ID -> Schaden 0..100
 var garage_slots := 4           ## Stellplätze in der eigenen Garage
 var savings := 0.0              ## Sparkonto
 var stock_payout := 0           ## beim Laden für alte Aktien gutgeschrieben (nur für den Hinweis)
+var tank_payout := 0            ## beim Laden für ausgebaute größere Tanks erstattet (nur für den Hinweis)
 var cars_stolen := 0
 var repair_packs := 0           ## gefundene Reparaturpakete
 var nitros := 0                 ## Nitro-Flaschen im Vorrat
-var fuel := {}                  ## Auto-ID -> Liter im Tank
 var shirts: Array = [0]         ## gekaufte Hemden (Nummern in GameSettings.SHIRTS)
 var skills := {}                ## Fähigkeiten der Figur -> Stufe (siehe Skills)
 var hangar := Hangar.default_data()   ## eigener Hangar: Bootsplätze, Boote, Fluggeräte
@@ -115,7 +115,6 @@ func load_game() -> void:
 	garage_slots = cfg.get_value("cars", "garage_slots", 4)
 	savings = cfg.get_value("bank", "savings", 0.0)
 	cars_stolen = cfg.get_value("player", "cars_stolen", 0)
-	fuel = cfg.get_value("cars", "fuel", {})
 	repair_packs = cfg.get_value("cars", "repair_packs", 0)
 	nitros = clampi(cfg.get_value("cars", "nitros", 0), 0, Nitros.MAX)
 	shirts = cfg.get_value("player", "shirts", [0])
@@ -123,15 +122,18 @@ func load_game() -> void:
 	profile = cfg.get_value("player", "profile", profile)
 	quests = cfg.get_value("quests", "data", {})
 	hangar = cfg.get_value("hangar", "data", Hangar.default_data())
+	# Getankt wird nicht mehr: gekaufte größere Tanks ausbauen und einmalig den Preis erstatten
+	tank_payout = 0
 	for id in tuning:
+		tank_payout += Tuning.remove_tank(id, tuning[id])
 		Tuning.migrate(tuning[id])
 	if not owned.has(current):
 		current = owned[0] if not owned.is_empty() else "pico"
 	# Die Börse gibt es nicht mehr: alte Aktien einmalig als Geld gutschreiben. Gleich speichern,
 	# dann stehen sie nicht mehr im Spielstand und werden nicht doppelt ausgezahlt.
 	stock_payout = _stock_value(cfg.get_value("bank", "shares", {}), cfg.get_value("bank", "prices", {}))
-	if stock_payout > 0:
-		money += stock_payout
+	if stock_payout + tank_payout > 0:
+		money += stock_payout + tank_payout
 		save_game()
 	take_admin_changes()
 	admin_restart = false     # es wird ja gerade erst geladen
@@ -173,7 +175,6 @@ func apply_admin(a: Dictionary) -> String:
 			owned.erase(id)
 			tuning.erase(id)
 			damage.erase(id)
-			fuel.erase(id)
 			if owned.is_empty():
 				owned.append("pico")
 			if current == id:
@@ -192,9 +193,8 @@ func apply_admin(a: Dictionary) -> String:
 			return "Das Tuning von %s wurde entfernt." % CarData.full_name(id)
 		"reparieren":
 			damage.clear()
-			fuel.clear()       # ohne Eintrag ist der Tank voll
 			admin_repair = true
-			return "Alle deine Autos sind repariert und vollgetankt."
+			return "Alle deine Autos sind repariert."
 		"profil_weg":
 			profile = {"name": "", "bild": ""}
 			return "Dein Benutzername und dein Bild wurden zurückgesetzt."
@@ -272,7 +272,6 @@ func save_game() -> void:
 	cfg.set_value("cars", "garage_slots", garage_slots)
 	cfg.set_value("bank", "savings", savings)
 	cfg.set_value("player", "cars_stolen", cars_stolen)
-	cfg.set_value("cars", "fuel", fuel)
 	cfg.set_value("cars", "repair_packs", repair_packs)
 	cfg.set_value("cars", "nitros", nitros)
 	cfg.set_value("player", "shirts", shirts)
@@ -286,7 +285,7 @@ func save_game() -> void:
 ## Tuning eines Autos (mit Standardwerten)
 func tune(id: String) -> Dictionary:
 	if not tuning.has(id):
-		tuning[id] = {"power": 0, "speed": 0, "tank": 0, "tires": "standard", "tires_owned": ["standard"]}
+		tuning[id] = {"power": 0, "speed": 0, "tires": "standard", "tires_owned": ["standard"]}
 	Tuning.migrate(tuning[id])
 	return tuning[id]
 

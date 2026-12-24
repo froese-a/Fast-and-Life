@@ -7,7 +7,7 @@ Ein 3D-Open-World-Autospiel in einer eigenen, erfundenen Version von Las Vegas, 
 Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
 - **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Direkt hinter den letzten Häusern beginnen Hügel. Alle wichtigen Orte der Stadt und der Stunt-Park sind dabei. Flughafen, Hafen (mit Hangar), Bergwerk und Rennstrecke gibt es nur auf der großen Karte (Schalter `Gfx.has_...` in `scripts/gfx.gd`); Missionen und Tagesaufgaben dafür erscheinen auf der kleinen Karte nicht. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
-- **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage, eine Tribüne und die Tankstelle. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
+- **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage und der Turbo Garage sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
 ## Stand: Phase 3, Stadtleben
@@ -23,7 +23,7 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 
 **Nachbesserungen nach Phase 2:**
 - Autohaus zeigt jedes Auto in 3D auf einer Drehscheibe, mit Preis, Leistung (PS), Gewicht, Spitze, 0–100 km/h, Klasse, Antrieb und **Seltenheit** (Gewöhnlich, Ungewöhnlich, Selten, Episch, Legendär). Neu: Voltline Spark (Elektro) und Halcyon Phantom (Hypercar, legendär).
-- Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein passendes **Symbol** zum Antippen (Zapfsäule, Zielflagge, Auto, Spielchip ...).
+- Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein passendes **Symbol** zum Antippen (Zielflagge, Auto, Spielchip ...).
 - **Runde Minikarte** oben rechts, dreht sich mit dem Auto, zeigt Gebäude, Orte, die Route und im Rennen die Gegner als rote Punkte.
 - **Große Karte mit Navi:** Minikarte antippen (oder M), Ziel antippen, der Weg wird berechnet und grün auf Karte und Straße angezeigt.
 - **Kamera drehen** durch Wischen (Touch) oder Ziehen mit der Maus, sie gleitet beim Fahren von selbst zurück hinter das Auto.
@@ -33,8 +33,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Phase 3 (neu):**
 - **StVO-Modus** (Taste V oder Button „StVO“): Tempolimits (Stadt 50, Zubringer 70, außerorts 100, Rennstrecke frei), Blitzer, rote Ampeln, Blinkerpflicht beim Abbiegen. Bußgelder nach deutschem Katalog, Punkte in „Flensburg“, ab 8 Punkten 3 Minuten Fahrverbot in der Stadt. Wer sauber fährt, bekommt einen kleinen Bonus.
-- **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit und Tank in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
-- **Benzin und Tankstellen** (Dune Oil): Der Tank leert sich beim Fahren, an den Tankstellen tankst du voll. Ein Liter kostet 1,60 $. Ist der Tank leer, wird dein Auto abgeschleppt (250 $).
+- **Turbo Garage** (3D-Auto zum Drehen mit dem Finger): Leistung, Höchstgeschwindigkeit, Haltbarkeit und Rammbügel in Stufen, Lackfarben, Reparatur. Dazu **Grip-Reifen** und **Drift-Reifen** kaufen und je nach Lust wechseln. Zu viel Leistung und Tempo: nicht mehr straßenzugelassen, dann gibt es Polizeikontrollen.
+- **Kein Tanken:** Autos fahren unbegrenzt weit, es gibt keinen Tank und keine Tankstellen. Wer früher einen größeren Tank gekauft hat, bekommt das Geld beim nächsten Laden einmalig zurück.
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Deine Garage:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
@@ -129,7 +129,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Steuerknüppel zur Seite | linker Stick |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
-| Betreten, Tanken, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
+| Betreten, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
 | Hilfe (im Rennen: Pause) | F1 oder Esc | „?“, im Rennen die Pause-Taste | Start |
@@ -179,7 +179,6 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/garage_ui.gd` | Tuning-Garage |
 | `scripts/nitros.gd` | Nitro-Flaschen zum Einsammeln |
 | `scripts/tuning.gd` | Tuning-Teile, Reifen, Preise |
-| `scripts/fuel_stations.gd` | Tankstellen |
 | `scripts/car_model.gd` | lädt die 3D-Automodelle und den Lack |
 | `scripts/home_ui.gd` | deine eigene Garage (Sammlung) |
 | `scripts/bank.gd` | Sparkonto mit Zinsen, regelmäßiges Speichern |
@@ -214,7 +213,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
-| `tests/stock_payout_test.gd` | Test: Aktien aus alten Spielständen werden einmal als Geld gutgeschrieben |
+| `tests/stock_payout_test.gd` | Test: Aktien und größere Tanks aus alten Spielständen werden einmal als Geld gutgeschrieben |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |
 | `tests/face_cam_test.gd` | Test: zu Fuß dreht sich die Figur beim Loslaufen in Kamerarichtung |
 | `tests/park_test.gd` | Test: quer durch alle Parks fahren, ohne an Hügeln hängen zu bleiben |

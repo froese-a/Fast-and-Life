@@ -1,6 +1,6 @@
 class_name GarageUI
 extends CanvasLayer
-## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Tank, Lack, Reifen und Federung.
+## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Lack, Reifen und Federung.
 ## Zu viel Leistung und Tempo: nicht mehr straßenzugelassen (TÜV).
 
 signal changed
@@ -269,7 +269,6 @@ func _update_stats() -> void:
 	var tune := save.tune(car_id)
 	var ps := int(m.ps * (1.0 + 0.12 * int(tune.get("power", 0))))
 	var top := int(m.top_kmh * (1.0 + 0.05 * int(tune.get("speed", 0))))
-	var tank := int(Tuning.tank_capacity(tune))
 	var hp := int(round((1.0 / Tuning.damage_factor(tune) - 1.0) * 100.0))
 	var d: float = save.damage.get(car_id, 0.0)
 	var lv := total_levels(tune)
@@ -283,7 +282,7 @@ func _update_stats() -> void:
 		if t[0] == Tuning.susp_on(tune):
 			susp_name = t[1]
 	var off := int(round(Tuning.offroad(car_id, tune) * 100.0))
-	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Tank %d L  ·  Haltbarkeit +%d %%  ·  %s  ·  %s  ·  Gelände %d %%  ·  Schaden %d %%\n%s" % [ps, top, tank, hp, tire_name, susp_name, off, int(d), tuv]
+	_stats.text = "Leistung %d PS  ·  Spitze %d km/h  ·  Haltbarkeit +%d %%  ·  %s  ·  %s  ·  Gelände %d %%  ·  Schaden %d %%\n%s" % [ps, top, hp, tire_name, susp_name, off, int(d), tuv]
 	var rp := repair_price()
 	if rp == 0:
 		_repair.text = "Kein Schaden"

@@ -7,7 +7,6 @@ const PARTS := [
 	["power", "Leistung", "Chip, Turbo, Auspuff: +12 % Kraft pro Stufe, besser beim Beschleunigen", [2000, 4000, 8000, 14000, 22000]],
 	["speed", "Höchstgeschwindigkeit", "Getriebe und Aerodynamik: +5 % Spitze pro Stufe", [1500, 3500, 7000, 12000, 20000]],
 	["health", "Haltbarkeit", "Verstärkte Karosserie und Überrollkäfig: 25 % mehr aushalten pro Stufe, explodiert später", [1500, 3000, 6000, 10000]],
-	["tank", "Tank", "Größerer Tank: +15 Liter pro Stufe, länger fahren ohne Tanken", [800, 1800, 3500, 6000]],
 	["ram", "Rammbügel", "Verstärkte Front: angefahrene Autos fliegen pro Stufe 40 % weiter weg", [1000, 2500, 5000]],
 ]
 ## Reifen: Schlüssel, Name, Beschreibung, Grundpreis
@@ -30,8 +29,8 @@ const SUSPENSION_VALUES := {
 	"comfort": {"lift": 0.02, "stiff": 32.0, "travel": 0.24, "comp": 2.4, "rel": 3.0, "roll": 0.06, "grip": 0.97, "offroad": 0.1},
 	"offroad": {"lift": 0.1, "stiff": 36.0, "travel": 0.32, "comp": 2.8, "rel": 3.6, "roll": 0.07, "grip": 0.95, "offroad": 0.5},
 }
-const BASE_TANK := 45.0
-const TANK_STEP := 15.0
+## Grundpreise des früheren Teils „Tank“, nur noch zum Erstatten in alten Spielständen
+const OLD_TANK_PRICES := [800, 1800, 3500, 6000]
 const TUV_LIMIT := 7      ## mehr Leistungs- und Tempo-Stufen: nicht straßenzugelassen
 
 
@@ -57,8 +56,13 @@ static func ram_factor(tune: Dictionary) -> float:
 	return 1.0 + 0.4 * int(tune.get("ram", 0))
 
 
-static func tank_capacity(tune: Dictionary) -> float:
-	return BASE_TANK + TANK_STEP * int(tune.get("tank", 0))
+## Früher gekauften größeren Tank ausbauen, liefert den Kaufpreis (0 = keiner da)
+static func remove_tank(id: String, tune: Dictionary) -> int:
+	var sum := 0
+	for i in clampi(int(tune.get("tank", 0)), 0, OLD_TANK_PRICES.size()):
+		sum += price(id, OLD_TANK_PRICES[i])
+	tune.erase("tank")
+	return sum
 
 
 ## Welche Reifen gerade drauf sind

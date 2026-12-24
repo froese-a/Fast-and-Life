@@ -170,8 +170,7 @@ func _update_own_engine(delta: float) -> void:
 		engine_kind = ""
 		if car and not car.damaged.is_connected(_on_damaged):
 			car.damaged.connect(_on_damaged)
-	var on: bool = car != null and not main.on_foot and main.riding == null and car.visible \
-		and not (car.fuel_enabled and car.fuel <= 0.0)
+	var on: bool = car != null and not main.on_foot and main.riding == null and car.visible
 	_engine_gain = move_toward(_engine_gain, 1.0 if on else 0.0, delta * 4.0)
 	if _engine_gain <= 0.0:
 		_heat = 0.0

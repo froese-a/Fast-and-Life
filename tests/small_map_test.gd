@@ -43,7 +43,7 @@ func _check_places() -> void:
 		_check(not m.kind in gone, "Noch auf der Karte: %s" % m.name)
 		_check(WorldMap.WORLD.has_point(Vector2(m.pos.x, m.pos.z)), "Außerhalb der Karte: %s" % m.name)
 	_check(main.markers.any(func(m): return m.kind == "stunt"), "Stunt-Park fehlt")
-	for kind in ["dealer", "bank", "garage", "police", "casino", "fence", "home", "clothes", "paint", "fuel"]:
+	for kind in ["dealer", "bank", "garage", "police", "casino", "fence", "home", "clothes", "paint"]:
 		_check(main.markers.any(func(m): return m.kind == kind), "Ort fehlt: " + kind)
 	var stunt: Vector3 = main._building_pos("stunt")
 	var path: PackedVector3Array = main.nav.find_path(main.city.dealer_pos, stunt)

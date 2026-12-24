@@ -33,7 +33,7 @@ var _menu_light: Button
 var _menu_unstuck: Button
 var _money: Label
 var _race: Label
-var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Tanken ...)
+var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Knacken ...)
 var _banner_action: Label
 var _run_icon: ActionIcon         # zu Fuß: Laufen
 var _nitro_icon: ActionIcon       # im Auto: Nitro zünden
@@ -41,7 +41,7 @@ var _nitro_bar: Control           # Flaschen und Restzeit über dem Tacho
 var _nitros := 0
 var _nitro_frac := 0.0            # laufendes Nitro: 1 = gerade gezündet, 0 = aus
 var _climb_icon: ActionIcon       # zu Fuß: Klettern (ersetzt Laufen)
-var _dash: Control                # dunkle Fläche hinter Tacho, Gang und Tank
+var _dash: Control                # dunkle Fläche hinter Tacho und Gang
 var _money_box: PanelContainer
 var _banner: PanelContainer
 var _banner_name: Label
@@ -52,8 +52,7 @@ var _limit_sign: Control
 var _limit_label: Label
 var _stvo_label: Label
 var _wanted: Control
-var _fuel_gauge: Control
-var _fuel_frac := 1.0
+var _thrust_gauge: Control
 const BANNER_W := 340.0
 const BANNER_HIDDEN := 20.0
 var _banner_img: TextureRect
@@ -115,7 +114,7 @@ func _process(delta: float) -> void:
 		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
 		_gear.text = "%d m" % roundi(boat.altitude)
 		_gear.modulate = Color(0.6, 0.9, 1.0)
-		_fuel_gauge.queue_redraw()
+		_thrust_gauge.queue_redraw()
 	elif boat != null:
 		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
 		_gear.text = "R" if boat.reverse_mode else "B"
@@ -285,7 +284,7 @@ func set_race_text(text: String) -> void:
 ## Hinweis für eine Aktion an einem Ort (z. B. "Rennen starten"). Leer = ausblenden.
 ## Banner mit dem Namen eines Gebäudes oder Ortes in der Nähe. name leer = ausblenden.
 ## can_enter: Symbol zum Betreten/Starten am Banner anzeigen. icon: Art des Symbols
-## (siehe ActionIcon, z. B. "fuel", "race", "casino"). Leer = aus action ableiten.
+## (siehe ActionIcon, z. B. "race", "casino"). Leer = aus action ableiten.
 func set_banner(name: String, subtitle := "", col := Color(1, 1, 1), can_enter := false, action := "Betreten", preview := "", icon := "") -> void:
 	_can_enter = can_enter
 	_banner_action.text = (action if _show_touch else "[Enter]  " + action).to_upper()
@@ -346,7 +345,6 @@ func _glass_style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
 ## Symbol passend zur Aktion, wenn der Aufrufer keins nennt
 func _icon_for_action(action: String) -> String:
 	match action:
-		"Tanken": return "fuel"
 		"Knacken": return "steal"
 		"Starten": return "race"
 		"Rausgehen": return "exit"
@@ -383,7 +381,7 @@ func _build_labels() -> void:
 	_lap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(_lap)
 
-	# Dunkle, abgerundete Fläche hinter Tacho, Gang und Tank: gut lesbar vor jedem Hintergrund
+	# Dunkle, abgerundete Fläche hinter Tacho und Gang: gut lesbar vor jedem Hintergrund
 	_dash = Control.new()
 	_dash.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_dash.offset_left = -130
@@ -394,7 +392,7 @@ func _build_labels() -> void:
 	_dash.draw.connect(func():
 		var sb := _glass_style(Color(0.04, 0.05, 0.09, 0.62), Color(1, 1, 1, 0.14), 26)
 		_dash.draw_style_box(sb, Rect2(Vector2.ZERO, _dash.size))
-		# feine Trennlinie zwischen Tempo und Gang/Tank
+		# feine Trennlinie zwischen Tempo und Gang
 		_dash.draw_line(Vector2(222, 20), Vector2(222, _dash.size.y - 20), Color(1, 1, 1, 0.15), 2.0))
 	root.add_child(_dash)
 
@@ -432,8 +430,7 @@ func _build_labels() -> void:
 	_gear.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_gear.offset_left = 100
 	_gear.offset_right = 220
-	_gear.offset_top = -112
-	_gear.offset_bottom = -72
+	_place_gear(false)
 	root.add_child(_gear)
 
 	_toast = _label(40, HORIZONTAL_ALIGNMENT_CENTER)
@@ -524,16 +521,17 @@ func _build_labels() -> void:
 	_limit_sign.add_child(_limit_label)
 	_limit_sign.visible = false
 
-	# Tankanzeige rechts neben dem Tacho
-	_fuel_gauge = Control.new()
-	_fuel_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_fuel_gauge.offset_left = 92
-	_fuel_gauge.offset_right = 222
-	_fuel_gauge.offset_top = -62
-	_fuel_gauge.offset_bottom = -32
-	_fuel_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fuel_gauge.draw.connect(_draw_fuel)
-	root.add_child(_fuel_gauge)
+	# Im Flugzeug: Schubanzeige rechts neben dem Tacho, unter der Höhe
+	_thrust_gauge = Control.new()
+	_thrust_gauge.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_thrust_gauge.offset_left = 92
+	_thrust_gauge.offset_right = 222
+	_thrust_gauge.offset_top = -62
+	_thrust_gauge.offset_bottom = -32
+	_thrust_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_thrust_gauge.draw.connect(_draw_thrust)
+	_thrust_gauge.visible = false
+	root.add_child(_thrust_gauge)
 
 	# Fenster mit Gebäudenamen und Vorschaubild: gleitet von rechts herein
 	_preview = PreviewCache.new()
@@ -571,7 +569,7 @@ func _build_labels() -> void:
 	_banner_sub.custom_minimum_size = Vector2(BANNER_W - 56, 0)
 	_banner_sub.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88))
 	bv.add_child(_banner_sub)
-	# Was beim Tippen auf das Symbol passiert, z. B. "TANKEN"
+	# Was beim Tippen auf das Symbol passiert, z. B. "BETRETEN"
 	_banner_action = _label(17)
 	_banner_action.add_theme_constant_override("outline_size", 0)
 	_banner_action.visible = false
@@ -621,7 +619,7 @@ Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
    Pfeil runter = sinken und landen, links/rechts = Kurve  (Touch: Steuerknüppel)
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
-Betreten, Tanken usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
+Betreten usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
 Diese Hilfe:  F1 oder Esc  (im Rennen: Pause)
 
 Controller: Trigger = Gas/Bremse, Stick = Lenken, A = Handbremse
@@ -899,15 +897,10 @@ func _layout_minimap() -> void:
 	minimap.offset_bottom = 16 + d
 
 
-## Tankfüllung 0..1 (negativ = keine Anzeige)
-func set_fuel(frac: float) -> void:
-	if boat != null:
-		return
-	if absf(frac - _fuel_frac) < 0.002:
-		return
-	_fuel_frac = frac
-	_fuel_gauge.visible = frac >= 0.0 and not _on_foot
-	_fuel_gauge.queue_redraw()
+## Gang mittig in seinem Feld, im Flugzeug (Höhe) weiter oben über der Schubanzeige
+func _place_gear(flying: bool) -> void:
+	_gear.offset_top = -112 if flying else -87
+	_gear.offset_bottom = -72 if flying else -47
 
 
 ## Im Flugzeug: Steuerknüppel rechts statt der Pedale, den Schub regelt das Flugzeug selbst.
@@ -915,10 +908,11 @@ func set_fuel(frac: float) -> void:
 func set_flying(on: bool) -> void:
 	_flying = on
 	joystick.flight = on
+	_place_gear(on)
 	if on:
 		set_boat(true)
 		_gear.visible = true
-		_fuel_gauge.visible = true
+		_thrust_gauge.visible = true
 		_menu_unstuck.visible = false
 		for k in ["gas", "brake"]:
 			_touch_buttons[k].visible = false
@@ -932,7 +926,7 @@ func set_boat(on: bool) -> void:
 		_speed.visible = true
 		_unit.visible = true
 		_gear.visible = true
-		_fuel_gauge.visible = false
+		_thrust_gauge.visible = false
 		_stamina_bar.visible = false
 		_touch_buttons["handbrake"].visible = false
 		for k in ["bl", "hz", "br", "lights"]:
@@ -979,25 +973,17 @@ func _draw_stamina() -> void:
 	_stamina_bar.draw_rect(Rect2(2, 2, (w - 4) * clampf(stamina, 0.0, 1.0), 8), col)
 
 
-func _draw_fuel() -> void:
-	var font := ThemeDB.fallback_font
-	if boat is Aircraft:
-		var heli: bool = boat.is_heli()
-		var cap := "STEIG" if heli else "SCHUB"
-		_fuel_gauge.draw_string_outline(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
-		_fuel_gauge.draw_string(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
-		var bar := Rect2(50, 8, 76, 14)
-		_fuel_gauge.draw_rect(bar.grow(2), Color(0, 0, 0, 0.6))
-		_fuel_gauge.draw_rect(Rect2(bar.position, Vector2(bar.size.x * boat.throttle, bar.size.y)), Color(0.4, 0.85, 1.0))
+## Im Flugzeug: Schub (Hubschrauber: Steigen) als Balken neben dem Tacho
+func _draw_thrust() -> void:
+	if not boat is Aircraft:
 		return
-	var low := _fuel_frac < 0.15
-	var blink := low and fmod(Time.get_ticks_msec() / 400.0, 2.0) < 1.0
-	_fuel_gauge.draw_string_outline(font, Vector2(0, 21), "TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0))
-	_fuel_gauge.draw_string(font, Vector2(0, 21), "TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.4, 0.3) if blink else Color(1, 1, 1))
-	var r := Rect2(46, 8, 80, 14)
-	_fuel_gauge.draw_rect(r.grow(2), Color(0, 0, 0, 0.6))
-	var col := Color(1, 0.3, 0.25) if low else Color(1, 0.75, 0.3)
-	_fuel_gauge.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(_fuel_frac, 0, 1), r.size.y)), col)
+	var font := ThemeDB.fallback_font
+	var cap := "STEIG" if boat.is_heli() else "SCHUB"
+	_thrust_gauge.draw_string_outline(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
+	_thrust_gauge.draw_string(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
+	var bar := Rect2(50, 8, 76, 14)
+	_thrust_gauge.draw_rect(bar.grow(2), Color(0, 0, 0, 0.6))
+	_thrust_gauge.draw_rect(Rect2(bar.position, Vector2(bar.size.x * boat.throttle, bar.size.y)), Color(0.4, 0.85, 1.0))
 
 
 ## Tür-Symbol anzeigen (im Auto oder neben einem Auto). text: z. B. "Aussteigen"
@@ -1007,7 +993,7 @@ func set_door(show: bool, text := "") -> void:
 		_door_prompt.text = "[G] " + text
 
 
-## Zu Fuß: Tacho, Gang und Tankanzeige ausblenden
+## Zu Fuß: Tacho und Gang ausblenden
 func set_on_foot(on: bool) -> void:
 	_on_foot = on
 	_update_quick_menu()
@@ -1019,14 +1005,12 @@ func set_on_foot(on: bool) -> void:
 	_stamina_bar.visible = on
 	if not on:
 		_climb_visible = false
-		_fuel_frac = -9.0      # Tankanzeige beim nächsten Wert wieder einblenden
 	_update_foot_buttons()
 	apply_steer_mode()
 	_speed.visible = not on
 	_unit.visible = not on
 	_gear.visible = not on
-	if on:
-		_fuel_gauge.visible = false
+	_thrust_gauge.visible = false
 
 
 func _tri_inside(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:

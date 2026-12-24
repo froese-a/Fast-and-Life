@@ -41,10 +41,6 @@ var disguise := Color(0, 0, 0, 0)
 var _real_brake: StandardMaterial3D     ## Rücklichter beim realistischen Modell
 var high_detail := false                ## volles Modell auch ohne Spieler (Autohaus, Garage)
 var _model: Node3D
-var fuel_capacity := 45.0
-var fuel := 45.0                 ## Liter im Tank
-var fuel_enabled := false        ## nur beim Spielerauto
-signal fuel_empty
 signal explode
 var exploded := false
 var _smoke: Array[CPUParticles3D] = []
@@ -154,7 +150,6 @@ func _ready() -> void:
 	# Tuning anwenden
 	engine_force_max *= 1.0 + 0.12 * int(tune.get("power", 0))
 	top_speed_kmh *= 1.0 + 0.05 * int(tune.get("speed", 0))
-	fuel_capacity = Tuning.tank_capacity(tune)
 	# Reifen: Grip klebt auf der Straße, Drift lässt das Heck leicht ausbrechen
 	match Tuning.tires_on(tune):
 		"grip":
@@ -1059,21 +1054,12 @@ func _physics_process(delta: float) -> void:
 		# Im Sand graben sich die Räder von Straßenautos ein
 		if off_road:
 			drive *= lerpf(0.6, 1.0, offroad_skill)
-		if fuel_enabled and fuel <= 0.0:
-			drive = 0.0
 		braking = brake_in * brake_force
 	else:
 		var rtop := reverse_top_kmh / 3.6
 		var rfall := clampf(1.0 - maxf(-v_fwd, 0.0) / rtop, 0.0, 1.0)
 		drive = -brake_in * reverse_force_max * rfall
 		braking = gas * brake_force
-
-	# Benzinverbrauch: je schneller und je mehr Gas, desto mehr
-	if fuel_enabled and fuel > 0.0:
-		var use := absf(v_fwd) * delta * 0.004 * (0.5 + 0.5 * gas) * sqrt(engine_force_max / 8000.0)
-		fuel = maxf(fuel - use, 0.0)
-		if fuel <= 0.0:
-			fuel_empty.emit()
 
 	_update_nitro(delta, v_fwd, brake_in > 0.1 or handbrake)
 
@@ -1131,11 +1117,9 @@ func _physics_process(delta: float) -> void:
 	_prev_vel = linear_velocity
 
 
-## Nitro zünden. false, wenn es gerade nicht geht (läuft schon, steht fest, Tank leer).
+## Nitro zünden. false, wenn es gerade nicht geht (läuft schon, steht fest).
 func use_nitro() -> bool:
 	if nitro_left > 0.0 or not is_player or not controls_enabled or exploded or freeze:
-		return false
-	if fuel_enabled and fuel <= 0.0:
 		return false
 	nitro_left = NITRO_TIME
 	reverse_mode = false

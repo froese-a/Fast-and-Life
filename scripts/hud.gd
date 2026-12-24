@@ -398,8 +398,8 @@ func _build_labels() -> void:
 
 	_nitro_bar = Control.new()
 	_nitro_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_nitro_bar.offset_left = -80
-	_nitro_bar.offset_right = 160
+	_nitro_bar.offset_left = -100
+	_nitro_bar.offset_right = 180
 	_nitro_bar.offset_top = -162
 	_nitro_bar.offset_bottom = -128
 	_nitro_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE

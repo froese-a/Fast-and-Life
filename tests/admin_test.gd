@@ -35,7 +35,7 @@ func _process(_d: float) -> bool:
 	value("police", 99.0)
 	value("nitro", 9.0)
 	value("punkte", 50.0)
-	check(s.savings == 1000.0 and s.skills.police == 5 and s.nitros == 3 and s.points == StVO.MAX_POINTS - 1, "Werte falsch begrenzt")
+	check(s.savings == 1000.0 and s.skills.police == 5 and s.nitros == Nitros.MAX and s.points == StVO.MAX_POINTS - 1, "Werte falsch begrenzt")
 	value("stellplaetze", 1.0)
 	s.apply_admin({"art": "auto_dazu", "auto": "ranger"})
 	s.apply_admin({"art": "auto_dazu", "auto": "gibtsnicht"})

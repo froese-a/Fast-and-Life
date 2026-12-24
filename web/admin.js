@@ -12,7 +12,7 @@
   var FELDER = [
     ["geld", "Geld ($)", 0, MAX_GELD], ["sparen", "Sparkonto ($)", 0, MAX_GELD],
     ["stellplaetze", "Stellplätze", 1, 10], ["punkte", "Punkte in Flensburg", 0, 7],
-    ["nitro", "Nitro-Flaschen", 0, 3], ["pakete", "Reparaturpakete", 0, 99],
+    ["nitro", "Nitro-Flaschen", 0, 5], ["pakete", "Reparaturpakete", 0, 99],
     ["health", "Gesundheit (Stufe)", 0, 4], ["stamina", "Ausdauer (Stufe)", 0, 4],
     ["police", "Weniger Polizei (Stufe)", 0, 5]
   ];

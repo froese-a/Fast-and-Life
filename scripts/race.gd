@@ -39,7 +39,16 @@ enum State { IDLE, COUNTDOWN, RUNNING, DONE }
 var state := State.IDLE
 var stars := DEFAULT_STARS   ## Schwierigkeit des laufenden oder letzten Rennens (1 bis 5)
 var track: Track
-var player: Car
+## Nach einem Totalschaden bekommt der Spieler ein neues Auto: Es übernimmt mitten im Rennen
+## Runde und Platz des alten.
+var player: Car:
+	set(car):
+		player = car
+		for r in racers:
+			if r.bot == null:
+				r.car = car
+		if car and state == State.COUNTDOWN:
+			car.controls_enabled = false
 var hud: Hud
 var world: Node3D
 

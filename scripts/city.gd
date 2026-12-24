@@ -163,7 +163,7 @@ func bounds() -> Rect2:
 
 ## Bebaute Fläche: ganze Stadt oder (kleine Karte) nur die Innenstadt
 static func area() -> Rect2:
-	if Gfx.online == "stadt":
+	if Gfx.site == "stadt":
 		return OnlineMap.TOWN
 	if not Gfx.has_city:
 		return NO_AREA

@@ -175,6 +175,8 @@ func refresh() -> void:
 	var hint := "Deine Figur:  Hemden und Fähigkeiten gibt es im Kleiderladen Neon Threads"
 	if not Gfx.has_city:
 		hint = "Rennen:  grüne Lichtsäule vor der Startlinie\nAuto wechseln und tunen:  Boxengasse"
+	if Gfx.site == "stunt":
+		hint = "Pfeile am Boden zeigen den Anlauf zu jeder Rampe\nAuto wechseln und tunen:  Garagen am Rand des Platzes"
 	match Gfx.online:
 		"rennbahn":
 			hint = "Online:  An der grünen Lichtsäule startest du ein Rennen für alle"

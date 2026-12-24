@@ -18,6 +18,7 @@ func _initialize() -> void:
 func _ray_h(x: float, z: float) -> float:
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 300, z), Vector3(x, -50, z))
+	q.collision_mask = Terrain.SOLID
 	var r := space.intersect_ray(q)
 	return r.position.y if not r.is_empty() else -999.0
 

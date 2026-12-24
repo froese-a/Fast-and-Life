@@ -425,6 +425,7 @@ func _ground_y(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
 	if space == null:
 		return base
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, base + 6.0, p.z), Vector3(p.x, base - 4.0, p.z))
+	q.collision_mask = Terrain.SOLID
 	# Nur fester Boden zählt (Straße, Brücke, Rampe). Autos (auch Verkehrsautos, die
 	# AnimatableBody3D und damit StaticBody3D sind) werden übersprungen, sonst
 	# macht die Linie einen Bogen über das Auto vor dir.

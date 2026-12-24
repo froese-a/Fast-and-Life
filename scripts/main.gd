@@ -1866,6 +1866,7 @@ func _unstuck_car() -> void:
 	fwd = fwd.normalized()
 	var ground := Terrain.height(p.x, p.z)
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, maxf(p.y, ground) + 6.0, p.z), Vector3(p.x, ground - 3.0, p.z))
+	q.collision_mask = Terrain.SOLID
 	q.exclude = [car.get_rid()]
 	var hit := car.get_world_3d().direct_space_state.intersect_ray(q)
 	var y := ground
@@ -1874,6 +1875,9 @@ func _unstuck_car() -> void:
 	# Auf einem Dach oder in einem Haus: lieber auf die Straße (Brücken zählen nicht als Dach)
 	var on_roof := y > maxf(ground, 0.0) + 3.5 and not city.building_near(p, 0.5).is_empty()
 	var in_water := Terrain.depth(p.x, p.z) > 0.4 and y < Terrain.WATER_Y + 1.0
+	if in_water and car.is_hover:
+		y = Terrain.WATER_Y
+		in_water = false
 	if on_roof or in_water:
 		var pose := nearest_road_pose(p)
 		car.place_at(pose.pos, pose.dir)
@@ -1908,7 +1912,7 @@ func _update_car_water(delta: float) -> void:
 		_water_time = 0.0
 		return
 	var d := Terrain.depth_at(car.global_position)
-	if d > 0.4:
+	if d > 0.4 and not car.is_hover:
 		car.linear_damp = 2.5
 		_water_time += delta
 		# Im Wasser fliegt man aus dem Auto und schwimmt; das Auto bleibt im Wasser liegen
@@ -2220,6 +2224,7 @@ func _exit_spot(from: Vector3, beside: Vector3) -> Vector3:
 			return deck
 	var y := maxf(Terrain.height(beside.x, beside.z), Terrain.WATER_Y - 0.9)
 	var q := PhysicsRayQueryParameters3D.create(Vector3(beside.x, from.y + 2.5, beside.z), Vector3(beside.x, from.y - 6.0, beside.z))
+	q.collision_mask = Terrain.SOLID
 	var hit := walker.get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty() and hit.position.y > y:
 		y = hit.position.y + 0.05

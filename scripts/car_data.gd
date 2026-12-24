@@ -686,6 +686,116 @@ const MODELS := {
 		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
 		"color": Color(0.88, 0.58, 0.10), "spoiler": false,
 	},
+	"b_rondo": {
+		"mesh": "bike/scooter", "key": "", "bike": true,
+		"brand": "Pico", "name": "Rondo 125", "kind": "Roller", "class": "D",
+		"price": 16000, "ps": 14, "rarity": 0, "drive": "Heck", "seats": 1,
+		"info": "Der kleine Stadtroller. Günstig, gemütlich und immer gut gelaunt.",
+		"engine": 620.0, "top_kmh": 105.0, "mass": 140.0, "offroad": 0.2,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 3.9,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.25, 0.72, 0.66), "spoiler": false,
+	},
+	"b_hopper": {
+		"mesh": "bike/cross", "key": "", "bike": true,
+		"brand": "Fennek", "name": "Hopper 125", "kind": "Motocross", "class": "D",
+		"price": 26000, "ps": 18, "rarity": 0, "drive": "Heck", "seats": 1,
+		"info": "Dein erstes Motocross-Bike. Springt gern und verzeiht viel.",
+		"engine": 680.0, "top_kmh": 120.0, "mass": 130.0, "offroad": 0.9,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 3.7,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.96, 0.78, 0.08), "spoiler": false,
+	},
+	"b_street": {
+		"mesh": "bike/naked", "key": "", "bike": true,
+		"brand": "Kestrel", "name": "Street 500", "kind": "Naked Bike", "class": "C",
+		"price": 58000, "ps": 58, "rarity": 1, "drive": "Heck", "seats": 1,
+		"info": "Ohne Verkleidung, mit breitem Lenker. Flink durch die Stadt.",
+		"engine": 1350.0, "top_kmh": 190.0, "mass": 185.0, "offroad": 0.1,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 5.1,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.10, 0.55, 0.42), "spoiler": false,
+	},
+	"b_dirt": {
+		"mesh": "bike/cross", "key": "", "bike": true,
+		"brand": "Mesa", "name": "Dirt 250", "kind": "Motocross", "class": "C",
+		"price": 60000, "ps": 48, "rarity": 1, "drive": "Heck", "seats": 1,
+		"info": "Leicht und bissig. Fühlt sich im Sand am wohlsten.",
+		"engine": 1250.0, "top_kmh": 155.0, "mass": 145.0, "offroad": 0.95,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 4.1,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.10, 0.62, 0.18), "spoiler": false,
+	},
+	"b_rogue": {
+		"mesh": "bike/naked", "key": "", "bike": true,
+		"brand": "Vortex", "name": "Rogue 900", "kind": "Naked Bike", "class": "B",
+		"price": 120000, "ps": 130, "rarity": 2, "drive": "Heck", "seats": 1,
+		"info": "Viel Motor, wenig Drumherum. Das Vorderrad ist selten am Boden.",
+		"engine": 2250.0, "top_kmh": 240.0, "mass": 215.0, "offroad": 0.1,
+		"grip_front": 3.0, "grip_rear": 3.2, "brake": 5.9,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.92, 0.36, 0.05), "spoiler": false,
+	},
+	"b_cross450": {
+		"mesh": "bike/cross", "key": "", "bike": true,
+		"brand": "Fennek", "name": "MX 450", "kind": "Motocross", "class": "B",
+		"price": 105000, "ps": 68, "rarity": 2, "drive": "Heck", "seats": 1,
+		"info": "Echtes Renngerät für Rampen und Hügel.",
+		"engine": 1650.0, "top_kmh": 175.0, "mass": 150.0, "offroad": 1.0,
+		"grip_front": 3.1, "grip_rear": 3.3, "brake": 4.3,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.85, 0.08, 0.10), "spoiler": false,
+	},
+	"b_stiletto": {
+		"mesh": "bike/sport", "key": "", "bike": true,
+		"brand": "Marlin", "name": "Stiletto 1000", "kind": "Superbike", "class": "A",
+		"price": 210000, "ps": 225, "rarity": 3, "drive": "Heck", "seats": 1,
+		"info": "Rennmotorrad mit Straßenzulassung. Schnell in jeder Kurve.",
+		"engine": 3000.0, "top_kmh": 310.0, "mass": 220.0, "offroad": 0.0,
+		"grip_front": 3.1, "grip_rear": 3.3, "brake": 6.3,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.05, 0.25, 0.75), "spoiler": false,
+	},
+	"b_cross500": {
+		"mesh": "bike/cross", "key": "", "bike": true,
+		"brand": "Grizzly", "name": "Cross 500 R", "kind": "Motocross", "class": "A",
+		"price": 190000, "ps": 95, "rarity": 3, "drive": "Heck", "seats": 1,
+		"info": "Das stärkste Motocross-Bike ohne Legendenstatus.",
+		"engine": 2150.0, "top_kmh": 200.0, "mass": 155.0, "offroad": 1.0,
+		"grip_front": 3.1, "grip_rear": 3.3, "brake": 4.5,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.42, 0.12, 0.72), "spoiler": false,
+	},
+	"b_phoenix": {
+		"mesh": "bike/cross_pro", "key": "", "bike": true,
+		"brand": "Fennek", "name": "Phoenix 650", "kind": "Legendäres Motocross", "class": "S",
+		"price": 440000, "ps": 140, "rarity": 4, "drive": "Heck", "seats": 1,
+		"info": "Goldene Gabel, Doppelauspuff, keine Angst vor hohen Rampen.",
+		"engine": 2750.0, "top_kmh": 235.0, "mass": 160.0, "offroad": 1.0,
+		"grip_front": 3.2, "grip_rear": 3.4, "brake": 4.9,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.90, 0.10, 0.03), "spoiler": false,
+	},
+	"b_blitz": {
+		"mesh": "bike/cross_volt", "key": "", "bike": true,
+		"brand": "Voltline", "name": "Blitz MX", "kind": "Elektro-Motocross", "class": "S",
+		"price": 480000, "ps": 160, "rarity": 4, "drive": "Heck", "seats": 1,
+		"info": "Elektrisch, fast lautlos und vom ersten Meter an mit voller Kraft.",
+		"engine": 2900.0, "top_kmh": 225.0, "mass": 165.0, "offroad": 1.0,
+		"grip_front": 3.2, "grip_rear": 3.4, "brake": 5.0,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.92, 0.95, 0.98), "spoiler": false,
+	},
+	"b_aether": {
+		"mesh": "bike/hover", "key": "", "bike": true, "hover": true, "dealer_only": true,
+		"brand": "Halcyon", "name": "Aether", "kind": "Schwebe-Bike", "class": "S",
+		"price": 2200000, "ps": 650, "rarity": 4, "drive": "Schwebefeld", "seats": 1,
+		"info": "Keine Reifen: Es schwebt 50 cm über dem Boden und fährt auch über Wasser.",
+		"engine": 4400.0, "top_kmh": 345.0, "mass": 250.0, "offroad": 1.0,
+		"grip_front": 2.9, "grip_rear": 3.1, "brake": 7.0,
+		"size": Vector3(0.8, 0.55, 2.1), "cabin": Vector3(0.4, 0.4, 0.6), "cabin_z": 0.0,
+		"color": Color(0.50, 0.53, 0.60), "spoiler": false,
+	},
 }
 
 ## Seltenheit: Name und Farbe
@@ -702,7 +812,8 @@ const ORDER := ["pico", "kestrel_eco", "nova_flink", "pico_trekker", "ranger_hau
 	"grizzly_basalt", "regent_imperial", "vortex_apex", "vortex_baja", "grizzly_obsidian", "grizzly_goliath",
 	"halcyon_mirage", "halcyon_phantom", "grizzly_titan"]
 ## Motorräder im Autohändler. Sie fahren wie Autos (Klasse Car), nur auf zwei Rädern.
-const BIKES := ["b_zip", "b_dune", "b_drifter", "b_wasp", "b_nomad", "b_blade", "b_comet"]
+const BIKES := ["b_rondo", "b_zip", "b_hopper", "b_dune", "b_street", "b_dirt", "b_drifter", "b_wasp", "b_cross450",
+	"b_nomad", "b_rogue", "b_blade", "b_cross500", "b_stiletto", "b_comet", "b_phoenix", "b_blitz", "b_aether"]
 const PARKED_BIKES := 0.14      ## Anteil der Motorräder unter den geparkten Fahrzeugen
 
 
@@ -715,6 +826,11 @@ static func is_monster(id: String) -> bool:
 	return get_model(id).has("monster")
 
 
+## Schwebe-Bike: keine Räder, schwebt über Boden und Wasser
+static func is_hover(id: String) -> bool:
+	return get_model(id).get("hover", false)
+
+
 static func get_model(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS["pico"])
 
@@ -722,7 +838,8 @@ static func get_model(id: String) -> Dictionary:
 ## Zufälliges Modell für geparkte Autos (seltene Autos sind seltener)
 static func random_parked(rng: RandomNumberGenerator) -> String:
 	if rng.randf() < PARKED_BIKES:
-		return BIKES[rng.randi() % BIKES.size()]
+		var bikes := BIKES.filter(func(id): return not get_model(id).get("dealer_only", false))
+		return bikes[rng.randi() % bikes.size()]
 	var weights := [50.0, 25.0, 14.0, 6.0, 1.5]
 	var total := 0.0
 	var pool := ORDER.filter(func(id): return not is_monster(id))

@@ -326,11 +326,18 @@ const RIDER_POSE := {
 		"arm": Vector3(0, -0.85, 0.55), "hand": Vector3(0, 0.0, 0.98), "spread": 0.34, "arm_in": -0.2, "hand_in": -0.12},
 	"enduro": {"hip": Vector3(0, 1.05, -0.26), "lean": 0.24, "thigh": Vector3(0, -0.55, 0.85), "shin": Vector3(0, -0.95, -0.35),
 		"arm": Vector3(0, -0.85, 0.5), "hand": Vector3(0, -0.4, 0.9), "spread": 0.3, "arm_in": -0.35, "hand_in": -0.02},
+	"scooter": {"hip": Vector3(0, 0.87, -0.42), "lean": 0.02, "thigh": Vector3(0, -0.12, 0.95), "shin": Vector3(0, -0.98, 0.15),
+		"arm": Vector3(0, -0.8, 0.6), "hand": Vector3(0, -0.05, 0.98), "spread": 0.16, "arm_in": -0.2, "hand_in": -0.02},
+	"naked": {"hip": Vector3(0, 0.92, -0.34), "lean": 0.34, "thigh": Vector3(0, -0.35, 0.9), "shin": Vector3(0, -0.85, -0.5),
+		"arm": Vector3(0, -0.75, 0.6), "hand": Vector3(0, -0.3, 0.9), "spread": 0.32, "arm_in": -0.3, "hand_in": -0.02},
+	"hover": {"hip": Vector3(0, 1.06, -0.52), "lean": 0.7, "thigh": Vector3(0, -0.35, 0.9), "shin": Vector3(0, -0.6, -0.8),
+		"arm": Vector3(0, -0.75, 0.65), "hand": Vector3(0, -0.35, 0.9), "spread": 0.32, "arm_in": -0.22, "hand_in": 0.05},
 }
 
 
 static func rider_pose(mesh: String) -> Dictionary:
-	return RIDER_POSE[mesh.get_file()]
+	var key := mesh.get_file()
+	return RIDER_POSE["enduro" if key.begins_with("cross") else key]
 
 
 static func driver_seat(mesh: String) -> Vector2:

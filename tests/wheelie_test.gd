@@ -121,6 +121,10 @@ func _check_bikes() -> void:
 		var c: Car = b.car
 		var s: float = b.up / 120.0
 		print("%-10s %-6s Wheelie %.1f s, höchstens %.0f°, am Ende %.0f km/h" % [c.model_id, b.mode, s, b.top, c.speed_kmh])
+		if c.is_hover:
+			if b.up > 0:
+				fails.append("%s: Schwebe-Bike macht einen Wheelie" % c.model_id)
+			continue
 		if b.mode == "sanft":
 			if b.up > 0:
 				fails.append("%s: Wheelie schon mit wenig Gas" % c.model_id)

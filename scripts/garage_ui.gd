@@ -161,7 +161,8 @@ func refresh() -> void:
 	_parts.add_child(paint_row)
 	_reward_rows()
 	# Reifen und Federung: kaufen und dann auswählen, was eingebaut ist
-	_choice_section("Reifen", Tuning.TIRES, Tuning.tires_on(tune), Tuning.tires_owned(tune), "tires")
+	if not CarData.is_hover(car_id):
+		_choice_section("Reifen", Tuning.TIRES, Tuning.tires_on(tune), Tuning.tires_owned(tune), "tires")
 	_choice_section("Federung", Tuning.SUSPENSIONS, Tuning.susp_on(tune), Tuning.susp_owned(tune), "susp")
 	_update_stats()
 	_show.show_car(car_id, tune, save.damage.get(car_id, 0.0))
@@ -277,6 +278,8 @@ func _update_stats() -> void:
 	for t in Tuning.TIRES:
 		if t[0] == Tuning.tires_on(tune):
 			tire_name = t[1]
+	if CarData.is_hover(car_id):
+		tire_name = "ohne Reifen"
 	var susp_name := ""
 	for t in Tuning.SUSPENSIONS:
 		if t[0] == Tuning.susp_on(tune):

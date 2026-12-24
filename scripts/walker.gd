@@ -304,18 +304,21 @@ func _find_climb_spot() -> Variant:
 	var f := global_basis.z
 	var o := global_position
 	var q := PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.35, 0), o + Vector3(0, 0.35, 0) + f * 0.85)
+	q.collision_mask = Terrain.SOLID
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return null
 	# Kopffreiheit: auf 1,9 m Höhe darf nichts im Weg sein
 	var qh := PhysicsRayQueryParameters3D.create(o + Vector3(0, 1.9, 0), o + Vector3(0, 1.9, 0) + f * 1.2)
+	qh.collision_mask = Terrain.SOLID
 	qh.exclude = [get_rid()]
 	if not space.intersect_ray(qh).is_empty():
 		return null
 	var hp: Vector3 = hit.position
 	var from := hp + f * 0.45 + Vector3(0, 1.8, 0)
 	var qt := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 2.4, 0))
+	qt.collision_mask = Terrain.SOLID
 	qt.exclude = [get_rid()]
 	var top := space.intersect_ray(qt)
 	if top.is_empty():

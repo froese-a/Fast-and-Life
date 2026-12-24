@@ -8,7 +8,7 @@ extends Node3D
 signal collected
 signal full          ## Vorrat ist voll, die Flasche bleibt liegen
 
-const MAX := 3                    ## so viele Flaschen passen in den Vorrat
+const MAX := 5                    ## so viele Flaschen passen in den Vorrat
 const CITY_COUNT := 20            ## so viele liegen gleichzeitig in der Stadt
 const CITY_COUNT_SMALL := 8       ## kleine Karte
 const RESPAWN := 40.0        ## Sekunden, bis woanders in der Stadt eine neue liegt

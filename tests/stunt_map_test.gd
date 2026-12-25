@@ -43,6 +43,9 @@ func _process(d: float) -> bool:
 			var kinds: Array = main.markers.map(func(m): return m.kind)
 			kinds.sort()
 			_check(kinds == ["garage", "halfpipe", "home", "loop"], "Orte auf der Karte: %s" % [kinds])
+			var pillars: Array = main._beacons.filter(func(bc): return bc.node != null).map(func(bc): return bc.b.kind)
+			pillars.sort()
+			_check(pillars == ["garage", "home"], "Lichtsäulen: %s" % [pillars])
 			_check(not main.start_menu._car_label.text.contains("Online") and main.start_menu._car_label.text.contains("Anlauf"), "falscher Hinweis im Startmenü")
 		90:
 			_check(paused, "Startmenü hält das Spiel nicht an")

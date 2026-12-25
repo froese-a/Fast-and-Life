@@ -295,17 +295,6 @@ func _build_halfpipe(sb: SiteBuilder, white: Color) -> void:
 	_add_node(Vector3(0, 0, PIPE_Z))
 	_stunt_place("Halfpipe", "halfpipe", pink, Rect2(-PIPE_HALF_LEN, PIPE_Z - PIPE_SIDE, PIPE_HALF_LEN * 2.0, PIPE_SIDE * 2.0),
 		Vector2(-PIPE_HALF_LEN - 12.0, PIPE_Z - 18.0))
-	var l := Label3D.new()
-	l.text = "HALFPIPE"
-	l.font_size = 160
-	l.outline_size = 22
-	l.pixel_size = 0.035
-	l.modulate = pink.lightened(0.2)
-	l.outline_modulate = Color(0.15, 0.0, 0.08)
-	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	l.position = Vector3(-PIPE_HALF_LEN + 4.0, 12.0, PIPE_Z - PIPE_FLOOR - 18.0)
-	add_child(l)
-	sb.box(Vector3(l.position.x, 5.9, l.position.z), Vector3(0.4, 4.4, 0.4), pink, false, 0.0, "light")
 
 
 ## Pfeile in der Rinne zur Salto-Rampe an ihrem Ende
@@ -317,7 +306,7 @@ func _pipe_arrows(sb: SiteBuilder, dir: float, col: Color) -> void:
 			sb._quad(sb._floor, tip, back, back - Vector3(dir * 1.8, 0, 0), tip - Vector3(dir * 1.8, 0, 0), Vector3.UP, col)
 
 
-## Ort mit Lichtsäule und Punkt auf den Karten
+## Ort mit Banner und Punkt auf den Karten (Lichtsäule nur mit Aktion: main.BEACON_KINDS)
 func _stunt_place(title: String, kind: String, col: Color, rect: Rect2, spot: Vector2) -> void:
 	buildings.append({"name": title, "kind": kind, "color": col, "model": "", "rect": rect, "rot": 0.0, "spot": spot})
 

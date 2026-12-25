@@ -1584,22 +1584,6 @@ func _build_stunt_park() -> void:
 	_occupy(c, half, rot)
 	buildings.append({"name": "Stunt-Park", "kind": "stunt", "color": orange, "model": "",
 		"rect": Rect2(c - half, half * 2.0), "rot": rot})
-	# Schild an der Einfahrt vom Zubringer
-	var at := Vector2(half.x - 4.0, -17.0)
-	var sign := Label3D.new()
-	sign.text = "STUNT PARK"
-	sign.font_size = 140
-	sign.outline_size = 22
-	sign.pixel_size = 0.035
-	sign.modulate = Color(1.0, 0.6, 0.2)
-	sign.outline_modulate = Color(0.15, 0.05, 0)
-	sign.shaded = false
-	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sign.position = _xf(c, rot, at, 10.0)
-	add_child(sign)
-	var pole := _neon_box(Vector3(0.4, 9.0, 0.4), Color(1.0, 0.6, 0.2))
-	pole.position = _xf(c, rot, at, 4.5)
-	add_child(pole)
 
 
 func in_stunt_park(v: Vector2) -> bool:
@@ -1925,21 +1909,6 @@ func _flush_buildings() -> void:
 		add_child(mmi)
 	_batches.clear()
 	_neon_batches.clear()
-
-
-func _neon_box(size: Vector3, col: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = 1.6
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 ## Palmen am Zubringer, entlang des "Strip" (Hauptstraße durch die Stadt) und in den Parks

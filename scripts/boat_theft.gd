@@ -55,6 +55,17 @@ func steal(b: Boat, alarm: bool) -> bool:
 	return alarm or b.kind == "yacht" or _rng.randf() < 0.35 * Skills.police_factor(main.save)
 
 
+## Navi übers Wasser zum eigenen Hangar starten: im geklauten oder eigenen Boot, ohne Fahndung.
+## Auf der kleinen Karte gibt es keinen Hangar, also auch keine Route.
+## Mit dem eigenen Boot bleibt ein Ziel, das man selbst gewählt hat, bestehen.
+func route_to_hangar() -> void:
+	var b := main.riding as Boat
+	if b == null or main.hangar == null or main.crime.wanted > 0 or not (b.owner_state == "hot" or (b.owner_state == "mine" and not main.nav.has_target)):
+		return
+	main.nav.set_target(Hangar.DOCK, "Mein Hangar", Hangar.DOCK_R)
+	main.crime.message.emit("Route zu deinem Hangar", Color(0.5, 1, 0.55))
+
+
 ## Geklautes Boot ist weg (verkauft, eingestellt, von der Polizei geholt oder zurückgelassen)
 func drop_hot() -> void:
 	if hot != null and is_instance_valid(hot):

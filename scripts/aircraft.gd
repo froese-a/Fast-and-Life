@@ -158,6 +158,7 @@ func _ground(p: Vector3) -> Dictionary:
 	var y := Terrain.height(p.x, p.z)
 	var n := Vector3.UP
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.5, 0), p - Vector3(0, 60, 0))
+	q.collision_mask = Terrain.SOLID
 	q.exclude = [body.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
@@ -173,6 +174,7 @@ func _blocked(p: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	var bs := BoxShape3D.new()
 	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Terrain.SOLID
 	q.shape = bs
 	q.exclude = [body.get_rid()]
 	var parts := [[Vector3(1.4, 1.2, cfg.half * 1.8), Vector3(0, 1.7, 0)]]
@@ -369,6 +371,7 @@ func _warn(vel: Vector3, delta: float) -> void:
 		return
 	_warn_t = 0.35
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), global_position + Vector3(0, 1.5, 0) + vel * 2.6)
+	q.collision_mask = Terrain.SOLID
 	q.exclude = [body.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty() and -vel.dot(hit.normal) > 13.0:

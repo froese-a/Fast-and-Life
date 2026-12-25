@@ -108,7 +108,7 @@ func _build_car() -> void:
 		car.queue_free()
 	car = Car.new()
 	var id := str(info.get("a", ""))
-	car.model_id = id if CarData.ORDER.has(id) else String(CarData.ORDER[0])
+	car.model_id = id if CarData.ORDER.has(id) or CarData.BIKES.has(id) else String(CarData.ORDER[0])
 	car.is_player = false
 	car.freeze = true
 	var paint := str(info.get("f", ""))

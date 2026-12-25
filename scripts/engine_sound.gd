@@ -32,12 +32,12 @@ const BY_RARITY := ["small", "sport4", "v6", "v8", "race"]
 ## Name des Motorklangs für ein Modell aus CarData
 static func kind_for(model_id: String) -> String:
 	var m := CarData.get_model(model_id)
+	if m.get("hover", false) or String(m.kind).begins_with("Elektro"):
+		return "electric"
 	if m.get("bike", false):
-		if m.mesh == "bike/sport":
+		if m.mesh in ["bike/sport", "bike/naked"]:
 			return "bike4"
 		return "bike2" if m.mesh == "bike/cruiser" else "bike1"
-	if String(m.kind).begins_with("Elektro"):
-		return "electric"
 	if model_id == "police":
 		return "v6"
 	# Legendäre Geländewagen und Pickups: tiefer, bulliger V8 statt Rennmotor

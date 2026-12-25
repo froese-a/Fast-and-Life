@@ -11,6 +11,10 @@ static var X0 := -380.0 if Gfx._read_small_map() else (OnlineMap.WORLD.position.
 static var X1 := 680.0 if Gfx._read_small_map() else (OnlineMap.WORLD.end.x if Gfx.read_site() == "stadt" else (600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else 1200.0))
 static var Z0 := -1200.0 if Gfx._read_small_map() else (OnlineMap.WORLD.position.y if Gfx.read_site() == "stadt" else (-600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else -1300.0))
 static var Z1 := -20.0 if Gfx._read_small_map() else (OnlineMap.WORLD.end.y if Gfx.read_site() == "stadt" else (600.0 if (Gfx._read_map() == "strecke" or Gfx.read_site() != "") else 1100.0))
+## Die Wasseroberfläche ist nur für das Schwebe-Bike fest, auf einer eigenen Kollisionsebene.
+## Abfragen, die nur festen Boden suchen, nehmen SOLID als Maske.
+const WATER_LAYER := 1 << 9
+const SOLID := 0xFFFFFFFF & ~WATER_LAYER
 const STEP := 10.0
 const BED := -4.5
 
@@ -424,6 +428,16 @@ func _build_water() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(mi.mesh.get_faces())
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	var body := StaticBody3D.new()
+	body.collision_layer = WATER_LAYER
+	body.collision_mask = 0
+	body.add_child(cs)
+	add_child(body)
 
 
 ## Kleines Übersichtsbild für die große Karte (Wasser blau, Berge schattiert)

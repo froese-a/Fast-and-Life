@@ -75,7 +75,8 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
 
 **Motorräder, Boote und Flugzeuge (neu):**
-- **6 Motorräder** im Autohaus (Reiter „Motorräder“), vom Pico Zip 125 bis zum Superbike Vortex Blade R. Sie legen sich in die Kurve, der Fahrer sitzt sichtbar darauf. Sie fahren auch im Verkehr mit und stehen geparkt am Straßenrand.
+- **17 Motorräder und ein Schwebe-Bike** im Autohaus (Reiter „Motorräder“), vom Roller Pico Rondo 125 bis zum Hyperbike Halcyon Comet. In jeder Seltenheit gibt es mindestens drei, darunter immer ein Motocross-Bike, bei den legendären zwei (Fennek Phoenix 650 und Voltline Blitz MX). Sie legen sich in die Kurve, der Fahrer sitzt sichtbar darauf. Sie fahren auch im Verkehr mit und stehen geparkt am Straßenrand.
+- **Schwebe-Bike Halcyon Aether** (legendär, 2.200.000 $): keine Reifen, schwebt 50 cm über dem Boden und fährt auch über Seen und Flüsse. Es gibt es nur im Autohaus, nicht geparkt. Das Wasser hat dafür eine eigene Kollisionsebene (`Terrain.WATER_LAYER`), alle anderen Fahrzeuge gehen weiter unter. Schalter `hover` in `scripts/car_data.gd`, Modelle aus `tools/build_bikes.gd`, Test `tests/hover_test.gd`.
 - **Wheelie:** Wer mit dem Motorrad kräftig Gas gibt, hebt das Vorderrad, je stärker der Motor, desto höher. Bei höherem Tempo, beim Bremsen oder ohne Gas kommt es sanft herunter (Werte `WHEELIE_...` in `scripts/car.gd`). Lenken geht bei jedem Fahrzeug auch, wenn die Vorderräder in der Luft sind und die Hinterräder am Boden.
 - **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).

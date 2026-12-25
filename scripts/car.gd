@@ -106,6 +106,9 @@ var _upside_down_time := 0.0
 ## Motorrad: vier unsichtbare Physik-Räder, sichtbar sind zwei. Das Modell hängt an _lean und legt
 ## sich in die Kurve, der Lenker dreht sich mit.
 var is_bike := false
+var is_hover := false            ## Schwebe-Bike: ohne sichtbare Räder, fährt auch auf dem Wasser
+const HOVER_WHEEL := Vector2(0.35, 0.78)   ## unsichtbare Physik-Räder: Radius, Abstand vor/hinter der Mitte
+const HOVER_BLUE := Color(0.25, 0.75, 1.0)
 var _lean: Node3D
 var _steer_node: Node3D
 var _steer_rest := Basis()
@@ -149,6 +152,9 @@ func _ready() -> void:
 	mass = m.mass
 	is_bike = m.get("bike", false)
 	monster = m.get("monster", {})
+	is_hover = m.get("hover", false)
+	if is_hover:
+		collision_mask |= Terrain.WATER_LAYER
 	if is_bike:
 		_ms = mass / 1250.0
 		air_drag = 0.15 * engine_force_max / pow(top_speed_kmh / 3.6, 2.0)
@@ -246,7 +252,8 @@ func _build_glow() -> void:
 	_glow_id = String(tune.get("glow", ""))
 	if _glow_id == "" or Rewards.glow(_glow_id).is_empty():
 		_glow_id = ""
-		return
+		if not is_hover:
+			return
 	_glow_light = OmniLight3D.new()
 	_glow_light.position = Vector3(0, 0.12 + _ground_y(), 0)
 	_glow_light.omni_range = maxf(_hl, _hw) + 1.8
@@ -270,7 +277,7 @@ func _build_glow() -> void:
 	quad.material_override = _glow_mat
 	quad.name = "Unterboden"
 	add_child(quad)
-	_set_glow_color(Rewards.glow_color(_glow_id))
+	_set_glow_color(HOVER_BLUE if _glow_id == "" else Rewards.glow_color(_glow_id))
 
 
 func _set_glow_color(c: Color) -> void:
@@ -311,7 +318,7 @@ func _build_body() -> void:
 	scene.position = Vector3(-box.get_center().x * sc, 0, -box.get_center().z * sc)
 	if is_bike:
 		_lean = Node3D.new()
-		_lean.rotation.z = -KICKSTAND
+		_lean.rotation.z = 0.0 if is_hover else -KICKSTAND
 		add_child(_lean)
 		_lean.add_child(scene)
 	else:
@@ -427,6 +434,8 @@ func _build_body() -> void:
 	shape.points = pts
 	cs.shape = shape
 	cs.position = Vector3(0, 0.3 * sc + body_h * 0.4, 0)
+	if is_hover:
+		cs.position.y = box.position.y + body_h * 0.5    # Unterkante schwebt über dem Boden
 	add_child(cs)
 
 
@@ -815,9 +824,11 @@ func _build_bike_wheels() -> void:
 	for n in ["wheel-front", "wheel-rear"]:
 		var wn := _model.find_child(n, true, false) as Node3D
 		var front: bool = n == "wheel-front"
-		var at: Vector3 = _model.position + ((_steer_node.transform * wn.position) if front else wn.position)
+		var at := Vector3(0, HOVER_WHEEL.x, HOVER_WHEEL.y * (1.0 if front else -1.0))
+		if wn != null:
+			at = _model.position + ((_steer_node.transform * wn.position) if front else wn.position)
+			_bike_wheels.append([wn, at.y, wn.basis])
 		var r := at.y
-		_bike_wheels.append([wn, r, wn.basis])
 		for side in [1.0, -1.0]:
 			var w := VehicleWheel3D.new()
 			w.position = Vector3(side * BIKE_TRACK, at.y + 0.1, at.z)
@@ -917,7 +928,7 @@ func _update_wheelie(delta: float, drive: float, gas: float, braking: bool) -> v
 ## Schräglage, Lenker, drehende Räder und Federweg des sichtbaren Motorrads
 func _update_bike_look(delta: float) -> void:
 	var v := linear_velocity.dot(global_basis.z)
-	var tilt := KICKSTAND
+	var tilt := 0.0 if is_hover else KICKSTAND
 	if driver != null or absf(v) > 1.0:
 		tilt = clampf(atan(v * angular_velocity.y / 9.81), -0.85, 0.85)
 	_lean.rotation.z = lerp_angle(_lean.rotation.z, -tilt, 1.0 - exp(-delta * 7.0))
@@ -929,7 +940,8 @@ func _update_bike_look(delta: float) -> void:
 		return
 	var yf: float = (front_wheels[0].position.y + front_wheels[1].position.y) * 0.5 - front_wheels[0].wheel_radius
 	var yr: float = (rear_wheels[0].position.y + rear_wheels[1].position.y) * 0.5 - rear_wheels[0].wheel_radius
-	_lean.position.y = lerpf(_lean.position.y, (yf + yr) * 0.5, 1.0 - exp(-delta * 25.0))
+	var bob := 0.035 * sin(Time.get_ticks_msec() * 0.0022) if is_hover else 0.0
+	_lean.position.y = lerpf(_lean.position.y, (yf + yr) * 0.5 + bob, 1.0 - exp(-delta * (8.0 if is_hover else 25.0)))
 	_lean.rotation.x = -atan((yf - yr) / 1.45)
 
 
@@ -1222,7 +1234,7 @@ static func _soft_puff() -> GradientTexture2D:
 
 ## Wie stark die Reifen gerade quietschen (0..1): Rutschen, Handbremse oder Durchdrehen
 func skid_level() -> float:
-	if rear_wheels.is_empty() or not rear_wheels[0].is_in_contact():
+	if is_hover or rear_wheels.is_empty() or not rear_wheels[0].is_in_contact():
 		return 0.0
 	var spd := linear_velocity.length()
 	if spd < 4.0:
@@ -1234,6 +1246,12 @@ func skid_level() -> float:
 func _update_smoke() -> void:
 	if _smoke.is_empty():
 		return
+	if is_hover:
+		# Kein Reifenqualm, aber über dem Wasser eine Gischt
+		for p in _smoke:
+			p.emitting = over_water() and linear_velocity.length() > 5.0
+			p.color = Color(0.9, 0.97, 1.0)
+		return
 	var side := absf(linear_velocity.dot(global_basis.x))
 	var spd := linear_velocity.length()
 	var on_ground := rear_wheels.size() > 0 and rear_wheels[0].is_in_contact()
@@ -1244,6 +1262,11 @@ func _update_smoke() -> void:
 	for p in _smoke:
 		p.emitting = drifting or burnout
 		p.color = tint
+
+
+## Schwebt gerade dicht über einem See oder Fluss (nicht auf einer Brücke)
+func over_water() -> bool:
+	return Terrain.depth_at(global_position) > 0.0
 
 
 # ---------------------------------------------------------------- Fahren
@@ -1334,7 +1357,7 @@ func _physics_process(delta: float) -> void:
 
 	# --- Luftwiderstand und Sand ---
 	var drag := -linear_velocity * speed * air_drag
-	off_road = roads != null and not roads.is_on_road(global_position)
+	off_road = not is_hover and roads != null and not roads.is_on_road(global_position)
 	if off_road and speed > 0.5:
 		# Geländewagen pflügen durch den Sand, Sportwagen bleiben fast stecken
 		drag += -linear_velocity.normalized() * offroad_drag * (1.0 - 0.9 * offroad_skill) * clampf(speed / 8.0, 0.3, 3.0)
@@ -1352,7 +1375,8 @@ func _physics_process(delta: float) -> void:
 			angular_velocity.y *= 1.0 - clampf(stability_assist * delta, 0.0, 0.5)
 
 	if is_bike:
-		_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
+		if not is_hover:
+			_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
 		_balance()
 	elif not monster.is_empty():
 		_level_in_air()

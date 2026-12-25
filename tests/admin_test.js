@@ -121,11 +121,11 @@ await start(P);ok(true,'alte Regeln: Spielen geht normal');await regeln(text);
 await sieh('(du)');ok(await A.getByRole('button',{name:'Spieler sperren'}).count()===0,'sich selbst sperren geht nicht');
 await sieh('Mia');await P.evaluate(t=>Konto.speichern(t),S(8118,'Mia'));
 await A.getByRole('button',{name:'Spieler sperren'}).click();await A.locator('.wahl button').first().click();await A.getByText('Mia ist gesperrt.').waitFor();await A.getByRole('button',{name:'Spieler entsperren'}).scrollIntoViewIfNeeded();await bild(A,'gesperrt_admin');
-await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(!await P.evaluate('gestartet'),'laufendes Spiel endet, Hinweis steht da');await bild(P,'gesperrt_spieler');
-await P.waitForTimeout(3500);ok(await P.getByText('Der Admin hat dich gesperrt').count()===1,'Hinweis bleibt, nur einmal');
-await P.goto(B+'mini.html?karte=online-stadt');await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(!await P.evaluate('gestartet||!!window.Online'),'auch online gesperrt');
-await P.route('**/gesperrt/**',r=>r.abort());await P.goto(B+'mini.html');await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(true,'ohne Netz gilt die letzte Sperre');await P.unroute('**/gesperrt/**');
-await P.getByRole('button',{name:'Nachricht an den Admin'}).click();ok(await P.locator('textarea').isVisible(),'Nachricht an den Admin geht trotzdem');await P.getByRole('button',{name:'Abbrechen'}).click();
+// Der Spieler merkt nur, dass es nicht fertig lädt: kein Fenster, kein Text
+const haengt=async()=>{await P.waitForFunction('!window.gestartet&&!!window.Konto&&!!Konto.angemeldet()');await P.waitForTimeout(3500);return P.evaluate(()=>!gestartet&&!window.Online&&document.body.innerText.trim()===''&&[...document.querySelectorAll('*')].every(e=>!e.shadowRoot))};
+ok(await haengt(),'laufendes Spiel endet, ohne Hinweis');
+await P.goto(B+'mini.html?karte=online-stadt');ok(await haengt(),'auch online gesperrt');
+await P.route('**/gesperrt/**',r=>r.abort());await P.goto(B+'mini.html');ok(await haengt(),'ohne Netz gilt die letzte Sperre');await P.unroute('**/gesperrt/**');
 await A.getByRole('button',{name:'Zurück',exact:true}).click();ok((await A.locator('.spieler',{hasText:'Mia'}).innerText()).includes('Gesperrt')&&!(await A.locator('.spieler',{hasText:'Ben'}).innerText()).includes('Gesperrt'),'Liste zeigt die Sperre');
 await start(Q);ok(true,'andere spielen weiter');
 await A.locator('.spieler',{hasText:'Mia'}).click();ok(await A.locator('.zeile',{hasText:'sperre'}).count()===0,'Sperre steht nicht unter den wartenden Änderungen');

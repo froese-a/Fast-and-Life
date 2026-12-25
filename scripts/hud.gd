@@ -629,7 +629,7 @@ Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Shift  (Touch: (P)-Symbol)
-Nitro zünden:  Leertaste  (Touch: blaues Flaschen-Symbol), Flaschen liegen in der Stadt
+Nitro zünden:  Leertaste  (Touch: blaues Flaschen-Symbol), Flaschen liegen in der Stadt und im Stuntpark
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
 Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,

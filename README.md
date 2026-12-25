@@ -8,7 +8,7 @@ Der Link öffnet eine Startseite, auf der du die Grafik wählst:
 - **Gute Grafik:** ganze Stadt mit allem.
 - **Kleine Karte:** gute Grafik, aber nur die Innenstadt mit weniger Häusern und Verkehr, damit es flüssiger läuft. Direkt hinter den letzten Häusern beginnen Hügel. Alle wichtigen Orte der Stadt und der Stunt-Park sind dabei. Flughafen, Hafen (mit Hangar), Bergwerk und Rennstrecke gibt es nur auf der großen Karte (Schalter `Gfx.has_...` in `scripts/gfx.gd`); Missionen und Tagesaufgaben dafür erscheinen auf der kleinen Karte nicht. Tests damit: `godot ... -- --karte=klein` (Tests mit eigenen Angaben lesen sie über `tests/test_args.gd`).
 - **Nur Rennstrecke:** gute Grafik, aber nur die Rennstrecke in der Wüste, ohne Stadt, Verkehr und Polizei. An der Start-Ziel-Geraden liegen eine Boxengasse mit deiner Garage, der Turbo Garage und der Vegas Bank sowie eine Tribüne. Test: `godot --headless --fixed-fps 60 -s tests/track_map_test.gd -- --karte=strecke`.
-- **Stuntpark:** derselbe Platz wie beim Online-Spielen (acht Bahnen, vor jeder Rampe mindestens 150 m Anlauf, dazu Looping und Halfpipe), aber allein und ohne Verbindung zu anderen. Deine Garage und die Turbo Garage stehen am Rand. Test: `godot --headless --fixed-fps 60 -s tests/stunt_map_test.gd -- --karte=stunt`.
+- **Stuntpark:** derselbe Platz wie beim Online-Spielen (acht Bahnen, vor jeder Rampe mindestens 150 m Anlauf, dazu Looping und Halfpipe), aber allein und ohne Verbindung zu anderen. Deine Garage, die Vegas Bank und die Turbo Garage stehen am Rand. Test: `godot --headless --fixed-fps 60 -s tests/stunt_map_test.gd -- --karte=stunt`.
 - **Online spielen:** drei eigene Karten mit anderen Spielern, siehe unten.
 - **Einfache Grafik:** für ältere Geräte oder wenn es ruckelt. Halbe Auflösung in 3D, keine Schatten und Spiegelungen an Gebäuden, einfache Straßen und Häuser, Sicht bis etwa 300 m. Spielinhalt und Spielstand sind gleich.
 
@@ -54,7 +54,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Schaden:** Unfälle machen das Auto langsamer und schmutzig. Bei 100 % explodiert es (Abschleppen und Notreparatur kosten Geld). Mit dem Tuning-Teil „Haltbarkeit“ hält das Auto mehr aus.
 - **Autodiebstahl:** Geparkte Autos im Stand knacken (kleines Geschicklichkeitsspiel). Seltene Autos haben immer Alarm. Mit Fahndung (1 bis 5 Sterne) jagt dich die Polizei. Klauen geht auch während der Fahndung, die Sterne bleiben dabei. In ein geklautes Auto, aus dem du ausgestiegen bist, steigst du ohne Knacken wieder ein. Abhängen oder erwischt werden (Strafe, das geklaute Auto ist weg). Ohne Fahndung kauft der Hehler „Rusty Joe's Schrottplatz“ das Auto.
 - **Deine Garage:** deine Sammlung mit 3D-Ansicht, Auto wählen, verkaufen (60 % vom Neupreis plus die Hälfte vom Tuning, weniger bei Schaden), Stellplätze dazubauen.
-- **Vegas Bank:** Sparkonto mit Zinseszins: Geld einzahlen, abheben und wachsen lassen. Filialen gibt es in der Stadt und an jeder Rennstrecke (große Karte, „Nur Rennstrecke“ und Online-Rennbahn), überall mit demselben Konto. Test: `tests/track_bank_test.gd`.
+- **Vegas Bank:** Sparkonto mit Zinseszins: Geld einzahlen, abheben und wachsen lassen. Filialen gibt es in der Stadt an jeder Rennstrecke (große Karte, „Nur Rennstrecke“ und Online-Rennbahn) und auf der Karte Stuntpark, überall mit demselben Konto. Test: `tests/track_bank_test.gd`.
 
 **Taxi per Handy (neu):**
 - Handy antippen, App **Taxi**, Ziel wählen (Orte, dein Auto, dein Navi-Ziel oder ein Punkt auf der Karte). Das Taxi kommt zu dir, du steigst mit der Tür-Taste ein und wirst gefahren.
@@ -81,7 +81,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Schwebe-Bike Halcyon Aether** (legendär, 2.200.000 $): keine Reifen, schwebt 50 cm über dem Boden und fährt auch über Seen und Flüsse. Es gibt es nur im Autohaus, nicht geparkt. Das Wasser hat dafür eine eigene Kollisionsebene (`Terrain.WATER_LAYER`), alle anderen Fahrzeuge gehen weiter unter. Schalter `hover` in `scripts/car_data.gd`, Modelle aus `tools/build_bikes.gd`, Test `tests/hover_test.gd`.
 - **Wheelie:** Wer mit dem Motorrad kräftig Gas gibt, hebt das Vorderrad, je stärker der Motor, desto höher. Bei höherem Tempo, beim Bremsen oder ohne Gas kommt es sanft herunter (Werte `WHEELIE_...` in `scripts/car.gd`). Lenken geht bei jedem Fahrzeug auch, wenn die Vorderräder in der Luft sind und die Hinterräder am Boden.
 - **Saltos:** Mit jedem Motorrad und dem Monstertruck, auf allen Karten. In der Luft Gas halten = **Backflip**, Bremse halten = **Frontflip**. Man steuert die Drehung selbst: loslassen lässt sie auslaufen, das andere Pedal bremst sie. Wer zu früh, zu spät oder gar nicht loslässt, landet schräg oder auf dem Dach, stürzt, bekommt Schaden und kein Geld für den Sprung. Nach dem Rutschen steht das Fahrzeug an derselben Stelle wieder auf. Kleine Hüpfer drehen es nicht. Jeder Salto bringt 300 $, zwei im selben Sprung 750 $ (das klappt nur bei sehr weiten Sprüngen), zusätzlich zum Geld für die Weite. Normale Autos machen keine Saltos. Werte `FLIP_...` in `scripts/car.gd`.
-- **Halfpipe und Looping** auf der Karte Stuntpark (allein und online), beide mit Punkt auf der Karte. Die Halfpipe liegt neben den Bahnen, an ihren Enden stehen zwei gebogene Salto-Rampen. Der Looping geht mit jedem Fahrzeug ab etwa 100 km/h, aus beiden Richtungen, und bringt 750 $. Wer zu langsam ist, rollt zurück oder fällt heraus. Test für alles (auch verpatzte Saltos): `godot --headless --fixed-fps 60 -s tests/flip_test.gd -- --karte=stunt`, Bilder mit `tests/screenshots_flip.gd`.
+- **Halfpipe und Looping** auf der Karte Stuntpark (allein und online) und im Stunt-Park bei der Stadt, beide mit Punkt auf der Karte. Auf der Karte Stuntpark liegt die Halfpipe neben den Bahnen, an ihren Enden stehen zwei gebogene Salto-Rampen. Bei der Stadt liegt sie gegenüber vom Park auf der anderen Seite des Zubringers, die Salto-Rampe steht im Park neben dem Looping. Der Looping geht mit jedem Fahrzeug ab etwa 100 km/h, aus beiden Richtungen, und bringt 750 $. Wer zu langsam ist, rollt zurück oder fällt heraus. Test für alles (auch verpatzte Saltos): `godot --headless --fixed-fps 60 -s tests/flip_test.gd -- --karte=stunt` (ohne `--karte=stunt` im Stunt-Park bei der Stadt), Bilder mit `tests/screenshots_flip.gd`.
 - **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
 - **Dein eigener Hangar** am Kai des Hafens (Lichtsäule mit Hallensymbol, eine an Land und eine im Wasser). Dort stehen deine Boote, dein Hubschrauber und dein Wasserflugzeug. 3 Bootsplätze sind frei, bis 6 kann man dazubauen. Hubschrauber und Wasserflugzeug in der Nähe landen und „Abstellen“ drücken, dann gehören sie dir. Düsenflugzeuge passen nicht, am Hafen gibt es keine Landebahn.
@@ -94,7 +94,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Neue Stadt:**
 - **Etwa dreimal so große Stadt ohne starres Raster:** geschwungene Straßen, T-Kreuzungen, große und kleine Blöcke, ein unregelmäßiger Stadtrand. Etwa 450 Gebäude stehen an den Straßen, zur Innenstadt hin höher.
 - **Fluss durch die Stadt mit Brücken:** Ein Fluss fließt vom Stadtsee im Nordwesten quer durch die Innenstadt zum Ostsee. Alle Seen sind jetzt durch Flüsse zu einer Kette verbunden (Stadtsee, Ostsee, Südostsee, Südsee, Westsee). Über den Fluss führen Brücken mit Auffahrten.
-- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und ein großer **Stunt-Park** in der Wüste am Zubringer zur Rennstrecke, mit sieben Rampen und viel Platz dazwischen.
+- **Rampen:** kleine Schanzen am Straßenrand überall in der Stadt und ein großer **Stunt-Park** in der Wüste am Zubringer zur Rennstrecke, mit sieben Rampen, Looping, Salto-Rampe, Halfpipe und Nitro-Flaschen. Test: `tests/stunt_test.gd`.
 - **Straße zum Bergwerk** vom Westrand der Stadt.
 - **Laden „Neon Threads“:** Hemden in zwölf Farben kaufen und anziehen. Unter „Fähigkeiten“ verbesserst du deine Figur in Stufen: Gesundheit, Ausdauer und weniger Polizeiaufmerksamkeit.
 - **Lackiererei „Blitzlack“** (Lichtsäule mit Farbroller): Fährst du während einer Polizeijagd mit deinem eigenen oder einem geklauten Auto langsam hinein, bekommt es einen anderen Lack und die Polizei verliert dich. Der Lack ist nur geliehen: Ist die Jagd vorbei, ist nach dem Pausieren oder Neuladen der alte Lack wieder da.
@@ -104,6 +104,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Nitro zum Einsammeln (neu):**
 - **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 5 passen in den Vorrat.
 - Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Eine eingesammelte Flasche kommt nach 40 Sekunden an einer anderen Stelle wieder.
+- Im Stunt-Park bei der Stadt und auf der Karte Stuntpark (allein und online) liegen Flaschen an festen Plätzen, zum Beispiel vor dem Looping. Sie kommen nach 40 Sekunden an derselben Stelle wieder (`NITRO_SPOTS` in `scripts/online_map.gd`, `STUNT_NITROS` in `scripts/city.gd`).
 - Auf der Rennstrecke liegen keine Flaschen. Gesammelte darfst du im Rennen aber zünden, auch auf der Karte „Nur Rennstrecke“.
 
 **Missionen und Tagesaufgaben (neu):**
@@ -183,7 +184,8 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `web/konto.js` | Anmeldung, Spielstand im Konto, Profil-Fenster |
 | `web/online.js` | Verbindung zu den anderen Spielern, Räume, Chat-Fenster |
 | `web/firebase/database.rules.json` | Zugriffsregeln der Realtime Database |
-| `scripts/online_map.gd` | die drei Online-Karten, im Stuntpark auch Halfpipe und Salto-Rampen |
+| `scripts/online_map.gd` | die drei Online-Karten |
+| `scripts/half_pipe.gd` | Halfpipe und Salto-Rampe |
 | `scripts/loop_track.gd` | Looping: Bahn bauen und Fahrzeuge hindurchführen |
 | `scripts/online_play.gd`, `scripts/remote_player.gd` | eigene Lage senden, Mitspieler zeigen |
 | `scripts/online_race.gd`, `scripts/online_hud.gd` | Rennen gegeneinander, Chat im Bild |

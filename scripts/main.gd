@@ -1083,7 +1083,7 @@ func _building_subtitle(b: Dictionary) -> String:
 		"stunt":
 			return "Rampen zum Springen  ·  Anlauf nehmen!"
 		"halfpipe":
-			return "Mit Motorrad oder Monstertruck in der Luft: Gas = Backflip, Bremse = Frontflip"
+			return "Mit Motorrad oder Monstertruck in der Luft: Gas = Backflip, Bremse = Frontflip, vor der Landung loslassen"
 		"loop":
 			return "Mit mindestens 100 km/h hineinfahren, dann gibt es %s" % SaveGame.fmt_money(Missions.LOOP_PAY)
 		"clothes":

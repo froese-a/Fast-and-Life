@@ -1425,6 +1425,7 @@ func _open_casino(page := "bj") -> void:
 
 func _close_casino() -> void:
 	if casino_ui:
+		casino_ui.slot_settle()
 		casino_ui.queue_free()
 		casino_ui = null
 	hud.visible = true

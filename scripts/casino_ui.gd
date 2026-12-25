@@ -17,6 +17,9 @@ var _pages := {}
 var _bet_idx := 1
 var _bet_label: Label
 var _message: Label
+var _bet_row: HBoxContainer
+var _tabs := {}
+var _bg: TextureRect
 
 # Blackjack
 var _bj_deck: Array[int] = []
@@ -30,11 +33,10 @@ var _bj_info: Label
 var _bj_buttons := {}
 
 # Spielautomat
-var _slot_views: Array[Label] = []
-var _slot_boxes: Array[PanelContainer] = []
+var _slot: SlotMachineUI
 var _slot_busy := false
-var _slot_info: Label
-var _slot_spin_btn: Button
+var _slot_result: Array = []  ## gezogen, aber noch nicht ausgezahlt (Walzen drehen noch)
+var _slot_bet := 0
 
 # Poker
 var _pk_deck: Array[int] = []
@@ -50,11 +52,15 @@ var _pk_button: Button
 func _ready() -> void:
 	layer = 5
 	_rng.randomize()
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.12, 0.07, 0.99)
+	_bg = TextureRect.new()
+	var bg := _bg
+	bg.texture = CasinoStyle.DUNES
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var margin := MarginContainer.new()
+	margin.theme = CasinoStyle.theme()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)
@@ -66,30 +72,32 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	root.add_child(head)
-	var t := Label.new()
-	t.text = "GOLDEN DUNE CASINO"
-	t.add_theme_font_size_override("font_size", 28)
-	t.add_theme_color_override("font_color", Color(1, 0.8, 0.25))
-	head.add_child(t)
+	head.add_child(CasinoStyle.label("Golden Dune Casino", 24, CasinoStyle.GOLD, true))
+	var tab_box := PanelContainer.new()
+	var tab_sb := CasinoStyle.box(Color(CasinoStyle.NIGHT, 0.8), 25)
+	tab_sb.set_content_margin_all(4)
+	tab_box.add_theme_stylebox_override("panel", tab_sb)
+	head.add_child(tab_box)
+	var tab_row := HBoxContainer.new()
+	tab_box.add_child(tab_row)
 	for tab in [["Blackjack", "bj"], ["Spielautomat", "slot"], ["Poker", "poker"]]:
 		var b := Button.new()
-		b.text = "  %s  " % tab[0]
+		b.text = tab[0]
 		b.custom_minimum_size = Vector2(0, 46)
 		b.add_theme_font_size_override("font_size", 20)
 		var key: String = tab[1]
 		b.pressed.connect(func(): _show_page(key))
-		head.add_child(b)
+		tab_row.add_child(b)
+		_tabs[key] = b
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_money = Label.new()
-	_money.add_theme_font_size_override("font_size", 24)
-	_money.add_theme_color_override("font_color", Color(0.5, 1, 0.55))
+	_money = CasinoStyle.label("", 22, CasinoStyle.MINT, true)
 	head.add_child(_money)
 	var close := Button.new()
-	close.text = "  X  "
-	close.add_theme_font_size_override("font_size", 26)
-	close.custom_minimum_size = Vector2(64, 50)
+	close.text = "×"
+	close.add_theme_font_size_override("font_size", 32)
+	close.custom_minimum_size = Vector2(64, 54)
 	close.pressed.connect(func(): closed.emit())
 	head.add_child(close)
 
@@ -103,21 +111,21 @@ func _ready() -> void:
 		pages.add_child(_pages[k])
 
 	# Einsatz
-	var bet_row := HBoxContainer.new()
-	bet_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	bet_row.add_theme_constant_override("separation", 12)
-	root.add_child(bet_row)
-	var minus := _small_button("  -  ", func(): _change_bet(-1))
-	bet_row.add_child(minus)
+	_bet_row = HBoxContainer.new()
+	_bet_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bet_row.add_theme_constant_override("separation", 12)
+	root.add_child(_bet_row)
+	var minus := _small_button("–", func(): _change_bet(-1))
+	_bet_row.add_child(minus)
 	_bet_label = Label.new()
 	_bet_label.add_theme_font_size_override("font_size", 26)
 	_bet_label.custom_minimum_size = Vector2(240, 0)
 	_bet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bet_row.add_child(_bet_label)
-	bet_row.add_child(_small_button("  +  ", func(): _change_bet(1)))
+	_bet_row.add_child(_bet_label)
+	_bet_row.add_child(_small_button("+", func(): _change_bet(1)))
 	_message = Label.new()
 	_message.add_theme_font_size_override("font_size", 16)
-	_message.add_theme_color_override("font_color", Color(0.75, 0.85, 0.8))
+	_message.add_theme_color_override("font_color", CasinoStyle.SAND)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.text = "Nur Spielgeld. Spiele mit Köpfchen: Das Haus gewinnt auf lange Sicht. Ab 16."
 	root.add_child(_message)
@@ -147,6 +155,10 @@ func _action_button(text: String, cb: Callable) -> Button:
 func _show_page(key: String) -> void:
 	for k in _pages:
 		_pages[k].visible = (k == key)
+		CasinoStyle.style_tab(_tabs[k], k == key)
+	# Hinter Karten und viel Text ruhiger
+	_bg.self_modulate = Color.WHITE if key == "slot" else Color(0.5, 0.45, 0.55)
+	_bet_row.visible = key != "slot"      # der Automat hat seine eigene Einsatz-Anzeige
 
 
 func _bet() -> int:
@@ -163,6 +175,7 @@ func _change_bet(d: int) -> void:
 func _refresh() -> void:
 	_money.text = SaveGame.fmt_money(save.money)
 	_bet_label.text = "Einsatz: %s" % SaveGame.fmt_money(_bet())
+	_slot.set_bet(_bet(), _bet_idx == 0, _bet_idx == BETS.size() - 1)
 	changed.emit()
 
 
@@ -373,103 +386,40 @@ func _bj_redraw(reveal := false) -> void:
 # ---------------------------------------------------------------- Spielautomat
 
 func _build_slots() -> Control:
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 10)
-	var reels := HBoxContainer.new()
-	reels.alignment = BoxContainer.ALIGNMENT_CENTER
-	reels.add_theme_constant_override("separation", 14)
-	reels.custom_minimum_size = Vector2(0, 190)
-	box.add_child(reels)
-	for i in 3:
-		var pc := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.96, 0.95, 0.9)
-		sb.border_color = Color(1, 0.8, 0.2)
-		sb.set_border_width_all(6)
-		sb.set_corner_radius_all(14)
-		pc.add_theme_stylebox_override("panel", sb)
-		pc.custom_minimum_size = Vector2(170, 180)
-		var l := Label.new()
-		l.text = "7"
-		l.add_theme_font_size_override("font_size", 96)
-		l.add_theme_color_override("font_color", Color(1, 0.2, 0.2))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pc.add_child(l)
-		reels.add_child(pc)
-		_slot_views.append(l)
-		_slot_boxes.append(pc)
-	_slot_info = Label.new()
-	_slot_info.add_theme_font_size_override("font_size", 22)
-	_slot_info.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
-	_slot_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_slot_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_slot_info.text = "Drei gleiche Symbole gewinnen. Drei Siebener: 100-facher Einsatz!"
-	box.add_child(_slot_info)
-	_slot_spin_btn = _action_button("DREHEN", slot_spin)
-	_slot_spin_btn.custom_minimum_size = Vector2(0, 74)
-	box.add_child(_slot_spin_btn)
-	var pay := Label.new()
-	pay.add_theme_font_size_override("font_size", 15)
-	pay.add_theme_color_override("font_color", Color(0.7, 0.8, 0.75))
-	var lines := []
-	for s in CasinoLogic.SLOT_SYMBOLS:
-		lines.append("%s x3 = %dx" % [s.name, s.pay3])
-	pay.text = "Gewinne: " + "   ".join(lines) + "   ·   zwei gleiche = klein"
-	pay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(pay)
-	return box
+	_slot = SlotMachineUI.new()
+	_slot.spin_pressed.connect(slot_spin)
+	_slot.bet_step.connect(_change_bet)
+	return _slot
 
 
 func slot_spin() -> void:
 	if _slot_busy:
 		return
 	if not _can_pay(_bet()):
+		_slot.show_text("Nicht genug Geld für diesen Einsatz")
 		return
-	var bet := _bet()
-	save.money -= bet
+	_slot_bet = _bet()
+	save.money -= _slot_bet
 	_slot_busy = true
-	_slot_spin_btn.disabled = true
+	_slot_result = CasinoLogic.slot_spin(_rng)
 	_refresh()
-	var result := CasinoLogic.slot_spin(_rng)
-	_slot_animate(result, bet)
-
-
-func _slot_show(l: Label, idx: int) -> void:
-	var s: Dictionary = CasinoLogic.SLOT_SYMBOLS[idx]
-	l.text = s.name
-	l.add_theme_color_override("font_color", s.color.darkened(0.15))
-	l.add_theme_font_size_override("font_size", 96 if s.name.length() == 1 else 64)
-
-
-func _slot_animate(result: Array, bet: int) -> void:
-	# Walzen drehen nacheinander ab (kurze, schnelle Symbolwechsel)
-	for reel in 3:
-		var steps := 8 + reel * 6
-		for k in steps:
-			_slot_show(_slot_views[reel], _rng.randi_range(0, CasinoLogic.SLOT_SYMBOLS.size() - 1))
-			if not is_inside_tree():
-				return
-			await get_tree().create_timer(0.05).timeout
-		_slot_show(_slot_views[reel], result[reel])
-	var mult := CasinoLogic.slot_payout(result)
-	var win := bet * mult
-	save.money += win
-	if mult >= 20:
-		_slot_info.text = "JACKPOT! +%s" % SaveGame.fmt_money(win - bet)
-	elif win > bet:
-		_slot_info.text = "Gewonnen! +%s" % SaveGame.fmt_money(win - bet)
-	elif win == bet:
-		_slot_info.text = "Einsatz zurück."
-	elif win > 0:
-		_slot_info.text = "Kleiner Gewinn: %s (Einsatz %s)" % [SaveGame.fmt_money(win), SaveGame.fmt_money(bet)]
-	else:
-		_slot_info.text = "Leider nichts. -%s" % SaveGame.fmt_money(bet)
-	save.save_game()
+	var result := _slot_result
+	await _slot.spin(result, _rng)
+	var win := slot_settle()
 	_slot_busy = false
-	_slot_spin_btn.disabled = false
+	_slot.finish(result, _slot_bet, win)
 	_refresh()
+
+
+## Laufende Drehung auszahlen. Auch beim Schließen, damit ein Gewinn nicht verloren geht.
+func slot_settle() -> int:
+	if _slot_result.is_empty():
+		return 0
+	var win := _slot_bet * CasinoLogic.slot_payout(_slot_result)
+	_slot_result = []
+	save.money += win
+	save.save_game()
+	return win
 
 
 # ---------------------------------------------------------------- Video-Poker

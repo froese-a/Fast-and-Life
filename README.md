@@ -282,6 +282,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/missions_test.gd` | Test: Tagesaufgaben, Kurier, Taxi, Diebstahl-Auftrag, Gutschein, Unterboden |
 | `tests/explode_test.gd` | Test: Totalschaden, Explosion und Abschleppkosten |
 | `tests/casino_test.gd` | Test: Kasino (Blackjack, Spielautomat, Poker) |
+| `scripts/slot_machine_ui.gd` | Oberfläche des Spielautomaten (Walzen, Gewinntabelle, Drehknopf), Bilder in `assets/ui/casino/` |
 | `tests/screenshots.gd` | macht Bilder von Stadt, Autohaus und Rennen |
 | `tests/screenshots_p3.gd` | macht Bilder von Garage, Diebstahl, eigener Garage und Bank |
 | `.github/workflows/web.yml` | baut und veröffentlicht die Web-Version |
@@ -301,6 +302,8 @@ Musik, Geräusche und die meisten Motoren sind selbst erzeugt mit `tools/build_s
 Die Motoren der legendären Autos stammen aus echten Aufnahmen: **„Drag racing SFX“** von Fun Gi Development, **CC0**, https://opengameart.org/content/drag-racing-sfx, verarbeitet mit `tools/build_race_engines.py`.
 
 ## Grafik-Quellen
+
+Die Schrift in den Kasino-Menüs ist **Unbounded** (The Unbounded Project Authors), Lizenz **SIL OFL 1.1**, verkleinert auf die nötigen Zeichen (`assets/ui/casino/unbounded_OFL.txt`).
 
 Die 3D-Modelle für Autos, Hochhäuser, Palmen, Kakteen und Felsen stammen von **Kenney** (www.kenney.nl): Car Kit, City Kit Commercial und Nature Kit. Sie stehen unter **CC0** (frei nutzbar, auch kommerziell). Die Lizenztexte liegen in `assets/models/*/License.txt`. Danke, Kenney!
 

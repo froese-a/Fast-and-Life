@@ -2,6 +2,10 @@ class_name Boats
 extends Node3D
 ## Alle Boote auf den Seen und Flüssen: Leihboote zum Einsteigen, Ausflugsboote
 ## und Polizeiboote (die jagen dich, wenn du gesucht wirst und am Wasser bist).
+## Kein Boot fährt durch ein anderes: Zusammenstöße rechnet BoatCrash.
+
+## Zwei Boote (oder ein Boot und ein Wasserflugzeug) sind mit speed (m/s) zusammengestoßen
+signal crashed(a: Boat, b: Node3D, speed: float)
 
 var main: Node3D
 var crime: Crime
@@ -11,6 +15,9 @@ var _check := 0.0
 var _targets := {}       ## Boat -> Vector3 (Fahrziel)
 var _retarget := {}      ## Boat -> Zeit bis neues Ziel
 const MAX_EXTRA_POLICE := 3
+const THINK := 6               ## so oft (in Schritten) entscheidet ein Boot ohne Spieler neu
+var _step := 0
+const FREE_JETSKIS := 2         ## so viele am Hafen darf jeder nehmen
 const COLORS := [Color(0.85, 0.2, 0.2), Color(0.2, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.45), Color(0.9, 0.5, 0.15)]
 
 
@@ -24,14 +31,15 @@ func _ready() -> void:
 	for rv in Terrain.RIVERS:
 		var pts: Array = rv[0]
 		_spawn("rental", _water_spot(pts[pts.size() / 2]), _colour())
-	# Jetskis: am Hafen, dazu einer auf jedem anderen See
+	# Freie Jetskis am Hafen (Missionen brauchen einen), auf der kleinen Karte im Stadtsee.
+	# Die anderen gehören jemandem und lassen sich klauen (BoatTheft).
 	if main != null and main.harbor != null:
-		for s in main.harbor.jetski_spots:
+		for s in main.harbor.jetski_spots.slice(0, FREE_JETSKIS):
 			_spawn("jetski", s.pos, _colour()).rotation.y = s.yaw
 		for s in main.harbor.boat_spots:
 			_spawn("rental", s.pos, _colour()).rotation.y = s.yaw
-	for k in range(1, Terrain.LAKES.size()):
-		var jl: Array = Terrain.LAKES[k]
+	else:
+		var jl: Array = Terrain.LAKES[1]
 		var jc: Vector2 = jl[0]
 		_spawn("jetski", _water_spot(jc + Vector2(-jl[1] * 0.5, 15.0)), _colour())
 	# Ausflugsboote und Polizeiboote
@@ -56,6 +64,11 @@ func add_boat(kind: String, pos: Vector3, col: Color, owner_state: String) -> Bo
 func remove(b: Boat) -> void:
 	list.erase(b)
 	b.queue_free()
+
+
+## Liegt an dieser Stelle schon ein Boot (zum Beispiel ein abgetriebenes)?
+func occupied(p: Vector3) -> bool:
+	return list.any(func(b: Boat) -> bool: return is_instance_valid(b) and Vector2(b.global_position.x - p.x, b.global_position.z - p.z).length() < 9.0)
 
 
 func water_spot(p: Vector2) -> Vector3:
@@ -107,7 +120,7 @@ func rental_near(p: Vector3, r: float, locked := true) -> Boat:
 				continue
 			# Abstand zur Bordwand, nicht zur Mitte (Yachten sind lang)
 			var l := b.global_transform.affine_inverse() * p
-			var d := Vector2(maxf(absf(l.x) - maxf(b.half_width - 0.9, 0.0), 0.0), maxf(absf(l.z) - maxf(b.bow - 2.6, 0.0), 0.0)).length()
+			var d := Vector2(maxf(absf(l.x) - maxf(b.half_width - 1.1, 0.0), 0.0), maxf(absf(l.z) - maxf(b.bow - 3.0, 0.0), 0.0)).length()
 			if d < bd:
 				bd = d
 				best = b
@@ -147,12 +160,32 @@ func _clear(from: Vector3, ang: float, dist: float) -> bool:
 	return true
 
 
-## Fahrtrichtung zum Ziel, die nicht gegen das Ufer führt
-func _steer_angle(b: Boat, want: float) -> float:
+## Fahrtrichtung zum Ziel, die nicht gegen das Ufer oder ein anderes Boot führt
+func _steer_angle(b: Boat, want: float, skip: Node3D = null) -> float:
+	var near := _near_boats(b, 30.0, skip)
 	for off in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4]:
-		if _clear(b.global_position, want + off, 26.0):
+		if not _boat_ahead(b, near, want + off) and _clear(b.global_position, want + off, 26.0):
 			return want + off
 	return want + PI
+
+
+## Liegt in dieser Richtung ein anderes Boot im Weg?
+func _boat_ahead(b: Boat, near: Array[Boat], ang: float) -> bool:
+	var dir := Vector3(sin(ang), 0, cos(ang))
+	for o in near:
+		var to := o.global_position - b.global_position
+		var ahead := to.dot(dir)
+		if ahead > 0.0 and absf(to.cross(dir).y) < b.half_width + maxf(o.half_width, o.bow * 0.7) + 1.5:
+			return true
+	return false
+
+
+func _near_boats(b: Boat, dist: float, skip: Node3D = null) -> Array[Boat]:
+	var out: Array[Boat] = []
+	for o in list:
+		if is_instance_valid(o) and o != b and o != skip and o.global_position.distance_squared_to(b.global_position) < dist * dist:
+			out.append(o)
+	return out
 
 
 func _physics_process(delta: float) -> void:
@@ -161,18 +194,23 @@ func _physics_process(delta: float) -> void:
 		_check = 0.0
 		_update_police()
 	var player: Node3D = main.avatar if main != null else null
-	for b in list:
-		if not is_instance_valid(b) or b.is_player:
+	BoatCrash.step(self)
+	_step += 1
+	for i in list.size():
+		var b := list[i]
+		if not is_instance_valid(b) or b.is_player or (_step + i) % THINK != 0:
 			continue
+		if b.kind in ["civil", "police"] and player != null:
+			b.show_crew(b.global_position.distance_to(player.global_position) < Boat.CREW_DIST)
 		match b.kind:
 			"civil":
-				_cruise(b, delta, 0.45)
+				_cruise(b, delta * THINK, 0.45)
 			"police":
 				if crime != null and crime.wanted > 0 and player != null and b.global_position.distance_to(player.global_position) < 300.0:
 					_chase(b, player)
 				else:
 					b.siren_on = false
-					_cruise(b, delta, 0.55)
+					_cruise(b, delta * THINK, 0.55)
 			_:
 				# Leihboote treiben aus
 				b.ai_gas = 0.0
@@ -212,7 +250,7 @@ func _chase(b: Boat, player: Node3D) -> void:
 	to.y = 0.0
 	var dist := to.length()
 	var want := atan2(to.x, to.z)
-	var ang := _steer_angle(b, want)
+	var ang := _steer_angle(b, want, main.riding)
 	var diff := wrapf(ang - b.rotation.y, -PI, PI)
 	b.ai_steer = clampf(diff * 2.5, -1.0, 1.0)
 	if dist > 45.0:

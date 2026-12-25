@@ -87,7 +87,8 @@ func _run() -> void:
 			"%s (%.0f, %.0f): %d Punkte, Tiefe mind. %.1f, %.1f ms" % [e.kind, e.pos.x, e.pos.z, path.size(), min_depth(path), us / 1000.0])
 
 	print("--- Geklaut mit Alarm: Route erst nach dem Abhängen")
-	var b: Boat = main.theft.berths[4].boat
+	# Sportboot im Stadtsee: der Weg führt den ganzen Fluss durch die Stadt hinunter
+	var b: Boat = main.theft.berths.filter(func(e): return e.kind == "speed" and e.pos.z < -900.0)[0].boat
 	main.theft.steal(b, true)
 	main._enter_boat(b)
 	main.crime.set_wanted(1)

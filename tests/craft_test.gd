@@ -104,6 +104,7 @@ func _test_jetski() -> void:
 			js = b
 			break
 	await board(js, 1.0)
+	js.global_position = Vector3(480, js.global_position.y, -205)      # freies Wasser, am Steg liegen andere Boote im Weg
 	await hold(["gas"], 5.0)
 	check(js.speed_kmh > 70.0, "Jetski schnell: %d km/h" % js.speed_kmh)
 	var yaw0 := js.rotation.y

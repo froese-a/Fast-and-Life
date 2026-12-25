@@ -211,9 +211,11 @@ func _ready() -> void:
 		fleet.add_spots(airport.spots)
 	if harbor:
 		fleet.add_spots(harbor.spots)
+	if boats:
 		theft = BoatTheft.new()
 		add_child(theft)
 		theft.setup(self)
+	if harbor:
 		hangar.setup(self)
 	bank = Bank.new()
 	bank.save = save
@@ -931,11 +933,11 @@ func _open_boat_crack(b: Boat) -> void:
 			var loud := theft.steal(b, alarm)
 			_enter_boat(b)
 			if loud:
-				hud.show_toast("Alarm! Polizei abhängen, dann zum Hangar.", 4.0, Color(1, 0.4, 0.3))
+				hud.show_toast("Alarm! Polizei abhängen, dann zum Hangar." if hangar else "Alarm! Häng die Polizei ab.", 4.0, Color(1, 0.4, 0.3))
 				crime.set_wanted(maxi(crime.wanted, 1))
 			else:
 				theft.route_to_hangar()
-				hud.show_toast("Bring das Boot zu deinem Hangar am Hafen.", 4.0, Color(0.5, 1, 0.55))
+				hud.show_toast("Bring das Boot zu deinem Hangar am Hafen." if hangar else "Geklaut! Den Hangar zum Verkaufen gibt es auf der großen Karte.", 4.0, Color(0.5, 1, 0.55))
 		elif alarm:
 			crime.set_wanted(maxi(crime.wanted, 1)))
 	_show_crack()

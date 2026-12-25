@@ -85,6 +85,9 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
 - **Dein eigener Hangar** am Kai des Hafens (Lichtsäule mit Hallensymbol, eine an Land und eine im Wasser). Dort stehen deine Boote, dein Hubschrauber und dein Wasserflugzeug. 3 Bootsplätze sind frei, bis 6 kann man dazubauen. Hubschrauber und Wasserflugzeug in der Nähe landen und „Abstellen“ drücken, dann gehören sie dir. Düsenflugzeuge passen nicht, am Hafen gibt es keine Landebahn.
 - **Boote klauen:** Am Hafen und auf allen Seen liegen fremde Jetskis, Sportboote und Yachten (orange auf der Karte). Schloss knacken, Polizei abhängen, der grünen Linie übers Wasser zum Hangar folgen (sie erscheint von selbst) und dort **behalten oder verkaufen** (Jetski 1.800 $, Sportboot 12.000 $, Yacht 48.000 $). Yachten haben immer Alarm. Wer erwischt wird, verliert das Boot.
+- **Echte Boote:** Leihboot, Polizeiboot, Sportboot und Yacht haben einen richtigen Rumpf mit Cockpit, Sitzen, Scheiben und Motoren, fremde Boote haben Fahrer. Beim Fahren ziehen sie Kielwasser und Gischt hinter sich her. Die Lenkung setzt weich ein.
+- **Zusammenstöße auf dem Wasser:** Kein Boot fährt mehr durch ein anderes. Leichte Boote werden weggestoßen und gedreht, eine Yacht bleibt fast stehen. An Stegen und am Ufer gleitet man entlang. Boote ohne Spieler weichen einander aus.
+- **Jetskis klauen:** Zwei Jetskis am Hafen sind frei, alle anderen (am Hafen und auf jedem See) haben ein Schloss. Auf der kleinen Karte liegen auch Boote und Jetskis zum Klauen, den Hangar zum Verkaufen gibt es dort nicht.
 - Wer in der Luft aussteigt, springt mit dem **Fallschirm** ab. Nach einem Absturz steht das Flugzeug wieder an seinem Platz.
 
 **Neue Stadt:**
@@ -198,8 +201,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/aircraft.gd`, `scripts/air_fleet.gd` | Flugzeuge und Hubschrauber: Flugverhalten und Standplätze |
 | `scripts/hangar.gd`, `scripts/hangar_ui.gd` | eigener Hangar am Hafen und sein Menü |
 | `scripts/boat_theft.gd`, `scripts/power_boat.gd` | fremde Boote zum Klauen, Sportboot und Yacht |
+| `scripts/boat_crash.gd`, `scripts/boat_wake.gd` | Zusammenstöße der Boote; Kielwasser und Gischt |
 | `scripts/airport.gd`, `scripts/harbor.gd`, `scripts/site_builder.gd` | Flughafen, Hafen und ihre Bauteile |
-| `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Jetskis und Flugzeuge |
+| `tools/build_vehicles.gd`, `tools/mesh_kit.gd` | erzeugen die Modelle der Motorräder, Boote, Jetskis und Flugzeuge (nur Boote: `-- boote`) |
 | `scripts/track.gd` | Rennstrecke, aus Eckpunkten erzeugt |
 | `scripts/city.gd` | Stadt: Straßennetz mit Kurven und Brücken, Gebäude, Ampeln, Rampen, Autohaus |
 | `scripts/race_park.gd` | Karte nur mit Rennstrecke: Boxengasse, Garagen und Tribüne statt der Stadt |
@@ -274,6 +278,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
 | `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |
 | `tests/water_test.gd` | Test: Gelände, Schwimmen, Boote, Polizeiboote, Auto im Wasser |
+| `tests/boat_crash_test.gd`, `tests/screenshots_boats.gd` | Test: Boote stoßen zusammen, weiche Lenkung, Steg, Jetskis klauen; Bilder dazu |
 | `tests/screenshots_world.gd` | Bilder von Gelände, Bergwerk und Parks |
 | `scripts/missions.gd` | Tagesaufgaben und Missionen (Auftraggeber, Ziele, Fortschritt) |
 | `scripts/missions_ui.gd` | Liste der Aufträge |
@@ -310,7 +315,7 @@ Die Schrift in den Kasino-Menüs ist **Unbounded** (The Unbounded Project Author
 
 Die 3D-Modelle für Autos, Hochhäuser, Palmen, Kakteen und Felsen stammen von **Kenney** (www.kenney.nl): Car Kit, City Kit Commercial und Nature Kit. Sie stehen unter **CC0** (frei nutzbar, auch kommerziell). Die Lizenztexte liegen in `assets/models/*/License.txt`. Danke, Kenney!
 
-Motorräder, Jetski, Jets, Hubschrauber und Wasserflugzeug sind eigene Modelle, erzeugt mit `tools/build_vehicles.gd`.
+Motorräder, Boote, Jetski, Jets, Hubschrauber und Wasserflugzeug sind eigene Modelle, erzeugt mit `tools/build_vehicles.gd`.
 
 Die Alltagsautos sind erfundene Modelle von **Daniel Zhabotinsky** (CC BY 4.0) aus **OpenX Assets** von Dogan Ulus (MPL-2.0). Die Supersportwagen nutzen **Car Concept** aus den Khronos glTF Sample Assets (Grundlage: „Free Concept Car 004“ von Unity Fan, aufbereitet von Eric Chadwick), Lizenz **CC BY 4.0**, ohne Khronos-Logos. Details in `assets/models/cars/CREDITS.md`.
 

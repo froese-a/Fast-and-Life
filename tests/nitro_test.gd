@@ -49,7 +49,7 @@ func _process(_d: float) -> bool:
 	match frame:
 		5:
 			main.hud._help.visible = false
-			_check(ni.bottles.size() == Nitros.city_count(), "Anzahl Flaschen: %d" % ni.bottles.size())
+			_check(ni.bottles.size() == Nitros.city_count() + main.city.nitro_spots.size(), "Anzahl Flaschen: %d" % ni.bottles.size())
 			for b in ni.bottles:
 				_check(main.is_on_road(b.pos), "Flasche liegt neben der Straße: %s" % b.pos)
 				_check(main.track.distance_to_center(b.pos) >= Nitros.TRACK_GAP, "Flasche auf der Rennstrecke: %s" % b.pos)

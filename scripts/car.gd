@@ -17,6 +17,7 @@ extends VehicleBody3D
 @export var grip_rear := 2.9               ## Reifenhaftung hinten
 @export var grip_rear_handbrake := 1.5    ## Haftung hinten mit Handbremse (Drift)
 @export var air_drag := 0.42               ## Luftwiderstand
+@export var downforce := 1.2               ## Abtrieb: drückt das Auto bei hohem Tempo auf die Straße
 @export var stability_assist := 2.5     ## "ESP": bremst Dreher sanft ab (0 = aus)
 @export var offroad_drag := 1500.0         ## Bremsender Sand neben der Straße (Geländewagen spüren davon wenig)
 
@@ -202,6 +203,13 @@ func _ready() -> void:
 		reverse_top_kmh = 10.0
 		steer_max_slow = 0.55
 		steer_max_fast = 0.07
+	# Rennwagen: eigene, sehr direkte Lenkung, viel Abtrieb und tiefer Schwerpunkt
+	var racer: Dictionary = m.get("racer", {})
+	if not racer.is_empty():
+		steer_max_slow = racer.steer_slow
+		steer_max_fast = racer.steer_fast
+		steer_speed = racer.steer_speed
+		downforce = racer.downforce
 	# Tuning anwenden
 	engine_force_max *= 1.0 + 0.12 * int(tune.get("power", 0))
 	top_speed_kmh *= 1.0 + 0.05 * int(tune.get("speed", 0))
@@ -234,7 +242,7 @@ func _ready() -> void:
 			physics_material_override = PhysicsMaterial.new()
 			physics_material_override.friction = BIKE_FRICTION
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.18, 0.05)
+	center_of_mass = Vector3(0, racer.get("center", 0.18), 0.05)
 	if not monster.is_empty():
 		center_of_mass = Vector3(0, -0.3, 0.12)   # schwere Achsen: kippt trotz der Höhe nicht um
 	angular_damp = 0.6
@@ -286,7 +294,7 @@ func show_lift() -> float:
 
 var _glow_id := ""
 var _glow: Underglow
-var _plasma: StandardMaterial3D  ## Schwebe-Bike: leuchtende Schweber unter dem Bike
+var _plasma: StandardMaterial3D  ## Schwebe-Bike: leuchtendes Triebwerk am Heck
 
 
 ## Unterbodenbeleuchtung (Turbo Garage): farbiges Licht unter dem Fahrzeug. Das Schwebe-Bike
@@ -364,7 +372,7 @@ func _build_body() -> void:
 
 	# Lack: Grundfarbe des Modells wird durch die eigene Farbe ersetzt
 	if real:
-		_paint = CarModel.real_paint(scene, m.color)
+		_paint = CarModel.real_paint(scene, m.color, m.has("racer"))
 		_real_brake = CarModel.real_material(scene, "Brakelight")
 		_update_damage_look()
 	else:
@@ -643,7 +651,66 @@ func _build_kit(kit: Array, path: String) -> void:
 		_add_box(Vector3(ww, 0.04, 0.3), Vector3(0, wy, wz), metal)
 		for sx in [1.0, -1.0]:
 			_add_box(Vector3(0.04, 0.18, 0.12), Vector3(sx * ww * 0.32, wy - 0.1, wz + 0.02), metal)
-			_add_box(Vector3(0.03, 0.14, 0.34), Vector3(sx * ww * 0.5, wy + 0.03, wz), metal)
+			_add_box(Vector3(0.03, 0.1, 0.3), Vector3(sx * ww * 0.5, wy + 0.03, wz), metal)
+	if kit.has("race"):
+		_build_race_kit(xf * (prof.box as AABB), roof)
+
+
+## Rennwagen: Frontlippe, Seitenschweller, Diffusor, Hutze mit Heckfinne und großer Heckflügel.
+## body ist der Umriss der Karosserie ohne Räder. Streifen und Startnummer zeichnet der Lack.
+func _build_race_kit(body: AABB, roof: AABB) -> void:
+	var carbon := StandardMaterial3D.new()
+	carbon.albedo_color = Color(0.035, 0.035, 0.04)
+	carbon.metallic = 0.4
+	carbon.roughness = 0.35
+	var half := minf(body.size.x * 0.5, _hw) - 0.1
+	var low := body.position.y + 0.02
+	# Frontlippe mit Streben und kleinen Flügeln an den Ecken
+	_add_box(Vector3(half * 1.8, 0.03, 0.42), Vector3(0, low, _hl - 0.2), carbon)
+	for sx in [1.0, -1.0]:
+		_add_box(Vector3(0.03, 0.1, 0.3), Vector3(sx * half * 0.9, low + 0.05, _hl - 0.24), carbon)
+		for k in 2:
+			var c := _add_box(Vector3(0.2, 0.02, 0.3), Vector3(sx * (half * 0.9 - 0.02 * k), 0.34 + 0.13 * k, _hl - 0.4 - 0.08 * k), carbon)
+			c.rotation = Vector3(0.22, 0.0, sx * 0.12)
+	# Seitenschweller zwischen den Rädern
+	var fronts := _wheel_z(true)
+	var rears := _wheel_z(false)
+	var z0 := rears.x + rears.y * 1.2
+	var z1 := fronts.x - fronts.y * 1.2
+	for sx in [1.0, -1.0]:
+		_add_box(Vector3(0.22, 0.03, z1 - z0), Vector3(sx * (half + 0.02), low + 0.02, (z0 + z1) * 0.5), carbon)
+		_add_box(Vector3(0.025, 0.16, 0.34), Vector3(sx * (half + 0.12), low + 0.09, z0 + 0.17), _paint)
+	# Diffusor
+	_add_box(Vector3(half * 1.5, 0.03, 0.4), Vector3(0, low + 0.06, -_hl + 0.08), carbon).rotation.x = 0.2
+	for k in 5:
+		_add_box(Vector3(0.025, 0.18, 0.42), Vector3(half * 0.32 * (k - 2), low + 0.08, -_hl + 0.06), carbon)
+	# Lufthutze auf dem Dach, dahinter die Heckfinne
+	var top := roof.end.y
+	_add_box(Vector3(0.42, 0.13, 0.5), Vector3(0, top + 0.03, roof.end.z - 0.75), carbon)
+	var fin_z := roof.end.z - 1.0
+	var fin := _add_box(Vector3(0.03, 0.3, fin_z + _hl - 0.3), Vector3(0, top + 0.02, (fin_z - _hl + 0.3) * 0.5), _paint)
+	fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Heckflügel: Hauptblatt, Klappe, zwei Träger und Seitenplatten in Wagenfarbe
+	var ww := half * 2.0
+	var wy := top + 0.26
+	var wz := -_hl + 0.12
+	var blade := _add_box(Vector3(ww, 0.04, 0.4), Vector3(0, wy, wz), carbon)
+	blade.rotation.x = 0.12
+	blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_add_box(Vector3(ww, 0.03, 0.17), Vector3(0, wy + 0.08, wz - 0.25), _paint).rotation.x = 0.5
+	for sx in [1.0, -1.0]:
+		var y0 := top - 0.35
+		_add_box(Vector3(0.04, wy - y0, 0.22), Vector3(sx * ww * 0.24, (wy + y0) * 0.5, wz + 0.08), carbon)
+		_add_box(Vector3(0.03, 0.27, 0.54), Vector3(sx * ww * 0.5, wy, wz - 0.06), _paint)
+
+
+## Lage (z) und Radius der Vorder- oder Hinterräder
+func _wheel_z(front: bool) -> Vector2:
+	for p in ["wheel-front-left", "wheel-back-left"]:
+		if p.contains("front") == front:
+			var w := _model.find_child(p, true, false) as Node3D
+			return Vector2((_model.transform * w.position).z, (_model.transform * w.position).y)
+	return Vector2.ZERO
 
 
 ## Jeeps und Pickups: Anbauteile je nach Seltenheit. Gewöhnlich bleibt schlicht, legendär bekommt
@@ -1496,7 +1563,7 @@ func _physics_process(delta: float) -> void:
 	apply_central_force(drag)
 
 	# --- Abtrieb: mehr Halt bei hohem Tempo ---
-	apply_central_force(-global_basis.y * speed * speed * 1.2 * _ms)
+	apply_central_force(-global_basis.y * speed * speed * downforce * _ms)
 
 	# --- Stabilitätshilfe: sanft gegen Dreher, außer mit Handbremse ---
 	# Nur mit beiden Achsen am Boden: Das Setzen der Drehung verwirft auch das Kippen aus diesem Schritt,

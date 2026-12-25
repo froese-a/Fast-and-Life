@@ -42,10 +42,11 @@ func _process(d: float) -> bool:
 			_check(main.missions.givers.is_empty(), "Auftraggeber da")
 			var kinds: Array = main.markers.map(func(m): return m.kind)
 			kinds.sort()
-			_check(kinds == ["garage", "halfpipe", "home", "loop"], "Orte auf der Karte: %s" % [kinds])
+			_check(kinds == ["bank", "garage", "halfpipe", "home", "loop"], "Orte auf der Karte: %s" % [kinds])
 			var pillars: Array = main._beacons.filter(func(bc): return bc.node != null).map(func(bc): return bc.b.kind)
 			pillars.sort()
-			_check(pillars == ["garage", "home"], "Lichtsäulen: %s" % [pillars])
+			_check(pillars == ["bank", "garage", "home"], "Lichtsäulen: %s" % [pillars])
+			_check(main.nitros.bottles.size() == OnlineMap.NITRO_SPOTS.size(), "Nitro-Flaschen: %d" % main.nitros.bottles.size())
 			_check(not main.start_menu._car_label.text.contains("Online") and main.start_menu._car_label.text.contains("Anlauf"), "falscher Hinweis im Startmenü")
 		90:
 			_check(paused, "Startmenü hält das Spiel nicht an")
@@ -64,6 +65,15 @@ func _process(d: float) -> bool:
 			_check(main._zone == "garage", "Turbo Garage nicht erreichbar (%s)" % main._zone)
 			main._open_garage()
 			main._close_garage()
+			_at("bank")
+		162:
+			_check(main._zone == "bank", "Bank nicht erreichbar (%s)" % main._zone)
+			main.save.money = 100
+			main.save.savings = 5000.0
+			main._open_bank()
+			main.bank_ui._bank(-1000)
+			_check(main.save.money == 1100 and int(main.save.savings) == 4000, "Abheben klappt nicht")
+			main._close_bank()
 			main._open_map()
 		165:
 			main._close_map()

@@ -54,6 +54,8 @@ var mine_edge := -1
 var site_lines: Array = []
 ## Rampen zum Springen: {pos, dir}
 var ramps: Array = []
+## Feste Plätze für Nitro-Flaschen im Stunt-Park (siehe Nitros)
+var nitro_spots: Array[Vector3] = []
 
 ## Ort des Autohändlers (Parkplatz)
 var dealer_pos := Vector3.ZERO
@@ -1550,20 +1552,29 @@ func _build_dealer(cl: Dictionary) -> void:
 	_occupy(c, Vector2(half, half), rot)
 
 
-## Stunt-Park in der Wüste am Zubringer zur Rennstrecke: viel Anlauf und Auslauf,
-## die Rampen liegen auf eigenen Bahnen mit 34 m Abstand
-const STUNT_C := Vector2(-56, -318)
-const STUNT_HALF := Vector2(134, 78)
+## Stunt-Park in der Wüste am Zubringer zur Rennstrecke: viel Anlauf und Auslauf, jede Bahn ist
+## mindestens 22 m von der nächsten weg. Auf der anderen Seite des Zubringers liegt die Halfpipe.
+## Alle Stellen hier sind Koordinaten im Park: längs (nach Osten) und quer (nach Süden) ab STUNT_C.
+const STUNT_C := Vector2(-87, -308)
+const STUNT_HALF := Vector2(164, 91)
 const STUNT_ROT := 0.087      # parallel zum Zubringer
 ## Bahnen: Beginn der Rampe (längs, quer), Richtung, Länge, Breite, Höhe. Die erste ist die größte.
 const STUNT_RAMPS := [
-	[Vector2(-50, 0), 1.0, 16.0, 8.0, 4.2],
-	[Vector2(60, -34), -1.0, 12.0, 6.0, 3.2],
-	[Vector2(60, 34), -1.0, 10.0, 5.0, 2.5],
-	[Vector2(-85, -66), 1.0, 7.0, 4.0, 1.4],
-	[Vector2(35, -66), 1.0, 9.0, 5.0, 2.0],
-	[Vector2(95, 66), -1.0, 7.0, 4.0, 1.4],
-	[Vector2(-25, 66), -1.0, 9.0, 5.0, 2.0],
+	[Vector2(-20, -23), 1.0, 16.0, 8.0, 4.2],
+	[Vector2(90, -53), -1.0, 12.0, 6.0, 3.2],
+	[Vector2(90, 5), -1.0, 10.0, 5.0, 2.5],
+	[Vector2(-55, -81), 1.0, 7.0, 4.0, 1.4],
+	[Vector2(65, -81), 1.0, 9.0, 5.0, 2.0],
+	[Vector2(125, 29), -1.0, 7.0, 4.0, 1.4],
+	[Vector2(5, 29), -1.0, 9.0, 5.0, 2.0],
+]
+const STUNT_LOOP := Vector2(30, 51)
+const STUNT_KICK := Vector2(70, 79)           # Salto-Rampe, Absprung nach Westen
+const STUNT_PIPE := Vector2(246, -15)         # Mitte der Halfpipe, die Rinne läuft quer
+const STUNT_PIPE_HALF := Vector2(HalfPipe.SIDE + 1.0, HalfPipe.HALF_LEN + 28.0)     # asphaltierte Fläche
+const STUNT_NITROS := [
+	Vector2(-90, -23), Vector2(130, -53), Vector2(-120, -81), Vector2(135, 5), Vector2(-60, 45.5),
+	Vector2(100, 56.5), Vector2(125, 79), Vector2(246, -45), Vector2(246, 15),
 ]
 
 
@@ -1572,23 +1583,80 @@ func _build_stunt_park() -> void:
 	var rot := STUNT_ROT
 	var half := STUNT_HALF
 	var orange := Color(1.0, 0.55, 0.15)
+	var white := Color(0.9, 0.9, 0.86)
+	var asphalt := Color(0.33, 0.31, 0.3)
+	var pipe_c := _stunt_at(STUNT_PIPE)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_orect(st, c, rot, -half, half, 0.03, Color(0.33, 0.31, 0.3))
+	_orect(st, c, rot, -half, half, 0.03, asphalt)
+	_orect(st, pipe_c, rot, -STUNT_PIPE_HALF, STUNT_PIPE_HALF, 0.03, asphalt)
 	# Orange Linien zwischen den Bahnen
-	for z: float in [-50.0, -17.0, 17.0, 50.0]:
+	for z: float in [-67.0, -38.0, -9.0, 17.0, 37.0, 67.0]:
 		_orect(st, c, rot, Vector2(-half.x + 6, z - 0.3), Vector2(half.x - 6, z + 0.3), 0.05, orange)
 	_add_flat_mesh(st, 0.85)
 	for r: Array in STUNT_RAMPS:
 		_ramp(_xf(c, rot, r[0]), _basis(rot) * Vector3(r[1], 0, 0), r[2], r[3], r[4])
 	_occupy(c, half, rot)
+	_occupy(pipe_c, STUNT_PIPE_HALF, rot)
 	buildings.append({"name": "Stunt-Park", "kind": "stunt", "color": orange, "model": "",
 		"rect": Rect2(c - half, half * 2.0), "rot": rot})
+	# Looping, Salto-Rampe und Halfpipe wie auf der Karte Stuntpark, gebaut in Koordinaten des Parks
+	var park := Node3D.new()
+	park.name = "StuntPark"
+	park.transform = Transform3D(_basis(rot), Vector3(c.x, 0, c.y))
+	add_child(park)
+	var sb := SiteBuilder.new()
+	var l := LoopTrack.new()
+	l.name = "Looping"
+	l.position = Vector3(STUNT_LOOP.x, 0, STUNT_LOOP.y)
+	park.add_child(l)
+	for dir in [1.0, -1.0]:
+		var x: float = STUNT_LOOP.x - dir * (LoopTrack.R + 12.0)
+		while absf(x) < half.x - 6.0:
+			sb.arrow(x, STUNT_LOOP.y - dir * LoopTrack.SHIFT * 0.5, dir, white)
+			x -= dir * 30.0
+	HalfPipe.kicker(sb, Vector3(STUNT_KICK.x, 0, STUNT_KICK.y), -1.0)
+	for x: float in [90.0, 120.0, 150.0]:
+		sb.arrow(x, STUNT_KICK.y, -1.0, white)
+	sb.commit(park)
+	var pipe := HalfPipe.new()
+	pipe.name = "Halfpipe"
+	pipe.position = Vector3(STUNT_PIPE.x, 0, STUNT_PIPE.y)
+	pipe.rotation.y = PI / 2.0
+	park.add_child(pipe)
+	# Linien für die Karten
+	var to_map := Transform2D(rot, c)
+	var ring := PackedVector2Array([STUNT_LOOP + Vector2(-60, -LoopTrack.SHIFT * 0.5)])
+	for k in 25:
+		ring.append(STUNT_LOOP + Vector2.from_angle(-PI / 2.0 + TAU * k / 24.0) * 9.0)
+	ring.append(STUNT_LOOP + Vector2(60, LoopTrack.SHIFT * 0.5))
+	site_lines.append(to_map * ring)
+	site_lines.append(to_map * PackedVector2Array([STUNT_KICK, STUNT_KICK - Vector2(HalfPipe.KICK_LEN, 0)]))
+	for line in HalfPipe.map_lines():
+		site_lines.append(Transform2D(rot + PI / 2.0, pipe_c) * line)
+	_stunt_place("Looping", "loop", Color(0.2, 0.85, 1.0), Rect2(_stunt_at(STUNT_LOOP) - Vector2(LoopTrack.R, 12.0), Vector2(LoopTrack.R, 12.0) * 2.0),
+		_stunt_at(STUNT_LOOP + Vector2(-50, -14)), rot)
+	_stunt_place("Halfpipe", "halfpipe", HalfPipe.PINK, Rect2(pipe_c - STUNT_PIPE_HALF, STUNT_PIPE_HALF * 2.0),
+		_stunt_at(STUNT_PIPE + Vector2(-18, HalfPipe.HALF_LEN + 12.0)), rot)
+	for v: Vector2 in STUNT_NITROS:
+		var q := _stunt_at(v)
+		nitro_spots.append(Vector3(q.x, 0, q.y))
+
+
+## Stelle im Stunt-Park (längs, quer) als Ort in der Welt (x, z)
+static func _stunt_at(v: Vector2) -> Vector2:
+	return STUNT_C + v.rotated(STUNT_ROT)
+
+
+## Ort mit Banner und Punkt auf den Karten (Lichtsäule nur mit Aktion: main.BEACON_KINDS)
+func _stunt_place(title: String, kind: String, col: Color, rect: Rect2, spot: Vector2, rot := 0.0) -> void:
+	buildings.append({"name": title, "kind": kind, "color": col, "model": "", "rect": rect, "rot": rot, "spot": spot})
 
 
 func in_stunt_park(v: Vector2) -> bool:
-	var l := (v - STUNT_C).rotated(-STUNT_ROT).abs()
-	return l.x <= STUNT_HALF.x and l.y <= STUNT_HALF.y
+	var l := (v - STUNT_C).rotated(-STUNT_ROT)
+	var p := (l - STUNT_PIPE).abs()
+	return (absf(l.x) <= STUNT_HALF.x and absf(l.y) <= STUNT_HALF.y) or (p.x <= STUNT_PIPE_HALF.x and p.y <= STUNT_PIPE_HALF.y)
 
 
 ## Fläche von 28 x 28 m an der Straßenseite eines Blocks (gleich belegt, gebaut wird später)

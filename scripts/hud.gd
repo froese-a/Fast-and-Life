@@ -55,6 +55,7 @@ var _limit_label: Label
 var _stvo_label: Label
 var _wanted: Control
 var _thrust_gauge: Control
+var thrust_lever: ThrottleLever  ## Schubhebel rechts, nur beim Fliegen
 const BANNER_W := 340.0
 const BANNER_HIDDEN := 20.0
 var _banner_img: TextureRect
@@ -117,6 +118,12 @@ func _process(delta: float) -> void:
 		_gear.text = "%d m" % roundi(boat.altitude)
 		_gear.modulate = Color(0.6, 0.9, 1.0)
 		_thrust_gauge.queue_redraw()
+		# Angefasst gibt der Hebel den Schub vor, sonst zeigt er ihn (Tasten, Controller, Einsteigen)
+		if thrust_lever.is_held():
+			boat.lever = thrust_lever.value
+		else:
+			thrust_lever.value = boat.lever
+		thrust_lever.min_mark = boat.min_lever()
 	elif boat != null:
 		_speed.text = "%d" % roundi(absf(boat.speed_kmh))
 		_gear.text = "R" if boat.reverse_mode else "B"
@@ -629,11 +636,11 @@ Bremse:  S / Pfeil runter  (Touch: linkes, breites Pedal)
    Gedrückt halten: erst bremsen, im Stand fährt es rückwärts
 Lenken:  A / D  oder Pfeile
 Handbremse (Drift):  Shift  (Touch: (P)-Symbol)
-Nitro zünden:  Leertaste  (Touch: blaues Flaschen-Symbol), Flaschen liegen in der Stadt
+Nitro zünden:  Leertaste  (Touch: blaues Flaschen-Symbol), Flaschen liegen in der Stadt und im Stuntpark
 Tür (aus-/einsteigen, Autos klauen):  G  (Touch: Tür-Symbol neben der Handbremse)
 Zu Fuß: W/S laufen, A/D drehen, Leertaste oder Shift = rennen
-Flugzeug und Hubschrauber: Pfeil hoch = losfliegen und steigen,
-   Pfeil runter = sinken und landen, links/rechts = Kurve  (Touch: Steuerknüppel)
+Flugzeug und Hubschrauber: Pfeil hoch/runter = Schub  (Touch: Schubhebel rechts),
+   W = steigen, S = sinken, A/D = Kurve  (Touch: Joystick links)
 Blinker:  Q / E,  Warnblinker:  X
 Licht:  L,  Kamera:  C (Wischen oder Maus ziehen dreht sie),  Reset:  R\nStVO-Modus an/aus:  V  (Tempolimits, Ampeln, Blinker, Punkte)
 Betreten usw. (Symbol am Ortsfenster):  Enter,  Karte:  M oder Minikarte antippen
@@ -773,6 +780,9 @@ func _build_touch() -> void:
 	joystick = Joystick.new()
 	joystick.visible = false
 	add_child(joystick)
+	thrust_lever = ThrottleLever.new()
+	thrust_lever.visible = false
+	add_child(thrust_lever)
 	var glass := Color(1, 1, 1, 0.16)
 	_pause_btn = Button.new()
 	_pause_btn.text = "II"
@@ -858,7 +868,8 @@ func _layout_touch() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var m := 24.0
 	wheel.position = Vector2(m, s.y - 230 - m)
-	joystick.position = Vector2(s.x - 230 - m if _flying else m, s.y - 230 - m)
+	joystick.position = Vector2(m, s.y - 230 - m)
+	thrust_lever.position = Vector2(s.x - thrust_lever.size.x - m, s.y - thrust_lever.size.y - m)
 	apply_steer_mode()
 	_touch_buttons["left"].position = Vector2(m, s.y - 130 - m)
 	_touch_buttons["right"].position = Vector2(m + 150, s.y - 130 - m)
@@ -895,6 +906,7 @@ func apply_steer_mode() -> void:
 		_touch_buttons["left"].visible = false
 		_touch_buttons["right"].visible = false
 	joystick.visible = (_on_foot or _flying) and _show_touch and not _passenger
+	thrust_lever.visible = _flying and _show_touch
 
 
 func _layout_minimap() -> void:
@@ -924,7 +936,7 @@ func _place_gear(flying: bool) -> void:
 	_gear.offset_bottom = -72 if flying else -47
 
 
-## Im Flugzeug: Steuerknüppel rechts statt der Pedale, den Schub regelt das Flugzeug selbst.
+## Im Flugzeug: links der Joystick, rechts der Schubhebel statt der Pedale.
 ## Unter dem Tempo steht die Höhe, daneben der Schub.
 func set_flying(on: bool) -> void:
 	_flying = on
@@ -994,12 +1006,12 @@ func _draw_stamina() -> void:
 	_stamina_bar.draw_rect(Rect2(2, 2, (w - 4) * clampf(stamina, 0.0, 1.0), 8), col)
 
 
-## Im Flugzeug: Schub (Hubschrauber: Steigen) als Balken neben dem Tacho
+## Im Flugzeug: Schub als Balken neben dem Tacho
 func _draw_thrust() -> void:
 	if not boat is Aircraft:
 		return
 	var font := ThemeDB.fallback_font
-	var cap := "STEIG" if boat.is_heli() else "SCHUB"
+	var cap := "SCHUB"
 	_thrust_gauge.draw_string_outline(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
 	_thrust_gauge.draw_string(font, Vector2(-6, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
 	var bar := Rect2(50, 8, 76, 14)

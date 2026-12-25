@@ -227,7 +227,7 @@ func _map() -> void:
 	_check(main.city is OnlineMap and main.traffic.cars.is_empty() and main.pedestrians.people.is_empty() and main.crime.parked.is_empty(), "Verkehr oder Fußgänger da")
 	_check(main.missions.givers.is_empty(), "Auftraggeber da")
 	var kinds: Array = main.markers.map(func(m): return m.kind)
-	for k in {"rennbahn": ["race", "home", "garage", "bank"], "stunt": ["home", "garage"], "stadt": ["home", "garage", "dealer", "clothes", "bank", "casino"]}[Gfx.online]:
+	for k in {"rennbahn": ["race", "home", "garage", "bank"], "stunt": ["home", "garage", "bank"], "stadt": ["home", "garage", "dealer", "clothes", "bank", "casino"]}[Gfx.online]:
 		_check(kinds.has(k), "fehlt auf der Karte: " + k)
 	var spots: Array = range(8).map(func(k): return main.city.spawn_pose(k).pos)
 	for a in 8:

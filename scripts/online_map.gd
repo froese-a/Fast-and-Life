@@ -51,18 +51,14 @@ const LOOP_X := 60.0
 const LOOP_Z := LANE_Z0 + 8 * LANE_GAP
 ## Halfpipe neben den Bahnen: Rinne in x-Richtung, an den Enden offen
 const PIPE_Z := 305.0
-const PIPE_HALF_LEN := 60.0
-const PIPE_FLOOR := 12.0        ## halbe Breite des flachen Bodens
-const PIPE_R := 14.0            ## Radius der Wände
-const PIPE_LIP := 0.96          ## Winkel an der Kante (rad, 55 Grad)
-const PIPE_DECK := 13.0         ## Plattform oben
-const PIPE_SLOPE := 23.0        ## Schräge hinter der Plattform bis zum Boden
-const PIPE_SIDE := PIPE_FLOOR + 11.47 + PIPE_DECK + PIPE_SLOPE   ## halbe Breite von allem
-## Gebogene Salto-Rampen an beiden Enden der Rinne: Abstand von der Mitte, Radius, Winkel, Breite
-const KICK_X := 92.0
-const KICK_R := 40.0
-const KICK_LIP := 0.5
-const KICK_W := 11.0
+const KICK_X := 92.0            ## gebogene Salto-Rampen an beiden Enden der Rinne: Abstand von der Mitte
+## Nitro-Flaschen (x, z): auf den Anläufen, vor dem Looping und in der Halfpipe
+const NITRO_SPOTS := [
+	Vector2(-170, LANE_Z0), Vector2(110, LANE_Z0 + LANE_GAP), Vector2(-130, LANE_Z0 + LANE_GAP * 2), Vector2(150, LANE_Z0 + LANE_GAP * 3),
+	Vector2(-190, LANE_Z0 + LANE_GAP * 4), Vector2(150, LANE_Z0 + LANE_GAP * 5), Vector2(-150, LANE_Z0 + LANE_GAP * 6), Vector2(100, LANE_Z0 + LANE_GAP * 7),
+	Vector2(-50, LOOP_Z - LoopTrack.SHIFT * 0.5), Vector2(170, LOOP_Z + LoopTrack.SHIFT * 0.5),
+	Vector2(-40, PIPE_Z), Vector2(40, PIPE_Z), Vector2(-160, PIPE_Z), Vector2(160, PIPE_Z),
+]
 
 
 func _ready() -> void:
@@ -123,7 +119,7 @@ func nearest_road_pose(p: Vector3) -> Dictionary:
 		"stunt":
 			if p.z > LOOP_Z + LANE_GAP * 0.75:
 				# Bei der Halfpipe: unten in die Rinne, zur Mitte schauend
-				var h := Vector3(clampf(p.x, -PIPE_HALF_LEN, PIPE_HALF_LEN), 0, PIPE_Z)
+				var h := Vector3(clampf(p.x, -HalfPipe.HALF_LEN, HalfPipe.HALF_LEN), 0, PIPE_Z)
 				return {"pos": h, "dir": Vector3.RIGHT if h.x < 0.0 else Vector3.LEFT, "d": here.distance_to(h)}
 			# Zwischen zwei Bahnen steht nie eine Rampe
 			var k := clampi(roundi((p.z - LANE_Z0) / LANE_GAP + 0.5), 0, JUMPS.size() + 1)
@@ -234,18 +230,18 @@ func _build_stunt_site() -> void:
 		_ring(Vector3(j[0] + j[1] * (j[2] + r[1]), r[2], LANE_Z0 + r[0] * LANE_GAP), 7.5, NEON[r[0] % NEON.size()])
 	_build_box(sb, "Deine Garage", "home", -70.0, Color(1.0, 0.8, 0.3), STUNT_FRONT)
 	_build_box(sb, "Turbo Garage (Tuning)", "garage", 70.0, Color(1.0, 0.45, 0.2), STUNT_FRONT)
+	_build_bank(sb, 0.0, STUNT_FRONT)
 	_build_loop(sb, white)
 	_build_halfpipe(sb, white)
+	for v: Vector2 in NITRO_SPOTS:
+		nitro_spots.append(Vector3(v.x, 0, v.y))
 	sb.commit(self)
 
 
 ## Pfeile auf dem Anlauf zeigen, von wo man kommt
 func _arrows(sb: SiteBuilder, x: float, z: float, dir: float, col: Color) -> void:
 	while absf(x) < 285.0:
-		for s in [-1.0, 1.0]:
-			var tip := Vector3(x + dir * 5.0, 0.05, z)
-			var back := Vector3(x, 0.05, z + s * 3.2)
-			sb._quad(sb._floor, tip, back, back - Vector3(dir * 1.8, 0, 0), tip - Vector3(dir * 1.8, 0, 0), Vector3.UP, col)
+		sb.arrow(x, z, dir, col)
 		x -= dir * 30.0
 
 
@@ -269,81 +265,22 @@ func _build_loop(sb: SiteBuilder, white: Color) -> void:
 		Vector2(LOOP_X - 50.0, z0 - 9.0))
 
 
-## Halfpipe: runde Wände, oben Plattformen, außen Schrägen zum Hochfahren und Landen.
-## An beiden Enden der Rinne steht eine gebogene Rampe für Saltos.
+## Halfpipe, an beiden Enden der Rinne steht eine gebogene Rampe für Saltos
 func _build_halfpipe(sb: SiteBuilder, white: Color) -> void:
-	var pink := Color(0.95, 0.12, 0.5)
+	var pipe := HalfPipe.new()
+	pipe.name = "Halfpipe"
+	pipe.position = Vector3(0, 0, PIPE_Z)
+	add_child(pipe)
+	for line in HalfPipe.map_lines():
+		site_lines.append(Transform2D(0.0, Vector2(0, PIPE_Z)) * line)
 	for s in [1.0, -1.0]:
-		var pts: Array[Vector2] = _curve(PIPE_R, PIPE_LIP, 14)
-		var lip: Vector2 = pts[-1]
-		pts.append(lip + Vector2(PIPE_DECK, 0))
-		pts.append(Vector2(lip.x + PIPE_DECK + PIPE_SLOPE, 0))
-		var xf := Transform3D(Basis(Vector3(0, 0, s), Vector3.UP, Vector3(-s, 0, 0)), Vector3(0, 0, PIPE_Z + s * PIPE_FLOOR))
-		_profile(sb, xf, pts, PIPE_HALF_LEN, pink)
-		# Leuchtende Kante, an ihr sieht man den Absprung
-		sb.box(xf * Vector3(lip.x + 0.25, lip.y - 0.02, 0), Vector3(PIPE_HALF_LEN * 2.0, 0.06, 0.3), pink, false, 0.0, "light")
-		for e: float in [PIPE_FLOOR, PIPE_FLOOR + lip.x, PIPE_FLOOR + lip.x + PIPE_DECK, PIPE_SIDE]:
-			site_lines.append(PackedVector2Array([Vector2(-PIPE_HALF_LEN, PIPE_Z + s * e), Vector2(PIPE_HALF_LEN, PIPE_Z + s * e)]))
-		# Salto-Rampe am Ende der Rinne
-		var kick: Array[Vector2] = _curve(KICK_R, KICK_LIP, 10)
-		var run: float = kick[-1].x
-		kick.append(Vector2(run + 0.05, 0))
-		var kf := Transform3D(Basis(Vector3(s, 0, 0), Vector3.UP, Vector3(0, 0, s)), Vector3(s * KICK_X, 0, PIPE_Z))
-		_profile(sb, kf, kick, KICK_W * 0.5, pink)
-		site_lines.append(PackedVector2Array([Vector2(s * KICK_X, PIPE_Z), Vector2(s * (KICK_X + run), PIPE_Z)]))
-		_pipe_arrows(sb, s, white)
+		HalfPipe.kicker(sb, Vector3(s * KICK_X, 0, PIPE_Z), s)
+		site_lines.append(PackedVector2Array([Vector2(s * KICK_X, PIPE_Z), Vector2(s * (KICK_X + HalfPipe.KICK_LEN), PIPE_Z)]))
+		for x: float in [20.0, 45.0, 70.0]:
+			sb.arrow(s * x, PIPE_Z, s, white)
 	_add_node(Vector3(0, 0, PIPE_Z))
-	_stunt_place("Halfpipe", "halfpipe", pink, Rect2(-PIPE_HALF_LEN, PIPE_Z - PIPE_SIDE, PIPE_HALF_LEN * 2.0, PIPE_SIDE * 2.0),
-		Vector2(-PIPE_HALF_LEN - 12.0, PIPE_Z - 18.0))
-
-
-## Pfeile in der Rinne zur Salto-Rampe an ihrem Ende
-func _pipe_arrows(sb: SiteBuilder, dir: float, col: Color) -> void:
-	for x: float in [20.0, 45.0, 70.0]:
-		for s in [-1.0, 1.0]:
-			var tip := Vector3(dir * (x + 5.0), 0.05, PIPE_Z)
-			var back := Vector3(dir * x, 0.05, PIPE_Z + s * 3.2)
-			sb._quad(sb._floor, tip, back, back - Vector3(dir * 1.8, 0, 0), tip - Vector3(dir * 1.8, 0, 0), Vector3.UP, col)
-
-
-## Ort mit Banner und Punkt auf den Karten (Lichtsäule nur mit Aktion: main.BEACON_KINDS)
-func _stunt_place(title: String, kind: String, col: Color, rect: Rect2, spot: Vector2) -> void:
-	buildings.append({"name": title, "kind": kind, "color": col, "model": "", "rect": rect, "rot": 0.0, "spot": spot})
-
-
-## Kreisbogen vom Boden aus: Punkte (Weite, Höhe)
-static func _curve(r: float, lip: float, n: int) -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	for k in n + 1:
-		var a := lip * k / n
-		out.append(Vector2(sin(a) * r, (1.0 - cos(a)) * r))
-	return out
-
-
-## Körper mit dem Querschnitt pts (Weite, Höhe), nach beiden Seiten half breit (lokal z), mit Kollision
-func _profile(sb: SiteBuilder, xf: Transform3D, pts: Array[Vector2], half: float, col: Color) -> void:
-	var grey := Color(0.3, 0.3, 0.35)
-	var side := Color(0.2, 0.14, 0.26)
-	for k in pts.size() - 1:
-		var a := pts[k]
-		var b := pts[k + 1]
-		var n := (xf.basis * Vector3(a.y - b.y, b.x - a.x, 0)).normalized()
-		sb._quad(sb._solid, xf * Vector3(a.x, a.y, -half), xf * Vector3(b.x, b.y, -half), xf * Vector3(b.x, b.y, half), xf * Vector3(a.x, a.y, half), n,
-			grey if k % 2 == 0 else grey.lerp(col, 0.45))
-		for s in [-1.0, 1.0]:
-			sb._quad(sb._solid, xf * Vector3(a.x, 0, s * half), xf * Vector3(b.x, 0, s * half), xf * Vector3(b.x, b.y, s * half), xf * Vector3(a.x, a.y, s * half),
-				xf.basis * Vector3(0, 0, s), side)
-		if b.x - a.x < 0.1:
-			continue
-		var shape := ConvexPolygonShape3D.new()
-		var hull := PackedVector3Array()
-		for z: float in [-half, half]:
-			for q: Vector2 in [a, b, Vector2(a.x, -0.6), Vector2(b.x, -0.6)]:
-				hull.append(xf * Vector3(q.x, q.y, z))
-		shape.points = hull
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		_body.add_child(cs)
+	_stunt_place("Halfpipe", "halfpipe", HalfPipe.PINK, Rect2(-HalfPipe.HALF_LEN, PIPE_Z - HalfPipe.SIDE, HalfPipe.HALF_LEN * 2.0, HalfPipe.SIDE * 2.0),
+		Vector2(-HalfPipe.HALF_LEN - 12.0, PIPE_Z - 18.0))
 
 
 ## Neonring quer zur Bahn, ohne Kollision

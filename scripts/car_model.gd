@@ -36,10 +36,12 @@ static func real_material(scene: Node, mat_name: String) -> StandardMaterial3D:
 
 
 ## Lackfarbe auf das realistische Modell (mit Schmutz und Beulen wie beim alten Lack)
-static func real_paint(scene: Node, col: Color) -> ShaderMaterial:
+## race: Rennstreifen und Startnummer dazu
+static func real_paint(scene: Node, col: Color, race := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = REAL_PAINT_SHADER
 	m.set_shader_parameter("paint", col)
+	m.set_shader_parameter("race", race)
 	var found := false
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		for si in mi.mesh.get_surface_count():

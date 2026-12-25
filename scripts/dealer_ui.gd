@@ -175,7 +175,7 @@ func refresh() -> void:
 		b.pressed.connect(func(): _select(id))
 		var thumb := TextureRect.new()
 		thumb.texture = _previews.get_preview(CarModel.car_path(m.mesh, false), 2.1, m.color, m.get("pickup", {}),
-			float(m.monster.tire) if m.has("monster") else 1.0)
+			float(m.monster.tire) if m.has("monster") else 1.0, m.has("racer"))
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE

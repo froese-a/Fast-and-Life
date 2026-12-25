@@ -1,6 +1,7 @@
 class_name Nitros
 extends Node3D
-## Nitro-Flaschen zum Einsammeln: verstreut auf den Straßen der Stadt.
+## Nitro-Flaschen zum Einsammeln: verstreut auf den Straßen der Stadt, dazu feste Plätze im Stuntpark
+## (City.nitro_spots). Dort kommt eine Flasche immer an derselben Stelle wieder.
 ## Auf der Rennstrecke liegen keine, gesammelte Flaschen darf man im Rennen aber zünden.
 ## Wer mit dem Auto oder Motorrad darüberfährt, hat eine Flasche mehr im Vorrat (höchstens MAX).
 ## Gezündet wird mit der Leertaste (siehe Car.use_nitro).
@@ -21,7 +22,7 @@ var city: City
 var track: Track
 var player: Node3D
 var count := 0                    ## Flaschen im Vorrat (vom Spiel gesetzt)
-## Je Flasche {node, pos, wait (Sekunden bis zum Wiederkommen, 0 = liegt da)}
+## Je Flasche {node, pos, wait (Sekunden bis zum Wiederkommen, 0 = liegt da), fixed (fester Platz)}
 var bottles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _spin := 0.0
@@ -43,13 +44,15 @@ func setup(c: City, t: Track) -> void:
 	_build_parts()
 	for i in city_count():
 		_add(_city_spot())
+	for p in city.nitro_spots:
+		_add(p, true)
 
 
-func _add(pos: Vector3) -> void:
+func _add(pos: Vector3, fixed := false) -> void:
 	var n := _make_bottle()
 	add_child(n)
 	n.position = pos
-	bottles.append({"node": n, "pos": pos, "wait": 0.0})
+	bottles.append({"node": n, "pos": pos, "wait": 0.0, "fixed": fixed})
 
 
 ## Freie Stelle auf einer Fahrspur, nicht zu nah an anderen Flaschen oder am Spieler
@@ -82,7 +85,8 @@ func _process(delta: float) -> void:
 			b.wait -= delta
 			if b.wait <= 0.0:
 				b.wait = 0.0
-				b.pos = _city_spot()
+				if not b.fixed:
+					b.pos = _city_spot()
 				n.position = b.pos
 				n.visible = true
 			continue

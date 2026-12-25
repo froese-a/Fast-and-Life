@@ -1,6 +1,6 @@
 class_name Joystick
 extends Control
-## Virtueller Joystick (Finger oder Maus), beim Fliegen als Steuerknüppel gezeichnet. value.x: rechts = +1, value.y: nach oben = +1.
+## Virtueller Joystick (Finger oder Maus), beim Fliegen mit Richtungspfeilen gezeichnet. value.x: rechts = +1, value.y: nach oben = +1.
 
 var value := Vector2.ZERO
 var flight := false
@@ -73,7 +73,7 @@ func _draw() -> void:
 	draw_arc(c + _knob, 38.0, 0.0, TAU, 32, Color(1, 1, 1, 0.8), 2.0, true)
 
 
-## Steuerknüppel: Pfeile am Rand, Stange von der Mitte zum Griff mit rotem Knopf
+## Fliegen: Pfeile am Rand, Stange von der Mitte zum Griff mit rotem Knopf
 func _draw_stick(c: Vector2) -> void:
 	for k in 4:
 		var d := Vector2.UP.rotated(k * PI * 0.5)

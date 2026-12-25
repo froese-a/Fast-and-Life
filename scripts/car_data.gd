@@ -431,6 +431,19 @@ const MODELS := {
 		"color": Color(0.65, 0.95, 0.85), "spoiler": false,
 		"offroad": 0.0, "lift": 0.0, "kit": [],
 	},
+	"vortex_falcon": {
+		"mesh": "concept", "key": "", "dealer_only": true,
+		"brand": "Vortex", "name": "Falcon RS", "kind": "Rennwagen", "class": "S",
+		"price": 3000000, "ps": 1350, "rarity": 4, "drive": "Allrad", "seats": 2,
+		"info": "Echter Rennwagen mit messerscharfer Lenkung. Klebt in jeder Kurve und fährt auf der Rennstrecke allen davon.",
+		"engine": 16500.0, "top_kmh": 350.0, "mass": 1080.0,
+		"grip_front": 4.4, "grip_rear": 4.7, "brake": 38.0,
+		"size": Vector3(2.05, 0.42, 4.8), "cabin": Vector3(1.45, 0.4, 1.7), "cabin_z": -0.1,
+		"color": Color(0.95, 0.02, 0.03), "spoiler": true,
+		"offroad": 0.0, "lift": 0.0, "kit": ["race"],
+		# Rennwagen: Lenkeinschlag langsam und schnell (rad), Lenktempo (rad/s), Abtrieb, Höhe des Schwerpunkts (m)
+		"racer": {"steer_slow": 0.7, "steer_fast": 0.14, "steer_speed": 4.6, "downforce": 3.0, "center": 0.05},
+	},
 	"atlas_pritsche": {
 		"mesh": "real/van_1992", "key": "",
 		"brand": "Atlas", "name": "Pritsche", "kind": "Pritschenwagen", "class": "D",
@@ -810,7 +823,7 @@ const ORDER := ["pico", "kestrel_eco", "nova_flink", "pico_trekker", "ranger_hau
 	"mesa_trail", "atlas_expedition", "voltline_spark", "bulldog_v8", "kestrel_rally", "marlin_s", "aurora_nox",
 	"vortex_gt", "mesa_canyon", "grizzly_brute", "regent_royale", "marlin_rs", "vortex_turbo", "voltline_surge",
 	"grizzly_basalt", "regent_imperial", "vortex_apex", "vortex_baja", "grizzly_obsidian", "grizzly_goliath",
-	"halcyon_mirage", "halcyon_phantom", "grizzly_titan"]
+	"halcyon_mirage", "halcyon_phantom", "grizzly_titan", "vortex_falcon"]
 ## Motorräder im Autohändler. Sie fahren wie Autos (Klasse Car), nur auf zwei Rädern.
 const BIKES := ["b_rondo", "b_zip", "b_hopper", "b_dune", "b_street", "b_dirt", "b_drifter", "b_wasp", "b_cross450",
 	"b_nomad", "b_rogue", "b_blade", "b_cross500", "b_stiletto", "b_comet", "b_phoenix", "b_blitz", "b_aether"]
@@ -842,7 +855,7 @@ static func random_parked(rng: RandomNumberGenerator) -> String:
 		return bikes[rng.randi() % bikes.size()]
 	var weights := [50.0, 25.0, 14.0, 6.0, 1.5]
 	var total := 0.0
-	var pool := ORDER.filter(func(id): return not is_monster(id))
+	var pool := ORDER.filter(func(id): return not is_monster(id) and not get_model(id).get("dealer_only", false))
 	for id in pool:
 		total += weights[get_model(id).rarity]
 	var r := rng.randf() * total

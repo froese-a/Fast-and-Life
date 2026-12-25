@@ -1,7 +1,7 @@
 extends SceneTree
 ## Test für Autohaus, Geländewagen und Federung (ohne Bildschirm):
 ##   godot --headless --fixed-fps 60 -s tests/vehicles_test.gd
-## Prüft: 47 Autos, höhere Seltenheit = teurer und stärker, jedes mit eigener Farbe, Geländewagen kommen im Sand besser voran
+## Prüft: 48 Autos, höhere Seltenheit = teurer und stärker, jedes mit eigener Farbe, Geländewagen kommen im Sand besser voran
 ## als Straßenautos, Federung hebt oder senkt das Auto.
 
 class Sand:
@@ -44,8 +44,8 @@ func _initialize() -> void:
 
 func _check_data() -> void:
 	var order: Array = CarData.ORDER
-	if order.size() != 47:
-		fails.append("Autohaus hat %d statt 47 Autos" % order.size())
+	if order.size() != 48:
+		fails.append("Autohaus hat %d statt 48 Autos" % order.size())
 	var seen := {}
 	for id in order:
 		if seen.has(id):

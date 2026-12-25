@@ -200,7 +200,7 @@
   var takte = 0;
   setInterval(function () {
     if (imSpiel && modus !== "konto" && ++takte % 10 === 0) pruefePflicht();
-    if (sperrFenster) { still(pruefeSperre()); return; }
+    if (haeltAn) { still(pruefeSperre()); return; }
     if (imSpiel) still(holeAuftraege().then(function () { return hochladen(); }));
   }, cfg && cfg.testTakt || HOCHLADEN_ALLE);
   document.addEventListener("visibilitychange", function () {
@@ -320,7 +320,7 @@
   // ------------------------------------------------------------ Vom Admin gesperrt
 
   var gestartet = false;           // das Spiel läuft
-  var sperrFenster = null;
+  var haeltAn = false;             // der Start wartet, bis die Sperre weg ist
 
   // Steht das Konto in gesperrt/<Nutzer-ID>? Ohne Netz gilt, was zuletzt bekannt war.
   async function istGesperrt() {
@@ -335,24 +335,22 @@
     }
   }
 
-  // Gesperrt: Ein laufendes Spiel speichert und lädt neu, vor dem Start bleibt das Fenster stehen.
-  // Das Versprechen endet dann nie. Ist die Sperre wieder weg, geht es von allein weiter.
+  // Gesperrt: Ein laufendes Spiel speichert und lädt neu, danach lädt es nie fertig (das Versprechen
+  // endet nicht). Absichtlich ohne Hinweis: Der Spieler soll den Grund nicht erkennen.
+  // Ist die Sperre wieder weg, geht es von allein weiter.
   async function pruefeSperre() {
     if (modus !== "konto") return;
     if (!await istGesperrt()) {
-      if (sperrFenster) location.reload();
+      if (haeltAn) location.reload();
       return;
     }
-    if (sperrFenster) return;
+    if (haeltAn) return;
     if (gestartet) {
       gesperrt = true;
       if (!abgehaengt) await hochladen().catch(function (e) { console.warn("Konto:", e.message); });
       location.reload();
     } else {
-      sperrFenster = fenster('<h2>Dein Konto ist gesperrt</h2><p>Der Admin hat dich gesperrt. Dein Spielstand bleibt erhalten. Sobald du entsperrt bist, geht es hier von allein weiter.</p>' +
-        '<div class="ende"><button class="knopf schreiben">Nachricht an den Admin</button><button class="knopf start">Zur Startseite</button></div>', "Dein Konto ist gesperrt");
-      sperrFenster.querySelector(".schreiben").onclick = schreibeAdmin;
-      sperrFenster.querySelector(".start").onclick = function () { location.href = basis || "./"; };
+      haeltAn = true;
     }
     await new Promise(function () {});
   }

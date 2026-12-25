@@ -442,7 +442,7 @@
           knopf("Ganzen Spielstand zurücksetzen", async function () {
             if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
           }, ".rot")]),
-        p.uid === k.uid ? null : el("h3", p.gesperrt ? "Gesperrt" : "Sperren"), p.uid === k.uid ? null : el("p", p.gesperrt ? p.name + " kann mit diesem Konto nicht spielen, auch nicht online." : "Wer gesperrt ist, kann mit dem Konto nicht mehr spielen, auch nicht online. Der Spielstand bleibt erhalten."),
+        p.uid === k.uid ? null : el("h3", p.gesperrt ? "Gesperrt" : "Sperren"), p.uid === k.uid ? null : el("p", p.gesperrt ? p.name + " kann mit diesem Konto nicht spielen, auch nicht online." : "Wer gesperrt ist, kann mit dem Konto nicht mehr spielen, auch nicht online. Das Spiel lädt dann einfach nicht fertig, einen Hinweis auf die Sperre gibt es nicht. Der Spielstand bleibt erhalten."),
         p.uid === k.uid ? null : el("div.reihe", "", {}, [knopf(p.gesperrt ? "Spieler entsperren" : "Spieler sperren", async function () {
           if (ohneSperren) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
           if (p.gesperrt) return tu(function () { return sperre(p, false); }, p.name + " kann wieder spielen.");

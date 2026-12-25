@@ -34,6 +34,7 @@ Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spi
 - **Downtown Las Vegas** (erfundene Version) nördlich der Rennstrecke: Straßenraster mit Hochhäusern, Neon, Kasino-Schriftzügen und Palmen. Eine Zubringerstraße verbindet Stadt und Rennstrecke.
 - **Verkehr und Ampeln:** KI-Autos, Taxis und Stretch-Limos fahren auf ihrer Spur, halten an roten Ampeln, biegen ab und halten Abstand.
 - **Rennen gegen Bots:** am grünen Ring vor der Ziellinie starten. 3 Runden gegen 5 Bots, vorher wählst du **1 bis 5 Sterne**. Die Gegner fahren verschiedene Autos passend zu den Sternen: 1 gewöhnlich, 2 ungewöhnlich, 3 selten, 4 episch, 5 legendär (ab 4 Sternen mit Tuning). Mehr Sterne heißt auch mehr Startgeld (50 bis 1.000 $) und mehr Preisgeld (1.500 bis 20.000 $ für den Sieg). Dein Auto wird automatisch in Fahrtrichtung auf den Startplatz gestellt. Mit der Pause-Taste (oder Esc) hältst du das Rennen an und kannst weiterfahren oder abbrechen (das Startgeld ist dann weg).
+- **Checkpoints im Rennen:** Neonstreifen liegen über die ganze Fahrspur, etwa alle 115 m, auch im Online-Rennen. Der nächste leuchtet pink, überfahrene kurz grün. Eine Runde zählt nur mit allen Checkpoints in der richtigen Reihenfolge. Wer einen verpasst, sieht ihn orange (auch auf der Minikarte) und fährt zurück oder setzt sich zurück, dann geht es am letzten richtigen Checkpoint weiter.
 - **Geld und Autokauf:** Startkapital 3.000 $ mit einem Pico Città (Kleinwagen). Im Autohaus „Sunset Motors“ (blauer Ring in der Stadt) gibt es 4 erfundene Autos bis zum Vortex Apex für 140.000 $. Neue Bestzeit auf der Strecke bringt 250 $.
 - **Minikarte** mit Strecke, Stadt, Zielen und deinem Auto. Der Spielstand wird im Browser gespeichert.
 
@@ -226,6 +227,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/event_course.gd` | Strecken und Sternzeiten der Events |
 | `scripts/events_ui.gd` | Fenster mit den Events und dem Ergebnis |
 | `scripts/race_pause.gd` | Pause im Rennen und im Event: weiterfahren oder abbrechen |
+| `scripts/race_gates.gd`, `scripts/race_gate.gdshader` | Checkpoints: Neonstreifen, Zählen der Runden, Zurücksetzen |
 | `scripts/race_ui.gd` | Auswahl der Sterne vor dem Rennen |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
@@ -274,6 +276,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/screenshots_events.gd` | macht Bilder der Events |
 | `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
 | `tests/race_explode_test.gd` | Test: Totalschaden mitten im Rennen, das Rennen geht mit dem neuen Auto weiter |
+| `tests/race_gates_test.gd` | Test: Checkpoints lassen sich nicht auslassen, Zurücksetzen bringt nie nach vorn |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
 | `tests/race_car_test.gd` | Test: Rennauto lenkt schärfer und fährt eine schnellere Runde als das Phantom |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |

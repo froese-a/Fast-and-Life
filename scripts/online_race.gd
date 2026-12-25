@@ -144,6 +144,8 @@ func _process(delta: float) -> void:
 				main.car.controls_enabled = not main.ui_blocked()
 				for s in field():
 					_runs[s] = _new_run(s)
+				main.race.gates.begin(_runs[online.my_slot])
+				main.race.gates.open(_runs[online.my_slot])
 		State.RUNNING, State.DONE:
 			_run(delta, -left)
 
@@ -180,8 +182,9 @@ func _run(delta: float, t: float) -> void:
 	for s in _runs.keys():
 		if not in_race(s) or drivers[s].z != 0.0:
 			continue
-		var home: bool = Race.count_laps(_runs[s], main.track, _pos(s))
-		if home and s == online.my_slot and state == State.RUNNING:
+		if s != online.my_slot:
+			Race.count_laps(_runs[s], main.track, _pos(s))
+		elif main.race.gates.advance(_runs[s], _pos(s)) and state == State.RUNNING:
 			drivers[s].z = floorf(online.now_ms())
 			online.link.ziel(drivers[s].z)
 			state = State.DONE
@@ -211,6 +214,7 @@ func _run(delta: float, t: float) -> void:
 
 func _reset() -> void:
 	state = State.IDLE
+	main.race.gates.close()
 	_runs.clear()
 	main.hud.set_race_text("")
 	if not main.ui_blocked():
@@ -238,4 +242,4 @@ func status_text() -> String:
 	var me := online.my_slot
 	if not _runs.has(me):
 		return ""
-	return "Runde %d/%d  ·  Platz %d/%d" % [clampi(_runs[me].lap, 1, Race.LAPS), Race.LAPS, place_of(me), _runs.size()]
+	return "Runde %d/%d  ·  Platz %d/%d\n%s" % [clampi(_runs[me].lap, 1, Race.LAPS), Race.LAPS, place_of(me), _runs.size(), main.race.gates.status_text(_runs[me])]

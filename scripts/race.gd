@@ -52,11 +52,18 @@ var player: Car:
 			car.controls_enabled = false
 var hud: Hud
 var world: Node3D
+var gates: RaceGates         ## Checkpoints, gelten hier und im Online-Rennen (nur auf Karten mit Rennstrecke)
 
 var racers: Array = []      # [{car, name, lap, offset, last_offset, done, finish_t, bot}]
 var _t := 0.0
 var _countdown_shown := 4
 var _finish_order: Array = []
+
+
+func _ready() -> void:
+	if Gfx.has_track:
+		gates = RaceGates.create(track)
+		add_child(gates)
 
 
 func is_active() -> bool:
@@ -128,6 +135,9 @@ func start(star_count := DEFAULT_STARS) -> void:
 		racers.append({"car": car, "name": name, "lap": 0, "offset": off, "last": off,
 			"done": false, "bot": bot, "progress": off - track.length})
 		racers[-1].lap = 0
+		if bot == null:
+			gates.begin(racers[-1])
+			gates.open(racers[-1])
 	player.controls_enabled = false
 	state = State.COUNTDOWN
 	_t = 0.0
@@ -149,6 +159,7 @@ func _cleanup() -> void:
 		if r.car != player and is_instance_valid(r.car):
 			r.car.queue_free()
 	racers.clear()
+	gates.close()
 	player.controls_enabled = true
 	state = State.IDLE
 	hud.set_race_text("")
@@ -187,7 +198,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _track_progress(r: Dictionary) -> void:
-	if r.done or not count_laps(r, track, r.car.global_position):
+	if r.done:
+		return
+	# Der Spieler muss über jeden Checkpoint, die Bots bleiben ohnehin auf der Strecke
+	var home: bool = count_laps(r, track, r.car.global_position) if r.bot else gates.advance(r, r.car.global_position)
+	if not home:
 		return
 	r.done = true
 	_finish_order.append(r)
@@ -250,7 +265,7 @@ func status_text() -> String:
 			me = k
 	var pl: Dictionary = list[me]
 	var lap := clampi(pl.lap, 1, LAPS)
-	return "%s  ·  Runde %d/%d  ·  Platz %d/%d" % [stars_text(stars), lap, LAPS, me + 1, list.size()]
+	return "%s  ·  Runde %d/%d  ·  Platz %d/%d\n%s" % [stars_text(stars), lap, LAPS, me + 1, list.size(), gates.status_text(pl)]
 
 
 ## Steuert ein Bot-Auto um die Strecke (Rennlinie = Straßenmitte mit Versatz).

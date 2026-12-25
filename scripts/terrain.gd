@@ -58,7 +58,8 @@ const FLAT := [
 	Rect2(-540, -620, 200, 120),
 	Rect2(-810, -405, 545, 195),       # Flughafen
 	Rect2(225, -430, 200, 250),        # Hafen
-	Rect2(-210, -430, 320, 230),       # Stunt-Park (City.STUNT_C)
+	Rect2(-265, -430, 375, 230),       # Stunt-Park (City.STUNT_C)
+	Rect2(90, -430, 150, 230),         # Halfpipe des Stunt-Parks (City.STUNT_PIPE)
 ]
 static var FLAT_TRACK: Rect2 = OnlineMap.FLAT[Gfx.read_site()] if Gfx.read_site() != "" else Rect2(-260, -230, 540, 490)   ## Karte nur mit Rennstrecke
 ## Kleine Karte: Hier beginnen die Hügel direkt hinter den letzten Häusern. City trägt dafür vor dem
@@ -70,6 +71,7 @@ static var _built_dist := PackedFloat32Array()   ## Abstand zum Gebauten pro Git
 const FLAT_AIRPORT := 5
 const FLAT_HARBOR := 6
 const FLAT_STUNT := 7
+const FLAT_PIPE := 8
 ## Stege, Kai und Schiffe im Wasser (x, z), vom Hafen eingetragen: Boote prallen daran ab
 static var PIERS: Array[Rect2] = []
 ## Bergwerk: Mitte des Plateaus und der Grube
@@ -280,7 +282,7 @@ static func is_site(x: float, z: float, margin := 0.0) -> bool:
 		return OnlineMap.is_built(p, margin) if Gfx.site != "" else RacePark.is_built(p, margin)
 	return (Gfx.has_airport and FLAT[FLAT_AIRPORT].grow(margin).has_point(p)) \
 		or (Gfx.has_harbor and FLAT[FLAT_HARBOR].grow(margin).has_point(p)) \
-		or FLAT[FLAT_STUNT].grow(margin).has_point(p) \
+		or FLAT[FLAT_STUNT].grow(margin).has_point(p) or FLAT[FLAT_PIPE].grow(margin).has_point(p) \
 		or (Gfx.has_track and City.TRACK_BANK.grow(margin).has_point(p))
 
 

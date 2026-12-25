@@ -1,6 +1,7 @@
 extends SceneTree
 ## Test: Halfpipe, Looping und Saltos im Stuntpark
 ##   godot --headless --fixed-fps 60 -s tests/flip_test.gd -- --karte=stunt [Teil]
+## Ohne --karte=stunt (auch mit --karte=klein oder --grafik=einfach) prüft er dasselbe im Stunt-Park bei der Stadt.
 ## Teile: flips, sturz, autos, loop, pipe (ohne Angabe alle nacheinander)
 ## Prüft: Punkte auf der Karte; jedes Motorrad und der Monstertruck schaffen Backflip (Gas) und Frontflip
 ## (Bremse) über die Salto-Rampe, wenn man rechtzeitig loslässt, landen auf den Rädern und bekommen Geld; ohne Pedal kein Salto; wer mitten im
@@ -23,6 +24,7 @@ var saw_crash := false
 var jump_pay := 0
 var up_time := 0.0
 var top_y := 0.0
+var touch := Vector3.INF      ## hier kam das Fahrzeug nach dem Sprung auf
 
 
 func _initialize() -> void:
@@ -69,6 +71,23 @@ func _keys(gas: float, brake: float) -> void:
 			Input.action_release(e[0])
 
 
+## Stelle und Richtung im Stuntpark der gewählten Karte: "loop", "pipe" (Mitte, Rinne in x-Richtung)
+## oder "kick" (Beginn der Salto-Rampe, Absprung in x-Richtung)
+func _spot(what: String) -> Transform3D:
+	if Gfx.site == "stunt":
+		var at: Vector3 = {"loop": Vector3(OnlineMap.LOOP_X, 0, OnlineMap.LOOP_Z), "pipe": Vector3(0, 0, OnlineMap.PIPE_Z), "kick": Vector3(OnlineMap.KICK_X, 0, OnlineMap.PIPE_Z)}[what]
+		return Transform3D(Basis(), at)
+	var v: Vector2 = City._stunt_at({"loop": City.STUNT_LOOP, "pipe": City.STUNT_PIPE, "kick": City.STUNT_KICK}[what])
+	var turn: float = {"loop": 0.0, "pipe": PI / 2.0, "kick": PI}[what]
+	return Transform3D(Basis(Vector3.UP, turn - City.STUNT_ROT), Vector3(v.x, 0, v.y))
+
+
+func _put(what: String, at: Vector3, dir: Vector3, v: float) -> void:
+	var xf := _spot(what)
+	car.place_at(xf * at, xf.basis * dir)
+	car.linear_velocity = xf.basis * dir * v
+
+
 func _next() -> bool:
 	_keys(0, 0)
 	if jobs.is_empty():
@@ -90,16 +109,15 @@ func _next() -> bool:
 	low = 1.0
 	up_time = 0.0
 	top_y = 0.0
+	touch = Vector3.INF
 	if job.has("loop"):
 		var f: float = job.loop
-		car.place_at(Vector3(OnlineMap.LOOP_X - f * 45.0, 0, OnlineMap.LOOP_Z - f * LoopTrack.SHIFT * 0.5 + 2.0), Vector3(f, 0, 0))
-		car.linear_velocity = Vector3(f * job.v, 0, 0)
+		_put("loop", Vector3(-f * 45.0, 0, -f * LoopTrack.SHIFT * 0.5 + 2.0), Vector3(f, 0, 0), job.v)
 	elif job.has("pipe"):
-		car.place_at(Vector3(0, 0, OnlineMap.PIPE_Z - 9.0), Vector3.BACK)
+		_put("pipe", Vector3(0, 0, -9.0), Vector3.BACK, 0.0)
 	else:
 		# Mit dem Tempo, das jedes Fahrzeug auf dem Anlauf erreicht
-		car.place_at(Vector3(66, 0, OnlineMap.PIPE_Z), Vector3.RIGHT)
-		car.linear_velocity = Vector3(minf(car.top_speed_kmh / 3.6 * 0.85, 36.0), 0, 0)
+		_put("kick", Vector3(-26, 0, 0), Vector3.RIGHT, minf(car.top_speed_kmh / 3.6 * 0.85, 36.0))
 	return false
 
 
@@ -135,6 +153,8 @@ func _flip() -> bool:
 	var air := not car._any_wheel_down()
 	flew = flew or (air and car.global_position.y > 3.5)
 	saw_crash = saw_crash or car.has_crashed()
+	if flew and not air and touch == Vector3.INF:
+		touch = car.global_position
 	low = minf(low, car.global_basis.y.y if saw_crash else 1.0)
 	var bad: bool = String(job.do).begins_with("halb")
 	if not flew:
@@ -161,7 +181,7 @@ func _flip() -> bool:
 	var can: bool = CarData.is_bike(job.id) or CarData.is_monster(job.id)
 	var got := "".join(tricks)
 	var name: String = "%s %s" % [job.id, job.do if job.do != "" else "ohne Pedal"]
-	print("%s: %s, +%d $, Schaden %.0f, x %.0f%s" % [name, tricks, main.save.money - money, car.damage, car.global_position.x, ", Sturz (Neigung %.1f, %.1f s)" % [low, t] if saw_crash else ""])
+	print("%s: %s, +%d $, Schaden %.0f, x %.0f%s" % [name, tricks, main.save.money - money, car.damage, (_spot("kick").affine_inverse() * car.global_position).x, ", Sturz (Neigung %.1f, %.1f s)" % [low, t] if saw_crash else ""])
 	if can:
 		_check(car.global_basis.y.y > 0.8 and not car.has_crashed(), name + ": steht am Ende nicht auf den Rädern")
 	if bad:
@@ -173,6 +193,7 @@ func _flip() -> bool:
 	_check(got == want, "%s: %s statt %s" % [name, got, want])
 	if can:
 		_check(not saw_crash and car.damage < 5.0, name + ": Sturz oder Schaden %.0f" % car.damage)
+	_check(main.is_on_road(touch), name + ": Landung neben dem Stuntpark")
 	if want != "":
 		_check(main.save.money - money >= Missions.FLIP_PAY, name + ": kein Geld")
 	return _next()

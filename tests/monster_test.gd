@@ -63,7 +63,7 @@ func _process(d: float) -> bool:
 		if car == null or t < 0.0:
 			if car == null:
 				_use(ids[k])
-				var a := City.STUNT_C + Vector2(-125, -17).rotated(City.STUNT_ROT)
+				var a := City.STUNT_C + Vector2(-155, -38).rotated(City.STUNT_ROT)
 				var dir := Vector2(1, 0).rotated(City.STUNT_ROT)
 				car.place_at(Vector3(a.x, 0, a.y), Vector3(dir.x, 0, dir.y))
 				t = -2.0
@@ -101,7 +101,7 @@ func _process(d: float) -> bool:
 				phase = 2
 				t = 0.0
 				tilt = 1.0
-				var a := City.STUNT_C + Vector2(-100, 17).rotated(City.STUNT_ROT)
+				var a := City.STUNT_C + Vector2(-130, 17).rotated(City.STUNT_ROT)
 				car.place_at(Vector3(a.x, 0, a.y), Vector3(1, 0, 0))
 				yaw0 = car.global_basis.z
 				return false

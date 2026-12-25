@@ -33,6 +33,14 @@ func floor_rect(r: Rect2, y: float, col: Color) -> void:
 		Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), Vector3.UP, col)
 
 
+## Pfeil auf dem Boden, zeigt in x-Richtung dir (1 oder -1)
+func arrow(x: float, z: float, dir: float, col: Color) -> void:
+	for s in [-1.0, 1.0]:
+		var tip := Vector3(x + dir * 5.0, 0.05, z)
+		var back := Vector3(x, 0.05, z + s * 3.2)
+		_quad(_floor, tip, back, back - Vector3(dir * 1.8, 0, 0), tip - Vector3(dir * 1.8, 0, 0), Vector3.UP, col)
+
+
 func floor_ring(c: Vector2, r0: float, r1: float, y: float, col: Color, n := 28) -> void:
 	for k in n:
 		var a := Vector2.from_angle(k * TAU / n)

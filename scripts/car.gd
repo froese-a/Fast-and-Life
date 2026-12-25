@@ -2122,11 +2122,11 @@ func _update_kit_lamp() -> void:
 		_kit_lamp.emission_energy_multiplier = 5.0 if lights_on else 0.3
 
 
-## Stellt das Auto zurück auf die nächste Straße.
+## Stellt das Auto zurück auf die nächste Straße (im Rennen siehe reset_pose in main.gd).
 func reset_to_track() -> void:
 	if roads == null:
 		return
-	var s: Dictionary = roads.nearest_road_pose(global_position)
+	var s: Dictionary = roads.reset_pose(global_position)
 	place_at(s.pos, s.dir)
 
 

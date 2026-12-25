@@ -254,6 +254,10 @@ func _draw_top() -> void:
 	for m in markers:
 		var mp: Vector3 = m.pos
 		_edge_icon(c, Vector2(mp.x, mp.z), _icon_key(m), 18.0)
+	# Nächster Checkpoint im Rennen
+	if race and race.gates and race.gates.visible:
+		var cp := race.gates.next_pos()
+		_edge_dot(c, Vector2(cp.x, cp.z), race.gates.next_color(), 6.0)
 	# Gegner im Rennen als rote Punkte
 	if race and race.is_active():
 		for r in race.racers:

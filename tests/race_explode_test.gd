@@ -44,6 +44,7 @@ func _physics_process(_d: float) -> bool:
 			_check(race.status_text().contains("Runde 2/3"), "Anzeige falsch: " + race.status_text())
 			# Letzte Meter bis ins Ziel
 			me.lap = Race.LAPS
+			me.gate = race.gates.count - 1
 			var p: Dictionary = main.track.sample(main.track.length - 30.0)
 			main.car.place_at(p.pos, p.dir)
 			Input.action_press("gas", 1.0)

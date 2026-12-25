@@ -166,10 +166,12 @@ func _process(_d: float) -> bool:
 			_check(o.race.state == OnlineRace.State.RUNNING and main.car.controls_enabled, "Rennen läuft nicht")
 			money = main.save.money
 	# Drei schnelle Runden: das eigene Auto springt um die Strecke, Anna bleibt stehen
-	if frame > 620 and frame < 620 + 400 and frame % 5 == 0:
-		var s: Dictionary = main.track.sample(fposmod((frame - 620) * main.track.length / 100.0 - 20.0, main.track.length))
+	# von Checkpoint zu Checkpoint, jeweils knapp davor und dann knapp dahinter
+	if frame > 620 and frame < 620 + 400 and frame % 5 in [0, 2]:
+		var gate := (frame - 625) / 5
+		var s: Dictionary = main.track.sample(gate * main.race.gates.step + (-4.0 if frame % 5 == 0 else 4.0))
 		main.car.place_at(s.pos, s.dir)
-		if frame == 800:
+		if frame == 757:
 			_check(o.race.status_text().contains("Runde 2/3") and o.race.status_text().contains("Platz 1/2"), "Stand im Rennen: " + o.race.status_text())
 	if frame == 960:
 		_check(link.goal > link.start and o.race.state == OnlineRace.State.DONE, "Zieleinlauf nicht gemeldet")

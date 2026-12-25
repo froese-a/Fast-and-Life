@@ -260,6 +260,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/bump_test.gd` | Test: angefahrene Verkehrs- und geparkte Autos fliegen weg und lassen sich klauen, Rammbügel verstärkt das |
 | `tests/wheelie_test.gd` | Test: Motorräder machen bei Vollgas einen Wheelie, alle Fahrzeuge lenken mit den Vorderrädern in der Luft |
 | `tests/nose_test.gd` | Test: Fahrzeuge fallen von den Vorderrädern schnell wieder auf alle Räder |
+| `tests/tip_test.gd` | Test: Autos kippen in engen Kurven, fallen aber nicht um |
 | `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
 | `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |

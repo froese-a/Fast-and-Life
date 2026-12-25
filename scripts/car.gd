@@ -116,6 +116,10 @@ const WHEELIE_PUSH_MIN := 3.0    ## Beschleunigung (m/s²), ab der es abhebt
 const WHEELIE_PUSH_MAX := 16.0   ## Beschleunigung für den höchsten Wheelie
 const WHEELIE_LOW := 0.2         ## Winkel beim schwächsten und stärksten Motor (rad)
 const WHEELIE_HIGH := 0.6
+const ROLL_FREE := 0.36          ## so weit legt sich ein Auto in Kurven frei zur Seite (rad)
+const ROLL_PUSH := 60.0          ## wie schnell die Kraft gegen das Umfallen danach wächst
+const ROLL_DAMP := 8.0           ## bremst schnelles Weiterkippen
+const ROLL_MAX := 40.0           ## höchste Drehbeschleunigung dagegen (rad/s²)
 const NOSE_ANGLE := 0.17         ## Nase so weit unten (rad): Fahrzeug kippt mit Hilfe zurück auf alle Räder
 var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
 const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
@@ -883,6 +887,28 @@ func _fall_from_nose() -> void:
 	apply_torque(up_axis * inertia * missing * 10.0)
 
 
+## Autos dürfen sich in Kurven auf zwei Räder legen, fallen aber nicht um: Ab ROLL_FREE drückt eine
+## Kraft immer stärker zurück. Ganz ohne Bodenkontakt (Sprung, Überschlag nach Unfall) wirkt sie nicht.
+func _limit_roll() -> void:
+	var n := Vector3.ZERO
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			n = w.get_contact_normal()
+			break
+	if n == Vector3.ZERO or global_basis.y.dot(n) < 0.0:
+		return
+	var axis := global_basis.z
+	var roll := asin(clampf(global_basis.x.dot(n), -1.0, 1.0))
+	var over := absf(roll) - ROLL_FREE
+	if over <= 0.0:
+		return
+	var side := signf(roll)
+	var outward := maxf(angular_velocity.dot(axis) * side, 0.0)
+	var acc := minf(over * ROLL_PUSH + outward * ROLL_DAMP, ROLL_MAX)
+	var inertia := 1.0 / axis.dot(get_inverse_inertia_tensor() * axis) + mass * front_wheels[0].position.x * front_wheels[0].position.x
+	apply_torque(-axis * side * inertia * acc)
+
+
 ## Bodenrichtung unter den Hinterrädern
 func _ground_normal() -> Vector3:
 	for w in rear_wheels:
@@ -1383,6 +1409,8 @@ func _physics_process(delta: float) -> void:
 			angular_velocity.y *= 1.0 - clampf(stability_assist * delta, 0.0, 0.5)
 
 	_fall_from_nose()
+	if not is_bike:
+		_limit_roll()
 	if is_bike:
 		_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
 		_balance()

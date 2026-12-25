@@ -28,7 +28,7 @@
     ".felder{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:12px}.felder label{color:#b9b0cf;font-size:15px}.felder input{margin-top:4px;font-size:18px}" +
     ".zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #2b2342}.zeile span{flex:1;min-width:180px}" +
     ".reihe{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.reihe>input,.reihe>select{flex:1;width:auto;min-width:200px}" +
-    ".werte{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:0}.werte dt{color:#b9b0cf;font-size:15px}.werte dd{margin:0;font-size:18px}" +
+    ".gesperrt{color:#ff9d8a}.werte{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:0}.werte dt{color:#b9b0cf;font-size:15px}.werte dd{margin:0;font-size:18px}" +
     ".post{white-space:pre-wrap;overflow-wrap:anywhere}.rot{border-color:#b3453a;color:#ffb3a6}pre{max-height:220px;overflow:auto;padding:12px;background:#0d0a18;border-radius:10px;font-size:13px;user-select:all;-webkit-user-select:all}" +
     "ol{margin:0 0 14px;padding-left:24px;color:#b9b0cf}li{margin-bottom:8px}a{color:#ffcc4d}.meldung{min-height:26px;margin:12px 0 0;color:#8cf09a}.meldung.fehler{color:#ff9d8a;display:block}";
 
@@ -142,7 +142,7 @@
 
   window.AdminBereich = function (k) {
     var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [], statistik: [] };
-    var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, nurMitKonto = false, offen = null, suche = "";
+    var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, ohneSperren = false, nurMitKonto = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
     w.appendChild(stil);
@@ -191,7 +191,7 @@
     }
 
     async function lade() {
-      alteRegeln = ohneSchalter = ohneLoeschen = false;
+      alteRegeln = ohneSchalter = ohneLoeschen = ohneSperren = false;
       var d = await Promise.all([alle("spielstaende"), alle("auftraege"), alle("post").catch(function (e) {
         if (e.status !== 403) throw e;
         alteRegeln = true;       // in der Konsole stehen noch Regeln ohne Nachrichten
@@ -203,17 +203,26 @@
       }), k.anfrage("/geloescht/" + k.uid).catch(function (e) {
         if (e.status === 403) alteRegeln = ohneLoeschen = true;
         else if (e.status !== 404) throw e;
+      }), alle("gesperrt").catch(function (e) {
+        if (e.status !== 403) throw e;
+        alteRegeln = ohneSperren = true;
+        return [];
       })]);
       nurMitKonto = (((d[3].fields || {}).nurMitKonto) || {}).booleanValue === true;
       spieler = d[0].map(function (x) {
-        var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [] };
+        var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [], sperren: [] };
         try { p.stand = vereinfache(liesSpielstand((f.text || {}).stringValue || "")); }
         catch (e) { console.warn("Admin:", e.message); p.stand = vereinfache({}); p.kaputt = true; }
         return p;
       }).sort(function (a, b) { return b.zeit - a.zeit; });
       d[1].forEach(function (x) {
         var p = spieler.find(function (s) { return s.uid === x.fields.uid.stringValue; });
-        if (p) p.wartet.push({ id: x.name.split("/").pop(), a: JSON.parse(x.fields.text.stringValue) });
+        var a = JSON.parse(x.fields.text.stringValue);
+        if (p) (a.art === "sperre" ? p.sperren : p.wartet).push({ id: x.name.split("/").pop(), a: a });
+      });
+      d[5].forEach(function (x) {
+        var p = spieler.find(function (s) { return s.uid === x.name.split("/").pop(); });
+        if (p) p.gesperrt = true;
       });
       spieler.forEach(function (p) {
         p.wartet.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
@@ -231,11 +240,20 @@
     // Aufträge anlegen: liste = [[uid, auftrag], ...]. Die ID beginnt mit der Uhrzeit, so bleibt die Reihenfolge.
     async function auftrag(liste) {
       for (var i = 0; i < liste.length; i += 400) {
-        await k.anfrage(":commit", { writes: liste.slice(i, i + 400).map(function (x) {
-          var id = Date.now() + "-" + String(100000 + nr++) + "-" + Math.random().toString(36).slice(2, 8);
-          return { update: { name: k.dokumente + "/auftraege/" + id, fields: { uid: { stringValue: x[0] }, text: { stringValue: JSON.stringify(x[1]) } } }, currentDocument: { exists: false } };
-        }) });
+        await k.anfrage(":commit", { writes: liste.slice(i, i + 400).map(neuerAuftrag) });
       }
+    }
+    function neuerAuftrag(x) {
+      var id = Date.now() + "-" + String(100000 + nr++) + "-" + Math.random().toString(36).slice(2, 8);
+      return { update: { name: k.dokumente + "/auftraege/" + id, fields: { uid: { stringValue: x[0] }, text: { stringValue: JSON.stringify(x[1]) } } }, currentDocument: { exists: false } };
+    }
+    function loesche(pfade) { return pfade.map(function (d) { return { delete: k.dokumente + "/" + d }; }); }
+    function auftragPfade(liste) { return liste.map(function (x) { return "auftraege/" + x.id; }); }
+
+    // gesperrt/<Nutzer-ID> hält das Spiel vor dem Start an, der Auftrag holt ein laufendes Spiel ab
+    function sperre(p, an) {
+      return k.anfrage(":commit", { writes: an ? [{ update: { name: k.dokumente + "/gesperrt/" + p.uid, fields: {} } }, neuerAuftrag([p.uid, { art: "sperre" }])]
+        : loesche(["gesperrt/" + p.uid].concat(auftragPfade(p.sperren))) });
     }
 
     // Etwas ausführen, neu laden, Ergebnis melden. Währenddessen sind alle Knöpfe aus.
@@ -267,10 +285,9 @@
     // Spielstand, Nachrichten und wartende Änderungen löschen. Die Markierung in geloescht/ meldet das
     // Konto auf allen Geräten ab und verhindert, dass ein laufendes Spiel den Stand wieder hochlädt.
     function loescheKonto(p) {
-      var weg = ["spielstaende/" + p.uid].concat(p.wartet.map(function (x) { return "auftraege/" + x.id; }),
+      var weg = ["spielstaende/" + p.uid].concat(auftragPfade(p.wartet.concat(p.sperren)), p.gesperrt ? ["gesperrt/" + p.uid] : [],
         post.filter(function (n) { return n.uid === p.uid; }).map(function (n) { return "post/" + n.id; }));
-      return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/geloescht/" + p.uid, fields: {} } }].concat(
-        weg.map(function (d) { return { delete: k.dokumente + "/" + d }; })) });
+      return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/geloescht/" + p.uid, fields: {} } }].concat(loesche(weg)) });
     }
 
     // ---------------------------------------------------------- Nachrichten von Spielern
@@ -307,6 +324,7 @@
               el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos") + (p.stand.statistik.since ? "  ·  Spielzeit: " + statText(p.stand.statistik.time, "zeit") : "")),
               p.stand.statistik.since ? el("small", "Heute gespielt: " + statText(heute(p.stand.statistik), "zeit")) : null,
               el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
+              p.gesperrt ? el("small.gesperrt", "Gesperrt") : null,
               p.wartet.length ? el("small.wartet", plural(p.wartet.length, "Änderung wartet", "Änderungen warten")) : null])]));
         });
         if (!liste.firstChild) liste.appendChild(el("p", spieler.length ? "Kein Spieler mit diesem Namen." : "Noch hat sich niemand angemeldet."));
@@ -424,6 +442,12 @@
           knopf("Ganzen Spielstand zurücksetzen", async function () {
             if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
           }, ".rot")]),
+        p.uid === k.uid ? null : el("h3", p.gesperrt ? "Gesperrt" : "Sperren"), p.uid === k.uid ? null : el("p", p.gesperrt ? p.name + " kann mit diesem Konto nicht spielen, auch nicht online." : "Wer gesperrt ist, kann mit dem Konto nicht mehr spielen, auch nicht online. Der Spielstand bleibt erhalten."),
+        p.uid === k.uid ? null : el("div.reihe", "", {}, [knopf(p.gesperrt ? "Spieler entsperren" : "Spieler sperren", async function () {
+          if (ohneSperren) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
+          if (p.gesperrt) return tu(function () { return sperre(p, false); }, p.name + " kann wieder spielen.");
+          if (await sicher(p.name + " sperren?", "Ein laufendes Spiel endet nach etwa einer halben Minute. Du kannst das jederzeit wieder aufheben.", "Sperren")) tu(function () { return sperre(p, true); }, p.name + " ist gesperrt.");
+        }, p.gesperrt ? ".haupt" : ".rot")]),
         p.uid === k.uid ? null : el("h3", "Konto löschen"), p.uid === k.uid ? null : el("div.reihe", "", {}, [
           knopf("Konto löschen", async function () {
             if (ohneLoeschen) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
@@ -454,6 +478,7 @@
           if (da) await k.anfrage("/post?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/einstellungen/spiel").catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/geloescht/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
+          if (da) await k.anfrage("/gesperrt/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
           if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }

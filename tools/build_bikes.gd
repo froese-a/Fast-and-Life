@@ -191,8 +191,8 @@ func _naked() -> Node3D:
 	return _assemble("Naked Bike", chassis, _steer(top, fa, _wheel("wheel-front", 0.32, 0.12, 5), k), _wheel("wheel-rear", 0.325, 0.18, 5), ra)
 
 
-## Schwebe-Bike: keine Räder. Die Unterkante liegt 50 cm über dem Boden (y = 0), darunter leuchten
-## zwei Schwebefelder.
+## Schwebe-Bike: keine Räder. Die Unterkante liegt 50 cm über dem Boden (y = 0), vorn und
+## hinten sitzt je ein dunkler Schweber. Das Licht am Boden macht scripts/underglow.gd.
 func _hover() -> Node3D:
 	var k := Kit.new()
 	# Tragender Kiel aus Carbon, vorn und hinten je ein flacher Schweber
@@ -201,7 +201,7 @@ func _hover() -> Node3D:
 		var r: float = 0.3 if z > 0.0 else 0.34
 		k.add(carbon, Kit.cone(Vector3(0, 0.66, z), Vector3(0, 0.545, z), r * 0.72, r, 32))
 		k.add(chrome, Kit.cone(Vector3(0, 0.548, z), Vector3(0, 0.525, z), r * 1.02, r * 0.98, 32))
-		k.add(plasma, Kit.cone(Vector3(0, 0.527, z), Vector3(0, 0.5, z), r * 0.86, r * 0.6, 32))
+		k.add(carbon, Kit.cone(Vector3(0, 0.527, z), Vector3(0, 0.5, z), r * 0.86, r * 0.6, 32))
 	# Karosserie: langer Bug, der sich in zwei Klingen teilt, schmale Taille, hochgezogenes Heck
 	k.add(paint, Kit.loft([[-0.22, 0.9, 0.09, 0.05, 0.1, 2.6], [0.05, 0.96, 0.17, 0.1, 0.16, 2.6], [0.34, 0.95, 0.19, 0.1, 0.17, 2.6], [0.66, 0.87, 0.14, 0.07, 0.12, 2.4], [0.95, 0.8, 0.05, 0.03, 0.05, 2.2]]))
 	k.add(paint, Kit.loft([[0.1, 0.8, 0.012, 0.05, 0.06, 2.6], [0.45, 0.8, 0.04, 0.1, 0.12, 2.6], [0.9, 0.74, 0.036, 0.07, 0.08, 2.4], [1.42, 0.66, 0.006, 0.012, 0.012]], 0.2), true)

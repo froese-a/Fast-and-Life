@@ -136,6 +136,7 @@ func _flip() -> bool:
 		_check(car.damage < 1.0, name + ": Schaden %.0f" % car.damage)
 	if want != "":
 		_check(main.save.money - money >= Missions.FLIP_PAY, name + ": kein Geld")
+		_check(not got.contains("3-") and not got.contains("4-"), name + ": zu viele Saltos (%s)" % got)
 	return _next()
 
 

@@ -146,9 +146,10 @@ var _handbrake_now := false
 # --- Saltos (Motorräder und Monstertruck) und Looping ---
 signal flipped(count: int, back: bool)   ## auf den Rädern gelandet, count volle Drehungen
 signal looped                            ## einmal ganz durch den Looping
-const FLIP_SPIN := 6.2           ## höchste Drehgeschwindigkeit (rad/s)
-const FLIP_SPIN_MONSTER := 5.0
-const FLIP_SPIN_MIN := 3.2       ## langsamer dreht er mit gedrücktem Pedal nicht
+const FLIP_SPIN := 4.6           ## höchste Drehgeschwindigkeit (rad/s), nur wenn ein kurzer Sprung es verlangt
+const FLIP_SPIN_MONSTER := 4.2
+const FLIP_PACE := 2.8           ## ein weiterer Salto geht nur, wenn dafür diese gemütliche Drehung reicht
+const FLIP_SPIN_MIN := 2.2       ## langsamer dreht er mit gedrücktem Pedal nicht
 const FLIP_DELAY := 0.12         ## so lange nach dem Absprung (s) geht es los
 var _air_time := 0.0
 var _flip := 0                   ## 1 Backflip, -1 Frontflip, 0 kein Salto in diesem Sprung
@@ -1607,8 +1608,9 @@ func _update_flip(delta: float, gas: float, brake_in: float) -> bool:
 		var turns := maxf(ceilf((_flip_angle * want - _land_pitch * want - 0.25) / TAU), 1.0) * want
 		var rest := (turns * TAU + _land_pitch - _flip_angle) * want
 		var time := maxf(_land_time - 0.12, 0.05)
-		if rest + TAU < top * time:
-			spin = top * want            # noch Zeit für einen weiteren
+		var more := floorf((FLIP_PACE * time - rest) / TAU)
+		if more >= 1.0:
+			spin = (rest + more * TAU) / time * want      # Zeit für weitere: gleichmäßig verteilen
 		elif rest < 0.3:
 			spin = rest * want * 6.0
 		else:

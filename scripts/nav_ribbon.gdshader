@@ -8,6 +8,7 @@ uniform vec4 arrow_color : source_color = vec4(0.85, 1.0, 0.9, 1.0);
 uniform float arrow_spacing = 4.5;
 uniform float speed = 6.0;
 uniform float view_len = 260.0;
+uniform float base_alpha = 0.3;   // auf hellem Wasser kräftiger
 
 void fragment() {
 	float du = abs(UV.x - 0.5) * 2.0;
@@ -19,5 +20,5 @@ void fragment() {
 	fade *= smoothstep(0.0, 5.0, UV.y);
 	vec3 c = mix(band_color.rgb, arrow_color.rgb, arrow);
 	ALBEDO = c;
-	ALPHA = edge * fade * clamp(0.3 + 0.55 * rim + 0.7 * arrow, 0.0, 0.95);
+	ALPHA = edge * fade * clamp(base_alpha + 0.55 * rim + 0.7 * arrow, 0.0, 0.95);
 }

@@ -48,6 +48,14 @@ func _check_places() -> void:
 	var stunt: Vector3 = main._building_pos("stunt")
 	var path: PackedVector3Array = main.nav.find_path(main.city.dealer_pos, stunt)
 	_check(path.size() > 5, "Kein Weg zum Stunt-Park")
+	# Boote klauen geht hier, der Hangar fehlt: es darf keine Route dorthin geben
+	var boat: Boat = main.theft.berths[0].boat
+	boat.owner_state = "hot"
+	main.riding = boat
+	main.theft.route_to_hangar()
+	_check(not main.nav.has_target, "Route zum Hangar, den es hier nicht gibt")
+	main.riding = null
+	boat.owner_state = "private"
 
 
 func _check_missions() -> void:

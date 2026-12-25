@@ -85,7 +85,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Flughafen** westlich der Rennstrecke, mit Landebahn, Terminal, Tower und Hangars. Dort stehen **Kampfjets, Privatjets und Hubschrauber** zum freien Benutzen.
 - **Hafen** am Ostsee, mit Kai, Stegen, Kran, Frachtschiff und Leuchtturm. Dort liegen **Jetskis**, Leihboote und **Wasserflugzeuge** (starten und landen auf dem Wasser und auf festem Boden).
 - **Dein eigener Hangar** am Kai des Hafens (Lichtsäule mit Hallensymbol, eine an Land und eine im Wasser). Dort stehen deine Boote, dein Hubschrauber und dein Wasserflugzeug. 3 Bootsplätze sind frei, bis 6 kann man dazubauen. Hubschrauber und Wasserflugzeug in der Nähe landen und „Abstellen“ drücken, dann gehören sie dir. Düsenflugzeuge passen nicht, am Hafen gibt es keine Landebahn.
-- **Boote klauen:** Am Hafen und auf allen Seen liegen fremde Jetskis, Sportboote und Yachten (orange auf der Karte). Schloss knacken, Polizei abhängen, Boot zum Hangar fahren und dort **behalten oder verkaufen** (Jetski 1.800 $, Sportboot 12.000 $, Yacht 48.000 $). Yachten haben immer Alarm. Wer erwischt wird, verliert das Boot.
+- **Boote klauen:** Am Hafen und auf allen Seen liegen fremde Jetskis, Sportboote und Yachten (orange auf der Karte). Schloss knacken, Polizei abhängen, der grünen Linie übers Wasser zum Hangar folgen (sie erscheint von selbst) und dort **behalten oder verkaufen** (Jetski 1.800 $, Sportboot 12.000 $, Yacht 48.000 $). Yachten haben immer Alarm. Wer erwischt wird, verliert das Boot.
 - **Echte Boote:** Leihboot, Polizeiboot, Sportboot und Yacht haben einen richtigen Rumpf mit Cockpit, Sitzen, Scheiben und Motoren, fremde Boote haben Fahrer. Beim Fahren ziehen sie Kielwasser und Gischt hinter sich her. Die Lenkung setzt weich ein.
 - **Zusammenstöße auf dem Wasser:** Kein Boot fährt mehr durch ein anderes. Leichte Boote werden weggestoßen und gedreht, eine Yacht bleibt fast stehen. An Stegen und am Ufer gleitet man entlang. Boote ohne Spieler weichen einander aus.
 - **Jetskis klauen:** Zwei Jetskis am Hafen sind frei, alle anderen (am Hafen und auf jedem See) haben ein Schloss. Auf der kleinen Karte liegen auch Boote und Jetskis zum Klauen, den Hangar zum Verkaufen gibt es dort nicht.
@@ -237,6 +237,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/minimap.gd` | runde Minikarte |
 | `scripts/world_map.gd` | große Karte zum Ziel wählen |
 | `scripts/navigation.gd` | Straßennetz und Routenberechnung |
+| `scripts/water_nav.gd` | Routen fürs Boot über Seen und Flüsse, um Stege und Schiffe herum |
 | `scripts/decoration.gd` | Felsen, Kakteen, Reifenstapel |
 | `scripts/chase_camera.gd` | Kamera |
 | `scripts/hud.gd` | Tacho, Rundenzeiten, Touch-Buttons |
@@ -289,6 +290,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/missions_ui.gd` | Liste der Aufträge |
 | `scripts/missions_badge.gd` | Stern-Symbol im HUD, Münz-Effekt |
 | `scripts/rewards.gd` | Sonderlacke, Unterbodenbeleuchtung, Gutscheine |
+| `tests/boat_nav_test.gd` | Test: Route im Boot bleibt auf dem Wasser, erscheint nach dem Abhängen der Polizei, Boot fährt sie bis zum Anleger ab |
 | `tests/hangar_test.gd` | Test: Boote knacken, behalten, verkaufen, Hangar, Fluggeräte abstellen |
 | `tests/missions_craft_test.gd` | Test: Geld für Sprünge, Rundflug, Fallschirmsprung, neue Aufgaben |
 | `tests/missions_test.gd` | Test: Tagesaufgaben, Kurier, Taxi, Diebstahl-Auftrag, Gutschein, Unterboden |

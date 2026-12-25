@@ -3,6 +3,7 @@ extends Node3D
 ## Navi: Straßennetz als Graph (Stadtkreuzungen, Zubringer, Rennstrecke).
 ## Berechnet den kürzesten Weg zu einem Ziel und zeigt ihn als grüne Linie
 ## auf der Straße, auf der Minikarte und auf der großen Karte.
+## Im Boot führt der Weg stattdessen übers Wasser (WaterNav).
 
 signal arrived
 
@@ -12,6 +13,7 @@ const RIBBON_STEP := 2.0
 const CORNER_R := 7.0           ## Abbiegungen werden zu Bögen
 const LANE_OFFSET := 3.0        ## Linie liegt auf der rechten Fahrspur
 const ARRIVE_DIST := 14.0
+const HANGAR_NEAR := 32.0       ## Ziele so nah am Hangar (Halle, Lichtsäule) meinen den Hangar
 var arrive_radius := ARRIVE_DIST
 
 var city: City
@@ -29,6 +31,7 @@ var _gedges: Array = []         # {a, b, pts (PackedVector3Array), cum, len}
 var _ribbon: MeshInstance3D
 var _ribbon_mat: ShaderMaterial
 var _timer := 0.0
+var _water: WaterNav          ## entsteht erst bei der ersten Route im Boot
 
 
 func _ready() -> void:
@@ -271,7 +274,9 @@ func _process(delta: float) -> void:
 	if not has_target or player == null:
 		return
 	var pp := player.global_position
-	if Vector2(pp.x, pp.z).distance_to(Vector2(target.x, target.z)) < arrive_radius:
+	var goal := _goal()
+	var radius := minf(arrive_radius, Hangar.DOCK_R) if goal != target else arrive_radius
+	if Vector2(pp.x, pp.z).distance_to(Vector2(goal.x, goal.z)) < radius:
 		clear_target()
 		arrived.emit()
 		return
@@ -281,8 +286,21 @@ func _process(delta: float) -> void:
 		_recalc()
 
 
+## Wohin es wirklich geht: mit dem Boot zum Anleger des Hangars statt zu seiner Landseite
+func _goal() -> Vector3:
+	if player is Boat and Gfx.has_harbor and Vector2(target.x - Hangar.CENTER.x, target.z - Hangar.CENTER.z).length() < HANGAR_NEAR:
+		return Hangar.DOCK
+	return target
+
+
 func _recalc() -> void:
 	if player == null:
+		return
+	if player is Boat:
+		if _water == null:
+			_water = WaterNav.new()
+		route = _water.find_path(player.global_position, _goal())
+		_build_ribbon()
 		return
 	route = find_path(player.global_position, target)
 	# Linie beginnt am Auto
@@ -300,7 +318,9 @@ func _build_ribbon() -> void:
 	var total := 0.0
 	for k in range(1, route.size()):
 		total += route[k - 1].distance_to(route[k])
-	var pts := _ribbon_points()
+	var on_water := player is Boat
+	_ribbon_mat.set_shader_parameter("base_alpha", 0.65 if on_water else 0.3)
+	var pts := _round_and_sample(route, RIBBON_LEN + 20.0) if on_water else _ribbon_points()
 	if pts.size() < 2:
 		_ribbon.mesh = null
 		return
@@ -318,7 +338,7 @@ func _build_ribbon() -> void:
 			s_along += pts[k - 1].distance_to(p)
 		var right: Vector3 = normals[k]
 		var c := p
-		c.y = _ground_y(space, c) + 0.08
+		c.y = Terrain.WATER_Y + 0.12 if on_water else _ground_y(space, c) + 0.08
 		var l := c - right * RIBBON_WIDTH * 0.5
 		var r := c + right * RIBBON_WIDTH * 0.5
 		if k > 0:

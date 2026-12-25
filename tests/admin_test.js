@@ -113,6 +113,25 @@ await start(P);ok(true,'Angemeldete spielen wie immer');
 const ohne=await dev('ohne','Ohne');await ohne.goto(B+'mini.html');await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();
 await ohne.route('**/einstellungen/**',r=>r.abort());await ohne.reload();await ohne.getByText('Zum Spielen brauchst du gerade').waitFor();ok(true,'ohne Netz gilt die letzte Einstellung');await ohne.unroute('**/einstellungen/**');
 await A.getByRole('button',{name:'Wieder erlauben'}).click();await A.getByText('Jeder kann spielen').waitFor();await start(ohne);ok(await lade(ohne)==='datei','wieder erlaubt: ohne Konto geht es');
+// Sperren und entsperren
+await regeln(text.replace('match /gesperrt/','match /altgesperrt/'));
+const sieh=async n=>{await A.goto(B);await A.locator('#admin').click();await A.locator('.spieler',{hasText:n}).click()};
+await sieh('Mia');await A.getByRole('button',{name:'Spieler sperren'}).click();await A.getByText('Dafür fehlen noch neue Regeln').waitFor();ok(true,'alte Regeln: Sperren wird erklärt');
+await start(P);ok(true,'alte Regeln: Spielen geht normal');await regeln(text);
+await sieh('(du)');ok(await A.getByRole('button',{name:'Spieler sperren'}).count()===0,'sich selbst sperren geht nicht');
+await sieh('Mia');await P.evaluate(t=>Konto.speichern(t),S(8118,'Mia'));
+await A.getByRole('button',{name:'Spieler sperren'}).click();await A.locator('.wahl button').first().click();await A.getByText('Mia ist gesperrt.').waitFor();await A.getByRole('button',{name:'Spieler entsperren'}).scrollIntoViewIfNeeded();await bild(A,'gesperrt_admin');
+await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(!await P.evaluate('gestartet'),'laufendes Spiel endet, Hinweis steht da');await bild(P,'gesperrt_spieler');
+await P.waitForTimeout(3500);ok(await P.getByText('Der Admin hat dich gesperrt').count()===1,'Hinweis bleibt, nur einmal');
+await P.goto(B+'mini.html?karte=online-stadt');await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(!await P.evaluate('gestartet||!!window.Online'),'auch online gesperrt');
+await P.route('**/gesperrt/**',r=>r.abort());await P.goto(B+'mini.html');await P.getByText('Der Admin hat dich gesperrt').waitFor();ok(true,'ohne Netz gilt die letzte Sperre');await P.unroute('**/gesperrt/**');
+await P.getByRole('button',{name:'Nachricht an den Admin'}).click();ok(await P.locator('textarea').isVisible(),'Nachricht an den Admin geht trotzdem');await P.getByRole('button',{name:'Abbrechen'}).click();
+await A.getByRole('button',{name:'Zurück',exact:true}).click();ok((await A.locator('.spieler',{hasText:'Mia'}).innerText()).includes('Gesperrt')&&!(await A.locator('.spieler',{hasText:'Ben'}).innerText()).includes('Gesperrt'),'Liste zeigt die Sperre');
+await start(Q);ok(true,'andere spielen weiter');
+await A.locator('.spieler',{hasText:'Mia'}).click();ok(await A.locator('.zeile',{hasText:'sperre'}).count()===0,'Sperre steht nicht unter den wartenden Änderungen');
+await A.getByRole('button',{name:'Spieler entsperren'}).click();await A.getByText('Mia kann wieder spielen.').waitFor();
+await P.waitForFunction('window.gestartet');ok((await lade(P)).includes('money=8118'),'entsperrt: Spiel startet von allein, letzter Fortschritt ist da');
+ok(await P.evaluate('bekommen.length')===0,'kein Rest der Sperre im Spiel');
 // Konto löschen
 await regeln(text.replace('match /geloescht/','match /altgeloescht/'));
 const L=await spieler('l','Leo',4242);await L.waitForTimeout(1800);const lUid=await L.evaluate(()=>firebase.auth().currentUser.uid);
@@ -146,6 +165,7 @@ const rechte=await Q.evaluate(async([FS,mia])=>{const u=firebase.auth().currentU
   const g=async p=>(await fetch(FS+'v1/'+D+p,{headers:h})).status, c=async w=>(await fetch(FS+'v1/'+D+':commit',{method:'POST',headers:h,body:JSON.stringify({writes:[w]})})).status;
   return {liste:await g('/spielstaende'),auftraege:await g('/auftraege'),post:await g('/post'),fremdePost:await c({update:{name:D+'/post/fremd_0',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),falscherName:await c({update:{name:D+'/post/'+u.uid+'_1',fields:{uid:{stringValue:'fremd'},text:{stringValue:'x'}}}}),zuViel:await c({update:{name:D+'/post/'+u.uid+'_5',fields:{uid:{stringValue:u.uid},text:{stringValue:'x'}}}}),admin:await g('/admin/zugang'),
     anlegen:await c({update:{name:D+'/auftraege/x',fields:{uid:{stringValue:u.uid},text:{stringValue:'{"art":"geld_plus","wert":9}'}}}}),
+    sperren:await c({update:{name:D+'/gesperrt/'+mia,fields:{}}}),entsperren:await c({delete:D+'/gesperrt/'+u.uid}),sperrliste:await g('/gesperrt'),
     loeschen:await c({update:{name:D+'/geloescht/'+u.uid,fields:{}}}),fremderStand:await c({delete:D+'/spielstaende/'+mia}),
     einstellung:await c({update:{name:D+'/einstellungen/spiel',fields:{nurMitKonto:{booleanValue:true}}}}),rechte:await c({update:{name:D+'/admin/zugang',fields:{}}})}},[FS,await P.evaluate(()=>firebase.auth().currentUser.uid)]);
 ok(Object.values(rechte).every(s=>s===403),'Spieler ohne Rechte: '+JSON.stringify(rechte));

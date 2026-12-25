@@ -20,6 +20,12 @@ service cloud.firestore {
       allow get: if admin() || (request.auth != null && request.auth.uid == uid);
       allow create, update: if admin() && uid != request.auth.uid;
     }
+    // Vom Admin gesperrte Konten: Das Spiel startet für sie nicht, bis der Eintrag wieder weg ist
+    match /gesperrt/{uid} {
+      allow get: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow list: if admin();
+      allow create, update, delete: if admin() && uid != request.auth.uid;
+    }
     // Änderungen vom Admin. Das Spiel des Spielers führt sie aus und löscht sie dann.
     match /auftraege/{id} {
       allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);

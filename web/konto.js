@@ -200,6 +200,7 @@
   var takte = 0;
   setInterval(function () {
     if (imSpiel && modus !== "konto" && ++takte % 10 === 0) pruefePflicht();
+    if (sperrFenster) { still(pruefeSperre()); return; }
     if (imSpiel) still(holeAuftraege().then(function () { return hochladen(); }));
   }, cfg && cfg.testTakt || HOCHLADEN_ALLE);
   document.addEventListener("visibilitychange", function () {
@@ -229,6 +230,8 @@
       return;
     }
     if (abgehaengt || gesperrt) return;
+    // Beim Sperren legt der Admin auch einen Auftrag ab. So merkt es ein laufendes Spiel ohne eigene Abfrage.
+    if (d.some(function (z) { return z.document && z.document.fields.text.stringValue === '{"art":"sperre"}'; })) await pruefeSperre();
     auftraege = d.filter(function (z) { return z.document; }).map(function (z) {
       return { id: z.document.name.split("/").pop(), text: z.document.fields.text.stringValue };
     }).filter(function (a) { return (kopie.erledigt || []).indexOf(a.id) < 0; });
@@ -312,6 +315,46 @@
     gemeldet = true;
     await frage("Bitte melde dich an", "Zum Spielen brauchst du ab jetzt ein Konto. Dein Fortschritt bleibt erhalten und kommt beim Anmelden mit.", ["Zur Anmeldung"]);
     location.reload();
+  }
+
+  // ------------------------------------------------------------ Vom Admin gesperrt
+
+  var gestartet = false;           // das Spiel läuft
+  var sperrFenster = null;
+
+  // Steht das Konto in gesperrt/<Nutzer-ID>? Ohne Netz gilt, was zuletzt bekannt war.
+  async function istGesperrt() {
+    try {
+      await anfrage("/gesperrt/" + nutzer.uid);
+      schreib("fl_gesperrt", nutzer.uid);
+      return true;
+    } catch (e) {
+      if (e.status === 404 || e.status === 403) { weg("fl_gesperrt"); return false; }   // nicht gesperrt oder alte Regeln
+      console.warn("Konto:", e.message);
+      return lies("fl_gesperrt") === nutzer.uid;
+    }
+  }
+
+  // Gesperrt: Ein laufendes Spiel speichert und lädt neu, vor dem Start bleibt das Fenster stehen.
+  // Das Versprechen endet dann nie. Ist die Sperre wieder weg, geht es von allein weiter.
+  async function pruefeSperre() {
+    if (modus !== "konto") return;
+    if (!await istGesperrt()) {
+      if (sperrFenster) location.reload();
+      return;
+    }
+    if (sperrFenster) return;
+    if (gestartet) {
+      gesperrt = true;
+      if (!abgehaengt) await hochladen().catch(function (e) { console.warn("Konto:", e.message); });
+      location.reload();
+    } else {
+      sperrFenster = fenster('<h2>Dein Konto ist gesperrt</h2><p>Der Admin hat dich gesperrt. Dein Spielstand bleibt erhalten. Sobald du entsperrt bist, geht es hier von allein weiter.</p>' +
+        '<div class="ende"><button class="knopf schreiben">Nachricht an den Admin</button><button class="knopf start">Zur Startseite</button></div>', "Dein Konto ist gesperrt");
+      sperrFenster.querySelector(".schreiben").onclick = schreibeAdmin;
+      sperrFenster.querySelector(".start").onclick = function () { location.href = basis || "./"; };
+    }
+    await new Promise(function () {});
   }
 
   // ------------------------------------------------------------ Online spielen
@@ -869,11 +912,12 @@
     /// Spiel starten, sobald feststeht, welcher Spielstand gilt
     starten: function (engine, optionen) {
       imSpiel = true;
-      return vorbereiten().then(sperreOhneKonto).then(function () {
+      return vorbereiten().then(sperreOhneKonto).then(pruefeSperre).then(function () {
         if (modus === "konto") still(hochladen(true));
         // Vor dem Spiel, denn das sucht gleich beim Start nach window.Online
         if (modus === "konto" && onlineKarte()) return ladeSkript("../online.js").then(function () { still(starteOnline()); }).catch(function (e) { console.warn("Konto:", e.message); });
       }).then(function () {
+        gestartet = true;
         return engine.startGame(optionen);
       });
     },

@@ -1,6 +1,6 @@
 class_name GarageUI
 extends CanvasLayer
-## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Lack, Reifen und Federung.
+## Tuning-Garage "Turbo Garage": Leistung, Höchstgeschwindigkeit, Lack, Unterbodenbeleuchtung, Reifen und Federung.
 ## Zu viel Leistung und Tempo: nicht mehr straßenzugelassen (TÜV).
 
 signal changed
@@ -159,7 +159,8 @@ func refresh() -> void:
 		cb.pressed.connect(func(): _paint(col))
 		paint_row.add_child(cb)
 	_parts.add_child(paint_row)
-	_reward_rows()
+	_reward_paints()
+	_glow_section()
 	# Reifen und Federung: kaufen und dann auswählen, was eingebaut ist
 	if not CarData.is_hover(car_id):
 		_choice_section("Reifen", Tuning.TIRES, Tuning.tires_on(tune), Tuning.tires_owned(tune), "tires")
@@ -204,38 +205,81 @@ func _choice_section(title: String, list: Array, on: String, owned: Array, key: 
 		_parts.add_child(row2)
 
 
-## Sonderlacke und Unterbodenbeleuchtung (Belohnungen aus Missionen und Tagesaufgaben)
-func _reward_rows() -> void:
+## Sonderlacke (Belohnungen aus Missionen und Tagesaufgaben)
+func _reward_paints() -> void:
 	var q := Rewards.data(save)
-	if not q.paints.is_empty():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+	if q.paints.is_empty():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var l := Label.new()
+	l.text = "Sonderlack"
+	l.add_theme_font_size_override("font_size", 17)
+	l.custom_minimum_size = Vector2(130, 0)
+	row.add_child(l)
+	for p in Rewards.PAINTS:
+		if q.paints.has(p[0]):
+			var col: Color = p[2]
+			row.add_child(_swatch(col, func(): _paint(col, true), p[1]))
+	_parts.add_child(row)
+
+
+## Unterbodenbeleuchtung: Farben kaufen und einbauen, für jedes Auto und Motorrad
+func _glow_section() -> void:
+	var on := String(save.tune(car_id).get("glow", ""))
+	var head := HBoxContainer.new()
+	var l := Label.new()
+	l.text = "Unterbodenbeleuchtung"
+	l.add_theme_font_size_override("font_size", 20)
+	head.add_child(l)
+	_parts.add_child(head)
+	var info := Label.new()
+	info.text = "Einmal gekauft, passt die Farbe an alle deine Autos und Motorräder"
+	info.add_theme_font_size_override("font_size", 15)
+	info.add_theme_color_override("font_color", Color(0.7, 0.72, 0.8))
+	_parts.add_child(info)
+	_glows = GridContainer.new()
+	_glows.columns = 6
+	_glows.add_theme_constant_override("h_separation", 4)
+	_glows.add_theme_constant_override("v_separation", 8)
+	_parts.add_child(_glows)
+	# Das Schwebe-Bike leuchtet ab Werk blau, ganz aus geht es dort nicht
+	var hover := CarData.is_hover(car_id)
+	_glow_cell(Car.HOVER_BLUE if hover else Color(0.12, 0.12, 0.14), "Serie" if hover else "Aus",
+		"An" if on == "" else "", on == "", false, func(): _set_glow(""))
+	for g in Rewards.GLOWS:
+		var gid: String = g[0]
+		var col: Color = g[2] if gid != "rainbow" else Rewards.RAINBOW_SWATCH
+		if Rewards.has_glow(save, gid):
+			_glow_cell(col, g[1], "An" if on == gid else "Gekauft", on == gid, false, func(): _set_glow(gid))
+		else:
+			var price := Rewards.garage_price(save, int(g[3]))
+			_glow_cell(col, g[1], SaveGame.fmt_money(price), false, save.money < price, func(): _buy_glow(gid))
+
+
+var _glows: GridContainer
+
+
+## Farbfeld mit Name und Preis darunter
+func _glow_cell(col: Color, title: String, state: String, selected: bool, too_dear: bool, cb: Callable) -> void:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(88, 0)
+	v.add_theme_constant_override("separation", 1)
+	var b := _swatch(col, cb, title, selected)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.disabled = too_dear
+	v.add_child(b)
+	for t in [title, state]:
 		var l := Label.new()
-		l.text = "Sonderlack"
-		l.add_theme_font_size_override("font_size", 17)
-		l.custom_minimum_size = Vector2(130, 0)
-		row.add_child(l)
-		for p in Rewards.PAINTS:
-			if q.paints.has(p[0]):
-				var col: Color = p[2]
-				row.add_child(_swatch(col, func(): _paint(col, true), p[1]))
-		_parts.add_child(row)
-	if not q.glows.is_empty():
-		var row2 := HBoxContainer.new()
-		row2.add_theme_constant_override("separation", 6)
-		var l2 := Label.new()
-		l2.text = "Unterboden"
-		l2.add_theme_font_size_override("font_size", 17)
-		l2.custom_minimum_size = Vector2(130, 0)
-		row2.add_child(l2)
-		var on := String(save.tune(car_id).get("glow", ""))
-		row2.add_child(_swatch(Color(0.12, 0.12, 0.14), func(): _set_glow(""), "Aus", on == ""))
-		for g in Rewards.GLOWS:
-			if q.glows.has(g[0]):
-				var gid: String = g[0]
-				var gc: Color = g[2] if gid != "rainbow" else Color(1, 0.4, 0.8)
-				row2.add_child(_swatch(gc, func(): _set_glow(gid), g[1], on == gid))
-		_parts.add_child(row2)
+		l.text = t
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 14)
+		if t == state:
+			l.add_theme_color_override("font_color", Color(0.5, 1, 0.55) if selected else Color(0.7, 0.72, 0.8))
+		v.add_child(l)
+	if too_dear:
+		v.modulate.a = 0.45
+	_glows.add_child(v)
 
 
 func _swatch(col: Color, cb: Callable, tip: String, selected := false) -> Button:
@@ -250,8 +294,15 @@ func _swatch(col: Color, cb: Callable, tip: String, selected := false) -> Button
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sb)
+	b.add_theme_stylebox_override("disabled", sb)
 	b.pressed.connect(cb)
 	return b
+
+
+## Farbe kaufen und gleich einbauen
+func _buy_glow(gid: String) -> void:
+	if Rewards.buy_glow(save, gid):
+		_set_glow(gid)
 
 
 func _set_glow(gid: String) -> void:

@@ -16,18 +16,21 @@ const PAINTS := [
 	["mint", "Mint", Color(0.55, 0.95, 0.75)],
 	["copper", "Kupfer", Color(0.72, 0.38, 0.2)],
 ]
-## Unterbodenbeleuchtung: ID, Name, Farbe ("rainbow" wechselt die Farbe)
+## Unterbodenbeleuchtung: ID, Name, Farbe ("rainbow" wechselt die Farbe), Preis in der Turbo Garage.
+## Eine Farbe gehört einem danach für alle Autos und Motorräder. Manche gibt es auch als Belohnung.
 const GLOWS := [
-	["blue", "Neon-Blau", Color(0.15, 0.5, 1.0)],
-	["green", "Neon-Grün", Color(0.2, 1.0, 0.35)],
-	["pink", "Pink", Color(1.0, 0.2, 0.75)],
-	["red", "Rot", Color(1.0, 0.12, 0.1)],
-	["white", "Weiß", Color(0.95, 0.95, 1.0)],
-	["purple", "Lila", Color(0.6, 0.2, 1.0)],
-	["yellow", "Gelb", Color(1.0, 0.85, 0.1)],
-	["rainbow", "Regenbogen", Color(1, 1, 1)],
+	["blue", "Neon-Blau", Color(0.15, 0.5, 1.0), 2500],
+	["green", "Neon-Grün", Color(0.2, 1.0, 0.35), 2500],
+	["red", "Rot", Color(1.0, 0.12, 0.1), 2500],
+	["yellow", "Gelb", Color(1.0, 0.85, 0.1), 2500],
+	["orange", "Orange", Color(1.0, 0.42, 0.05), 2500],
+	["white", "Weiß", Color(0.95, 0.95, 1.0), 3000],
+	["cyan", "Türkis", Color(0.05, 1.0, 0.85), 3500],
+	["pink", "Pink", Color(1.0, 0.2, 0.75), 3500],
+	["purple", "Lila", Color(0.6, 0.2, 1.0), 3500],
+	["rainbow", "Regenbogen", Color(1, 1, 1), 15000],
 ]
-const GLOW_PRICE := 0       ## Unterbodenbeleuchtung einbauen kostet nichts, wenn freigeschaltet
+const RAINBOW_SWATCH := Color(1, 0.4, 0.8)   ## Farbfeld für Regenbogen in den Listen
 
 
 static func data(save: SaveGame) -> Dictionary:
@@ -66,6 +69,30 @@ static func has_paint(save: SaveGame, id: String) -> bool:
 
 static func has_glow(save: SaveGame, id: String) -> bool:
 	return data(save).glows.has(id)
+
+
+## Unterbodenfarbe kaufen (mit Gutschein, falls vorhanden). false: zu wenig Geld oder schon da
+static func buy_glow(save: SaveGame, id: String) -> bool:
+	var g := glow(id)
+	if g.is_empty() or has_glow(save, id):
+		return false
+	var price := garage_price(save, int(g[3]))
+	if save.money < price:
+		return false
+	save.money -= price
+	use_coupon(save, "garage")
+	data(save).glows.append(id)
+	return true
+
+
+## Ist die Unterbodenfarbe einer Belohnung schon gekauft, gibt es stattdessen ihren Preis als Geld
+static func swap_owned(save: SaveGame, r: Dictionary) -> Dictionary:
+	if not r.has("glow") or not has_glow(save, r.glow):
+		return r
+	var out := r.duplicate()
+	out.erase("glow")
+	out["money"] = int(r.get("money", 0)) + int(glow(r.glow)[3])
+	return out
 
 
 ## Belohnung vergeben. r: {"money": int, "paint": id, "glow": id, "coupon": {"kind", "pct"}}

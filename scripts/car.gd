@@ -285,46 +285,32 @@ func show_lift() -> float:
 # ---------------------------------------------------------------- Aufbau
 
 var _glow_id := ""
-var _glow_light: OmniLight3D
-var _glow_mat: StandardMaterial3D
+var _glow: Underglow
+var _plasma: StandardMaterial3D  ## Schwebe-Bike: leuchtende Schweber unter dem Bike
 
 
-## Unterbodenbeleuchtung (Belohnung aus Missionen): farbiges Licht unter dem Auto
+## Unterbodenbeleuchtung (Turbo Garage): farbiges Licht unter dem Fahrzeug. Das Schwebe-Bike
+## leuchtet auch ohne gekaufte Farbe.
 func _build_glow() -> void:
 	_glow_id = String(tune.get("glow", ""))
-	if _glow_id == "" or Rewards.glow(_glow_id).is_empty():
+	if Rewards.glow(_glow_id).is_empty():
 		_glow_id = ""
 		if not is_hover:
 			return
-	_glow_light = OmniLight3D.new()
-	_glow_light.position = Vector3(0, 0.12 + _ground_y(), 0)
-	_glow_light.omni_range = maxf(_hl, _hw) + 1.8
-	_glow_light.omni_attenuation = 1.6
-	_glow_light.light_energy = 5.0
-	_glow_light.shadow_enabled = false
-	add_child(_glow_light)
-	# Leuchtender Fleck auf dem Boden unter dem Auto
-	var quad := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(_hw * 2.0 + 1.8, _hl * 2.0 + 1.6)
-	quad.mesh = qm
-	quad.rotation.x = -PI / 2.0
-	quad.position = Vector3(0, 0.03 + _ground_y(), 0)
-	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glow_mat = StandardMaterial3D.new()
-	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_glow_mat.albedo_texture = _glow_texture()
-	quad.material_override = _glow_mat
-	quad.name = "Unterboden"
-	add_child(quad)
+	# Frei stehend (Drehscheibe) ist der Boden so weit unten, wie das Auto angehoben wurde
+	var rest := -show_lift() if freeze else _ground_y()
+	_glow = Underglow.create(self, Vector2(_hw, _hl), rest)
+	add_child(_glow)
+	if is_hover:
+		_plasma = CarModel.real_material(_model, "Plasma")
 	_set_glow_color(HOVER_BLUE if _glow_id == "" else Rewards.glow_color(_glow_id))
 
 
 func _set_glow_color(c: Color) -> void:
-	_glow_light.light_color = c
-	_glow_mat.albedo_color = Color(c.r, c.g, c.b, 0.9)
+	_glow.set_color(c)
+	if _plasma and _glow_id != "":
+		_plasma.albedo_color = c
+		_plasma.emission = c
 
 
 static var _glow_tex: ImageTexture
@@ -1973,7 +1959,7 @@ func _update_calipers() -> void:
 func _process(delta: float) -> void:
 	if is_player:
 		_player_toggles()
-	if _glow_id == "rainbow" and _glow_light:
+	if _glow_id == "rainbow" and _glow:
 		_set_glow_color(Rewards.glow_color("rainbow", Time.get_ticks_msec() / 1000.0))
 	_update_smoke()
 	_update_calipers()

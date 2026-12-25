@@ -259,7 +259,7 @@ func _rewards_box() -> Control:
 			sw.custom_minimum_size = Vector2(30, 30)
 			sw.tooltip_text = e[1]
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = e[2] if id != "rainbow" else Color(1, 0.4, 0.8)
+			sb.bg_color = e[2] if id != "rainbow" else Rewards.RAINBOW_SWATCH
 			sb.set_corner_radius_all(15)
 			sb.set_border_width_all(2)
 			sb.border_color = Color(1, 1, 1, 0.6)

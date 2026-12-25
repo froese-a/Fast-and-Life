@@ -255,6 +255,8 @@ func _police_factor() -> float:
 
 
 func add_attention(amount: float) -> void:
+	if main.in_event():      # gesperrte Straßen, die Polizei schaut nur zu
+		return
 	_calm_time = 0.0
 	attention += amount * _police_factor()
 	if attention >= 0.999:

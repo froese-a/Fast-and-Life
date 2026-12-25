@@ -62,6 +62,7 @@ var _web: WebMusic               ## im Browser statt _music
 var _music_gain := 0.0
 var _next_calm := 0
 var _calm_t := 0.0
+var _chime: AudioStreamPlayer    ## Tor oder Münze bei einem Event
 var _action := false
 
 
@@ -97,6 +98,8 @@ func _ready() -> void:
 		_sirens.append({"player": s, "node": null})
 	_boom = _player3d(500.0, 40.0)
 	_boom.stream = load(FX % "explosion")
+	_chime = _player(_world, BUS_FX)
+	_chime.stream = _make_chime()
 	_music = _player(self, BUS_MUSIC)
 	if OS.has_feature("web"):
 		_web = WebMusic.new()
@@ -133,6 +136,29 @@ func explosion(pos: Vector3) -> void:
 	_boom.global_position = pos
 	_boom.volume_db = 4.0
 	_boom.play()
+
+
+## Heller Ton beim Durchfahren eines Tors, wird zum Ziel hin höher (progress 0..1)
+func gate(progress: float) -> void:
+	_chime.volume_db = -8.0
+	_chime.pitch_scale = 1.0 + 0.5 * progress
+	_chime.play()
+
+
+static func _make_chime() -> AudioStreamWAV:
+	var rate := 22050
+	var data := PackedByteArray()
+	var n := int(rate * 0.45)
+	data.resize(n * 2)
+	for i in n:
+		var s := float(i) / rate
+		var tone := sin(TAU * 880.0 * s) + 0.5 * sin(TAU * 1320.0 * s) + 0.25 * sin(TAU * 2640.0 * s)
+		data.encode_s16(i * 2, int(tone * 0.5 * exp(-s * 9.0) * minf(s * 400.0, 1.0) * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
 
 
 func _process(delta: float) -> void:
@@ -484,7 +510,7 @@ func _update_music(delta: float) -> void:
 		if song != "":
 			_stop_song()
 		return
-	var hot: bool = main.race.is_active() or main.crime.wanted > 0
+	var hot: bool = main.race.is_active() or main.in_event() or main.crime.wanted > 0
 	if hot:
 		_action = true
 		_calm_t = CALM_DELAY

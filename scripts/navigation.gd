@@ -22,6 +22,8 @@ var target := Vector3.ZERO
 var has_target := false
 var target_name := ""
 var route: PackedVector3Array = PackedVector3Array()
+## Vorgegebener Weg (Events) statt des kürzesten: Straßenmitte vom letzten Tor bis zum Ziel
+var fixed_route := PackedVector3Array()
 
 var _nodes: Array[Vector3] = []
 var _adj: Array = []            # pro Knoten: Array von [Nachbar, Länge, Kante]
@@ -284,11 +286,31 @@ func _process(delta: float) -> void:
 func _recalc() -> void:
 	if player == null:
 		return
-	route = find_path(player.global_position, target)
+	route = _rest_of_route(player.global_position) if fixed_route.size() > 1 else find_path(player.global_position, target)
 	# Linie beginnt am Auto
 	if route.size() > 0:
 		route[0] = Vector3(player.global_position.x, route[0].y, player.global_position.z)
 	_build_ribbon()
+
+
+## Der Teil des vorgegebenen Wegs, der noch vor dem Spieler liegt. Nur ein Stück voraus suchen,
+## sonst springt die Linie, wenn der Weg später noch einmal in der Nähe vorbeikommt
+func _rest_of_route(p: Vector3) -> PackedVector3Array:
+	var best := 0
+	var bd := INF
+	var ahead := 0.0
+	for k in fixed_route.size() - 1:
+		var q := Geometry3D.get_closest_point_to_segment(Vector3(p.x, fixed_route[k].y, p.z), fixed_route[k], fixed_route[k + 1])
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d < bd:
+			bd = d
+			best = k
+		ahead += fixed_route[k].distance_to(fixed_route[k + 1])
+		if ahead > 260.0:
+			break
+	var out := PackedVector3Array([p])
+	out.append_array(fixed_route.slice(best + 1))
+	return out
 
 
 func _build_ribbon() -> void:
@@ -362,7 +384,7 @@ func _ribbon_points() -> Array[Vector3]:
 	var rights := _point_rights(center)
 	var lane: Array[Vector3] = []
 	for k in center.size():
-		lane.append(center[k] + rights[k] * LANE_OFFSET)
+		lane.append(center[k] + rights[k] * (LANE_OFFSET if fixed_route.is_empty() else 0.0))
 	# Die ersten Meter überspringen und vom Auto aus weich einfädeln
 	var join := 0
 	while join < lane.size() - 1 and lane[join].distance_to(start) < 10.0:

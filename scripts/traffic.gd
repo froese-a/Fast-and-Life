@@ -34,6 +34,18 @@ static func count() -> int:
 
 func _ready() -> void:
 	_rng.seed = 4242
+	fill()
+
+
+## Alle Autos von der Straße nehmen (gesperrte Stadt bei den Events), fill() bringt neue
+func clear() -> void:
+	for c in cars:
+		if is_instance_valid(c):
+			c.queue_free()
+	cars.clear()
+
+
+func fill() -> void:
 	var used := {}
 	var tries := 0
 	while cars.size() < count() and tries < 600:

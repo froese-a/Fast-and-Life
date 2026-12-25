@@ -25,6 +25,8 @@ const LIST := [
 	["Rennen", "races", "Rennen gefahren", "zahl"],
 	["Rennen", "wins", "Rennen gewonnen", "zahl"],
 	["Rennen", "best_lap", "Beste Runde", "runde"],
+	["Rennen", "events", "Events geschafft", "zahl"],
+	["Rennen", "events_5", "Events mit 5 Sternen", "zahl"],
 	["Unterwegs", "walk_km", "Zu Fuß", "km"],
 	["Unterwegs", "swim_km", "Geschwommen", "km"],
 	["Unterwegs", "boat_km", "Mit dem Boot", "km"],

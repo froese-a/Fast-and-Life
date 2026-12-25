@@ -1,7 +1,10 @@
 extends SceneTree
 ## Test: Kasino-Regeln, Auszahlungen und Oberfläche
 var main: Node3D
+const SPIN_END := 400
 var frame := 0
+var slot_expected := -1
+var close_expected := -1
 var fails := []
 func _initialize() -> void:
 	SaveGame.disabled = true
@@ -54,6 +57,10 @@ func _logic_tests() -> void:
 	if d.size() != 52 or seen.size() != 52: fails.append("Kartenstapel")
 func _process(_d: float) -> bool:
 	frame += 1
+	if frame > 10 and frame < SPIN_END and slot_expected < 0:
+		var ui: CasinoUI = main.casino_ui
+		if ui and ui._slot_busy:
+			slot_expected = main.save.money + ui._slot_bet * CasinoLogic.slot_payout(ui._slot_result)
 	match frame:
 		5:
 			main.hud._help.visible = false
@@ -77,9 +84,19 @@ func _process(_d: float) -> bool:
 				var before: int = main.save.money
 				c.slot_spin()
 				if main.save.money != before - c._bet(): fails.append("Automat zieht Einsatz nicht ab")
-		60:
-			main.casino_ui.closed.emit()
-		70:
+		SPIN_END:
+			# Walzen stehen, Gewinn ist ausgezahlt und angezeigt wird, was gezogen wurde
+			var c: CasinoUI = main.casino_ui
+			if c._slot_busy: fails.append("Automat bleibt nicht stehen")
+			if main.save.money != slot_expected: fails.append("Automat zahlt falsch aus")
+			# Beim Schließen während der Drehung geht der Gewinn nicht verloren
+			var before: int = main.save.money
+			c.slot_spin()
+			c._slot_result = [0, 0, 0]
+			close_expected = before + c._bet() * 99
+			c.closed.emit()
+		SPIN_END + 10:
+			if main.save.money != close_expected: fails.append("Gewinn beim Schließen verloren")
 			if main.casino_ui != null: fails.append("Kasino schließt nicht")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")
 			quit()

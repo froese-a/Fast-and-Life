@@ -1,9 +1,8 @@
 class_name Aircraft
 extends Ride
 ## Flugzeuge und Hubschrauber mit einfacher, gutmütiger Steuerung.
-## Alles geht mit einem Steuerknüppel (oder den Pfeiltasten): hoch = losfliegen und steigen,
-## runter = sinken, landen und bremsen, zur Seite = Kurve, loslassen = Höhe halten.
-## Den Schub regelt das Fluggerät selbst.
+## Rechts der Schubhebel (lever): stellt nur das Tempo ein und bleibt stehen, wo man ihn loslässt.
+## Links der Joystick: hoch = steigen, runter = sinken, zur Seite = Kurve, loslassen = Höhe halten.
 ## Der Knoten selbst dreht sich nur um die Hochachse, Nicken und Rollen macht _hull.
 
 const KINDS := {
@@ -18,14 +17,15 @@ const KINDS := {
 }
 const MAX_ALT := 420.0
 const FLOAT_DEPTH := 0.45     ## so tief liegen die Schwimmer im Wasser
-const APPROACH_ALT := 90.0    ## darunter wird beim Sinken auf Landetempo gebremst
+const LEVER_RATE := 0.7        ## so schnell wandert der Schubhebel mit Tasten oder Controller (pro Sekunde)
 const BORDER := 170.0         ## ab hier dreht das Flugzeug von allein zurück
 
 var kind := "jet"
 var color := Color.WHITE
 var cfg: Dictionary
 var home := Transform3D()
-var throttle := 0.0
+var lever := 0.0              ## Stellung des Schubhebels 0..1
+var throttle := 0.0           ## Schub der Triebwerke, folgt dem Hebel
 var airborne := false
 var crashed := false
 var altitude := 0.0           ## Höhe über Boden oder Wasser
@@ -100,8 +100,16 @@ func exit_label() -> String:
 
 
 func hint(touch: bool) -> String:
-	return "Steuerknüppel hoch: losfliegen und steigen. Runter: sinken und landen." if touch \
-		else "Pfeil hoch: losfliegen und steigen. Pfeil runter: sinken und landen."
+	if is_heli():
+		return "Joystick hoch: abheben. Schubhebel: vorwärts fliegen." if touch \
+			else "W: abheben und steigen, S: sinken. Pfeil hoch/runter: Schub."
+	return "Schubhebel nach oben, dann Joystick hoch: abheben." if touch \
+		else "Pfeil hoch: mehr Schub, dann W: abheben. S: sinken, Pfeil runter: weniger Schub."
+
+
+## Hebelstellung, ab der das Flugzeug sicher in der Luft bleibt (Hubschrauber: 0)
+func min_lever() -> float:
+	return cfg.stall * 1.1 / cfg.max
 
 
 ## Abstand von p zum Rumpf (für das Einsteigen)
@@ -113,6 +121,7 @@ func distance_from(p: Vector3) -> float:
 
 func set_player(on: bool) -> void:
 	super(on)
+	lever = 0.0
 	if on and _person == null and kind != "bizjet":
 		_person = PersonModel.build_rider({"hip": cfg.seat + Vector3(0, -0.75, -0.15), "lean": 0.0, "thigh": Vector3(0, 0.1, 1), "shin": Vector3(0, -0.8, 0.5),
 			"arm": Vector3(0, -0.8, 0.5), "hand": Vector3(0, 0.0, 1.0), "spread": 0.1, "arm_in": 0.05, "hand_in": 0.1}, GameSettings.shirt_color())
@@ -129,6 +138,7 @@ func reset_home() -> void:
 	global_transform = home
 	crashed = false
 	visible = true
+	lever = 0.0
 	throttle = 0.0
 	speed = 0.0
 	speed_kmh = 0.0
@@ -208,6 +218,8 @@ func _physics_process(delta: float) -> void:
 		stick.y = Input.get_action_strength("nose_up") - Input.get_action_strength("nose_down")
 		if main != null and main.hud != null and main.hud.joystick != null and main.hud.joystick.value.length() > 0.08:
 			stick = main.hud.joystick.value
+		var push := Input.get_action_strength("thrust_up") - Input.get_action_strength("thrust_down")
+		lever = clampf(lever + push * LEVER_RATE * delta, 0.0, 1.0)
 	stick = stick.clamp(-Vector2.ONE, Vector2.ONE)
 	fly(stick, delta)
 
@@ -257,16 +269,10 @@ func _fly_plane(stick: Vector2, delta: float) -> void:
 	var vmax: float = cfg.max
 	var stall: float = cfg.stall
 	if airborne:
-		# Schub von selbst: geradeaus voll, in Kurven weniger, beim Landen knapp über Mindesttempo
-		var landing := stick.y < -0.1 and altitude < APPROACH_ALT
-		var power := lerpf(1.0, 0.7, absf(stick.x))
-		if landing:
-			power = stall * 1.25 / vmax
-		elif stick.y < -0.1:
-			power = minf(power, 0.75)
-		throttle = move_toward(throttle, power, delta * 1.5)
-		var goal := throttle * vmax
-		speed = move_toward(speed, goal, (cfg.accel if goal > speed else cfg.accel * (0.9 if landing else 0.45)) * delta)
+		# Das Tempo kommt nur vom Schubhebel. Ganz ohne Schub gleitet es langsam zu Boden
+		throttle = move_toward(throttle, lever, delta * 1.5)
+		var goal := maxf(throttle * vmax, stall * 0.8)
+		speed = move_toward(speed, goal, cfg.accel * (1.0 if goal > speed else 0.7) * delta)
 		speed -= sin(_gamma) * 5.0 * delta
 		var want: float = stick.y * cfg.climb
 		var lift := clampf(speed / stall, 0.0, 1.3)
@@ -299,22 +305,16 @@ func _fly_plane(stick: Vector2, delta: float) -> void:
 			_warn(vel, delta)
 	else:
 		# Auf dem Boden oder dem Wasser rollen
-		# Knüppel weit hoch = Startlauf, ein bisschen hoch oder nur zur Seite = langsam rollen
-		var braking := stick.y < -0.1
-		var goal := 0.0
-		if stick.y > 0.5:
-			goal = vmax
-		elif stick.y > 0.1:
-			goal = stick.y * 30.0
-		elif absf(stick.x) > 0.3 and not braking:
-			goal = 4.0
-		throttle = move_toward(throttle, goal / vmax, delta * 1.5)
-		if goal > 0.0:
-			speed = move_toward(speed, goal, (cfg.accel if goal > speed else 6.0) * delta)
-		elif braking:
+		# Etwas Schub = langsam rollen, viel Schub = Startlauf, kein Schub = ausrollen.
+		# Ohne Schub bremst der Joystick nach unten, im Stand rollt es damit rückwärts
+		throttle = move_toward(throttle, lever, delta * 1.5)
+		var goal := throttle * vmax
+		if lever > 0.0:
+			speed = move_toward(speed, goal, (cfg.accel if goal > speed else 8.0) * delta)
+		elif stick.y < -0.1:
 			speed = move_toward(speed, -3.0, (16.0 if speed > 0.0 else 2.0) * delta)
 		else:
-			speed = move_toward(speed, 0.0, (3.5 if _on_water else 5.0) * delta)
+			speed = move_toward(speed, 0.0, (3.5 if _on_water else 8.0) * delta)
 		var tight := clampf(absf(speed) / 4.0, 0.0, 1.0) / (1.0 + maxf(absf(speed) - 12.0, 0.0) * 0.05)
 		rotation.y += -stick.x * 0.9 * tight * signf(speed) * delta
 		var fwd := global_basis.z
@@ -344,7 +344,7 @@ func _fly_plane(stick: Vector2, delta: float) -> void:
 			nose = -0.08 * clampf(stick.y, 0.0, 1.0)
 		var slope := 0.0 if g.water else -asin(clampf(-fwd.dot(g.n), -0.4, 0.4))
 		_pitch = lerpf(_pitch, nose + slope, 1.0 - exp(-delta * 5.0))
-		if speed >= stall and (stick.y > 0.15 or speed > stall * 1.7):
+		if speed >= stall and (stick.y > 0.15 or (speed > stall * 1.7 and stick.y > -0.1)):
 			airborne = true
 			_gamma = 0.06
 			global_position.y += 0.1
@@ -359,7 +359,6 @@ func _touch_down(g: Dictionary) -> void:
 	airborne = false
 	_on_water = g.water
 	_touched = 0.5
-	throttle = 0.0
 	altitude = 0.0
 	_vy = 0.0
 
@@ -381,7 +380,7 @@ func _warn(vel: Vector3, delta: float) -> void:
 
 func _fly_heli(stick: Vector2, delta: float) -> void:
 	var up := stick.y
-	throttle = clampf(up * 0.5 + 0.5, 0.0, 1.0)
+	throttle = move_toward(throttle, lever, delta * 1.5)
 	_spin = minf(_spin + delta / 1.6, 1.0)
 	var ready := _spin >= 0.95
 	if not airborne:
@@ -394,12 +393,16 @@ func _fly_heli(stick: Vector2, delta: float) -> void:
 		if ready and up > 0.1:
 			airborne = true
 		return
-	# Hoch: erst senkrecht weg, dann immer schneller vorwärts. Loslassen: Tempo und Höhe halten.
-	# Runter: abbremsen und senkrecht sinken, leicht gedrückt sinkt er im Weiterfliegen
-	if up > 0.05:
-		speed = move_toward(speed, cfg.max, cfg.accel * up * clampf((altitude - 5.0) / 8.0, 0.0, 1.0) * delta)
-	elif up < -0.05:
-		speed = move_toward(speed, 0.0, 22.0 * up * up * delta)
+	# Der Schubhebel stellt das Tempo nach vorn ein, ohne Schub schwebt er auf der Stelle.
+	# Der Joystick steigt und sinkt senkrecht. Dicht über dem Boden wird nicht beschleunigt,
+	# und wer aufsetzt, bremst ab
+	var goal: float = throttle * cfg.max
+	if altitude < 0.5 and up <= 0.0:
+		speed = move_toward(speed, 0.0, 22.0 * delta)
+	elif goal > speed:
+		speed = move_toward(speed, goal, cfg.accel * clampf((altitude - 2.0) / 6.0, 0.0, 1.0) * delta)
+	else:
+		speed = move_toward(speed, goal, 16.0 * delta)
 	var vy_goal: float = up * cfg.climb
 	if global_position.y > MAX_ALT - 40.0:
 		vy_goal = minf(vy_goal, (MAX_ALT - global_position.y) * 0.25)

@@ -159,15 +159,17 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Licht | L | „Licht“ | Steuerkreuz links |
 | Kamera (hinten / Ich-Perspektive: Motorhaube, sonst Augenhöhe) | C | „Kamera“ | Steuerkreuz oben |
 | Kamera drehen | Maus ziehen | auf dem Bild wischen | – |
-| Flugzeug und Hubschrauber: losfliegen, steigen | Pfeil hoch / W | Steuerknüppel hoch | linker Stick |
-| Flugzeug und Hubschrauber: sinken, landen, bremsen | Pfeil runter / S | Steuerknüppel runter | linker Stick |
-| Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Steuerknüppel zur Seite | linker Stick |
+| Flugzeug und Hubschrauber: Schub (bleibt stehen, wo man loslässt) | Pfeil hoch / runter | Schubhebel rechts | Trigger rechts mehr, links weniger |
+| Flugzeug und Hubschrauber: steigen / sinken | W / S | Joystick links hoch / runter | linker Stick |
+| Flugzeug und Hubschrauber: Kurve | A / D oder Pfeile | Joystick links zur Seite | linker Stick |
 | Karte und Navi | M | Minikarte antippen | Select |
 | Auto zurück auf die Straße | R | „Reset“ | Y |
 | Betreten, Rennen starten usw. | Enter oder F (bei der Lichtsäule) | Symbol links am Ortsfenster | B |
 | StVO-Modus an/aus | V | „StVO“ | – |
 | Aufträge (Tagesaufgaben, Missionen) | J | Stern-Symbol links oben | – |
 | Hilfe (im Rennen: Pause) | F1 oder Esc | „?“, im Rennen die Pause-Taste | Start |
+
+**Fliegen:** Der Schubhebel stellt nur das Tempo ein, der Joystick nur die Richtung. Flugzeug starten: Schub nach oben, dann Joystick hoch. Der gelbe Strich am Hebel ist der Mindestschub, darunter sinkt das Flugzeug von selbst. Landen: Schub unter den Strich, Joystick leicht runter, am Boden Schub ganz weg. Ohne Schub bremst der Joystick nach unten und rollt im Stand rückwärts. Hubschrauber: Joystick hoch hebt ab, der Schub fliegt vorwärts, ohne Schub schwebt er auf der Stelle (`scripts/aircraft.gd`, `scripts/throttle_lever.gd`).
 
 **Rückwärtsfahren:** Bremse einfach gedrückt halten. Das Auto bremst bis zum Stillstand und fährt dann von selbst rückwärts. Mit Gas im Stand geht es wieder vorwärts.
 

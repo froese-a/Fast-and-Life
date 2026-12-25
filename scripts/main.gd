@@ -467,9 +467,10 @@ func _build_ground() -> void:
 	add_child(wall)
 
 
-## Lichtsäulen: eine zylindrische, leuchtende Säule vor jedem Ort mit Punkt auf der Karte,
-## darin schwebt das Symbol des Ortes. Sie steht auf dem Gehweg, das Banner kommt schon beim
-## Vorbeifahren auf der Straße (BANNER_R).
+## Lichtsäulen: eine zylindrische, leuchtende Säule vor jedem Ort, den man betreten oder
+## benutzen kann (BEACON_KINDS), darin schwebt das Symbol des Ortes. Orte ohne Aktion
+## (Stunt-Park, Halfpipe, Flughafen ...) haben nur das Banner und den Punkt auf der Karte.
+## Die Säule steht auf dem Gehweg, das Banner kommt schon beim Vorbeifahren auf der Straße (BANNER_R).
 func _build_beacons() -> void:
 	_beacons.clear()
 	if Gfx.has_track:
@@ -482,24 +483,28 @@ func _build_beacons() -> void:
 			# Abstand halten, damit sich zwei Säulen nicht im Weg stehen
 			spot = city.entrance_spot(b, PackedVector2Array(_beacons.map(func(bc): return bc.pos)), 12.0)
 		b["pillar"] = spot
-		_add_beacon(spot, b.color, BEACON_ICONS.get(b.kind, b.kind), b)
+		if b.kind in BEACON_KINDS:
+			_add_beacon(spot, b.color, b.kind, b)
+		else:
+			_beacons.append({"pos": spot, "b": b, "node": null})
 
 
 const BEACON_R := 1.3          # Radius der Säule (m), passt auf den Gehweg
 const BANNER_R := 14.0         # so nah (m) erscheint das Banner: von beiden Fahrspuren aus
-const BEACON_ICONS := {"stunt": "jump"}
-var _beacons: Array = []        # [{pos: Vector2, b: Gebäude}]
+## Orte mit einer Aktion: betreten, Auto verkaufen, umlackieren
+const BEACON_KINDS := ["dealer", "garage", "home", "bank", "casino", "clothes", "hangar", "fence", "paint"]
+var _beacons: Array = []        # [{pos: Vector2, b: Gebäude, node: Säule oder null (nur Banner)}]
 var _beacon_icons := {}         # "art|farbe" -> Textur
 
 
 func _add_beacon(pos: Vector2, col: Color, icon: String, b: Dictionary) -> void:
-	_beacons.append({"pos": pos, "b": b})
 	var y := Terrain.height(pos.x, pos.y)
 	if y < Terrain.WATER_Y:
 		y = Terrain.WATER_Y
 	var root := Node3D.new()
 	root.position = Vector3(pos.x, y, pos.y)
 	add_child(root)
+	_beacons.append({"pos": pos, "b": b, "node": root})
 	# Ein dünner Lichtzylinder, nach oben ausblendend
 	var cm := CylinderMesh.new()
 	cm.top_radius = BEACON_R
@@ -571,7 +576,7 @@ func _beacon_icon(icon: String, col: Color) -> Texture2D:
 	return tex
 
 
-## Ort, dessen Lichtsäule am nächsten bei p steht (leer = keine in Banner-Nähe)
+## Ort, dessen Eingang am nächsten bei p liegt, mit oder ohne Lichtsäule (leer = keiner in Banner-Nähe)
 func _beacon_building(p: Vector3) -> Dictionary:
 	var q := Vector2(p.x, p.z)
 	var best := {}

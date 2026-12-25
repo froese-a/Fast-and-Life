@@ -1,5 +1,5 @@
 extends SceneTree
-## Test: Lichtsäulen stehen auf dem Gehweg, sind dünn, und das Banner kommt von der Straße aus
+## Test: Lichtsäulen gibt es nur an Orten mit Aktion, sie stehen auf dem Gehweg, sind dünn, und das Banner kommt von der Straße aus
 var main: Node3D
 var frame := 0
 var fails := []
@@ -31,6 +31,11 @@ func _process(_d: float) -> bool:
 		for bc in main._beacons:
 			var n: String = bc.b.get("name", "Rennstrecke/Anleger")
 			_check(n, bc.pos)
+			if bc.b.get("kind", "") in ["stunt", "halfpipe", "loop", "airport", "harbor", "police"]:
+				if bc.node != null:
+					fails.append("Säule ohne Aktion: " + n)
+			elif bc.node == null:
+				fails.append("Säule fehlt: " + n)
 			if not bc.b.is_empty() and main.city._nearest_all(bc.pos)[0] < 12.0:
 				todo.append(bc)
 				if main.city.building_near(Vector3(bc.pos.x, 0, bc.pos.y), 0.5) != {}:

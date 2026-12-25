@@ -317,7 +317,7 @@ func _pipe_arrows(sb: SiteBuilder, dir: float, col: Color) -> void:
 			sb._quad(sb._floor, tip, back, back - Vector3(dir * 1.8, 0, 0), tip - Vector3(dir * 1.8, 0, 0), Vector3.UP, col)
 
 
-## Ort mit Lichtsäule und Punkt auf den Karten
+## Ort mit Banner und Punkt auf den Karten (Lichtsäule nur mit Aktion: main.BEACON_KINDS)
 func _stunt_place(title: String, kind: String, col: Color, rect: Rect2, spot: Vector2) -> void:
 	buildings.append({"name": title, "kind": kind, "color": col, "model": "", "rect": rect, "rot": 0.0, "spot": spot})
 

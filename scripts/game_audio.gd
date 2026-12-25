@@ -299,6 +299,17 @@ func _on_damaged(amount: float) -> void:
 	_hit.play()
 
 
+## Zusammenstoß zweier Boote mit kmh, an dem der Spieler beteiligt ist
+func boat_crash(kmh: float) -> void:
+	if _hit_pause > 0.0:
+		return
+	_hit_pause = 0.25
+	_hit.stream = load(FX % ("crash_big" if kmh > 35.0 else "crash_small"))
+	_hit.volume_db = clampf(-14.0 + kmh * 0.35, -12.0, 1.0)
+	_hit.pitch_scale = randf_range(0.75, 0.9)
+	_hit.play()
+
+
 # ---------------------------------------------------------------- Boot, Jetski, Flugzeug, Taxi
 
 func _update_ride() -> void:

@@ -2,6 +2,7 @@ extends SceneTree
 ## Baut Motorräder, Jetski, Jets, Hubschrauber und Wasserflugzeug aus Code und speichert sie als .glb.
 ## Alle Formen sind selbst entworfen (keine fremden Modelle, keine echten Marken).
 ## Aufruf (Ergebnis liegt im Repo):  godot --headless -s tools/build_vehicles.gd
+## Nur Motorboot, Polizeiboot, Sportboot und Yacht:  ... -s tools/build_vehicles.gd -- boote
 ## Vorn ist +Z, links ist +X, Boden y = 0. Der Lack heißt "Paint", Leuchten wie bei den Autos.
 
 const Kit := preload("res://tools/mesh_kit.gd")
@@ -18,6 +19,11 @@ var chrome := _mat("Chrome", Color(0.82, 0.83, 0.86), 0.14, 1.0)
 var glass := _glass()
 var window := _mat("Window", Color(0.03, 0.05, 0.08), 0.06, 0.6)
 var head := _mat("Headlight", Color(1, 0.97, 0.9), 0.1, 0.0, 1.2)
+var teak := _mat("Teak", Color(0.5, 0.32, 0.18), 0.7, 0.0)
+var carpet := _mat("Carpet", Color(0.2, 0.21, 0.23), 0.95, 0.0)
+var cream := _mat("Cushion", Color(0.78, 0.72, 0.62), 0.7, 0.0)
+var blue := _mat("PoliceBlue", Color(0.03, 0.12, 0.42), 0.25, 0.2)
+var green := _mat("NavGreen", Color(0.03, 0.5, 0.15), 0.1, 0.0, 0.5)
 var tail := _mat("Brakelight", Color(0.55, 0.02, 0.02), 0.1, 0.0, 0.4)
 var sig := _mat("Signallight", Color(0.55, 0.32, 0.04), 0.1, 0.0, 0.4)
 
@@ -42,19 +48,29 @@ static func _glass() -> StandardMaterial3D:
 
 
 func _initialize() -> void:
+	if "boote" in OS.get_cmdline_user_args():
+		_boats()
+		quit()
+		return
 	for d in [BIKES, CRAFT]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(d))
 	_save(_sport(), BIKES + "sport.glb")
 	_save(_cruiser(), BIKES + "cruiser.glb")
 	_save(_enduro(), BIKES + "enduro.glb")
 	_save(_jetski(), CRAFT + "jetski.glb")
-	_save(_speedboat(), CRAFT + "speedboat.glb")
-	_save(_yacht(), CRAFT + "yacht.glb")
+	_boats()
 	_save(_jet(), CRAFT + "jet.glb")
 	_save(_bizjet(), CRAFT + "bizjet.glb")
 	_save(_heli(), CRAFT + "heli.glb")
 	_save(_seaplane(), CRAFT + "seaplane.glb")
 	quit()
+
+
+func _boats() -> void:
+	_save(_motorboat(), CRAFT + "motorboat.glb")
+	_save(_policeboat(), CRAFT + "policeboat.glb")
+	_save(_speedboat(), CRAFT + "speedboat.glb")
+	_save(_yacht(), CRAFT + "yacht.glb")
 
 
 func _save(root: Node3D, path: String) -> void:
@@ -309,57 +325,434 @@ func _jetski() -> Node3D:
 	return root
 
 
-## Sportboot: langer, flacher Rumpf mit offenem Cockpit und zwei Außenbordern (y = 0 Wasserlinie)
+# ---------------------------------------------------------------- Boote (y = 0 ist die Wasserlinie)
+
+## Bootsrumpf mit Kiel, Kimmkante und ausgestellten Bordwänden.
+## stations: [z, halbe Breite oben, Höhe der Bordkante, halbe Breite an der Kimm, Höhe der Kimm, Höhe des Kiels], von hinten nach vorn
+## bands: Farben der Bordwand von unten nach oben: [Anteil bis (0..1), Material]
+## zones: Aufteilung innen, lückenlos von hinten nach vorn: {to (z), floor (Höhe, fehlt = Deck), mat, rim (Breite der Bordkante), camber (Wölbung des Decks)}
+func _hull(k: Kit, stations: Array, bands: Array, zones: Array, bottom: Material, rail: Material) -> Array:
+	# Dichte Tabelle der Spanten
+	var ribs := []
+	for i in stations.size() - 1:
+		for j in 6:
+			var s := []
+			for q in 6:
+				s.append(cubic_interpolate(stations[i][q], stations[i + 1][q], stations[maxi(i - 1, 0)][q], stations[mini(i + 2, stations.size() - 1)][q], j / 6.0))
+			ribs.append(s)
+	ribs.append(stations[-1])
+	var away := func(p: Vector3) -> Vector3: return p - Vector3(0, _rib(ribs, p.z)[2] + 0.1, p.z)
+	var up := func(_p: Vector3) -> Vector3: return Vector3.UP
+	var aft := func(_p: Vector3) -> Vector3: return Vector3.FORWARD
+	# Unterseite mit einer Längsstufe
+	var lines := []
+	for s in ribs:
+		lines.append([Vector3(0, s[5], s[0]), Vector3(s[3] * 0.5, lerpf(s[5], s[4], 0.46), s[0]), Vector3(s[3] * 0.54, lerpf(s[5], s[4], 0.46), s[0]), Vector3(s[3], s[4], s[0])])
+	k.add_open(bottom, Kit.sheet(lines), away, true, 20.0)
+	k.add_open(bottom, _to_center(lines[0]), aft, true)
+	# Bordwand in Farbstreifen
+	var t0 := 0.0
+	for b in bands:
+		lines = []
+		for s in ribs:
+			var l := []
+			for j in 5:
+				l.append(_side(s, lerpf(t0, b[0], j / 4.0)))
+			lines.append(l)
+		k.add_open(b[1], Kit.sheet(lines), away, true)
+		k.add_open(b[1], _to_center(lines[0]), aft, true)
+		t0 = b[0]
+	# Scheuerleiste rundum
+	var edge := []
+	for s in ribs:
+		edge.append(Vector3(s[1] + 0.012, s[2] - 0.045, s[0]))
+	k.add(rail, Kit.tube(edge, 0.036, 6), true)
+	k.add(rail, Kit.tube([edge[0], Vector3(0, edge[0].y, edge[0].z - 0.01)], 0.036, 6), true)
+	# Deck und offene Bereiche
+	var z0: float = ribs[0][0]
+	for i in zones.size():
+		var zo: Dictionary = zones[i]
+		var zs := []
+		for j in 13:
+			zs.append(lerpf(z0, zo.to, j / 12.0))
+		if not zo.has("floor"):
+			var c: float = zo.get("camber", 0.0)
+			lines = []
+			for z in zs:
+				var s := _rib(ribs, z)
+				var l := []
+				for j in 7:
+					l.append(Vector3(s[1] * j / 6.0, _deck_y(s, j / 6.0, c), z))
+				lines.append(l)
+			k.add_open(zo.mat, Kit.sheet(lines), up, true)
+		else:
+			var rim: float = zo.get("rim", 0.15)
+			var tops := []
+			var walls := []
+			var floors := []
+			for z in zs:
+				var s := _rib(ribs, z)
+				var x: float = s[1] - rim
+				tops.append([Vector3(s[1], s[2], z), Vector3(s[1] - rim * 0.5, s[2] + 0.025, z), Vector3(x, s[2], z)])
+				walls.append([Vector3(x, s[2], z), Vector3(x - 0.03, zo.floor, z)])
+				floors.append([Vector3(x - 0.03, zo.floor, z), Vector3(0, zo.floor, z)])
+			k.add_open(paint2, Kit.sheet(tops), up, true)
+			k.add_open(zo.get("wall", paint2), Kit.sheet(walls), func(_p: Vector3) -> Vector3: return Vector3.LEFT, true)
+			k.add_open(zo.mat, Kit.sheet(floors), up, true)
+			# Schotten vorn und hinten bis zum Deck dahinter
+			for e in [[z0, i - 1, Vector3.BACK], [zo.to, i + 1, Vector3.FORWARD]]:
+				var s := _rib(ribs, e[0])
+				var c2: float = zones[e[1]].get("camber", 0.0)
+				var top: float = zones[e[1]].get("floor", -99.0)
+				var lo := []
+				var hi := []
+				for j in 7:
+					var x: float = (s[1] - rim) * j / 6.0
+					lo.append(Vector3(x, zo.floor, e[0]))
+					hi.append(Vector3(x, maxf(top, zo.floor) if top > -90.0 else _deck_y(s, x / s[1], c2), e[0]))
+				k.add_open(paint2, Kit.sheet([lo, hi]), func(_p: Vector3) -> Vector3: return e[2], true)
+		z0 = zo.to
+	return ribs
+
+
+## Spant an der Stelle z
+static func _rib(ribs: Array, z: float) -> Array:
+	for i in ribs.size() - 1:
+		if z <= ribs[i + 1][0]:
+			var t := clampf((z - ribs[i][0]) / maxf(ribs[i + 1][0] - ribs[i][0], 0.0001), 0.0, 1.0)
+			var out := []
+			for q in 6:
+				out.append(lerpf(ribs[i][q], ribs[i + 1][q], t))
+			out[0] = z
+			return out
+	return ribs[-1]
+
+
+## Punkt auf der Bordwand: t = 0 an der Kimm, 1 an der Bordkante. Vorn lädt sie nach oben aus.
+static func _side(s: Array, t: float) -> Vector3:
+	var flare := clampf((s[1] - s[3]) * 2.0, 0.0, 0.9)
+	return Vector3(lerpf(s[3] + 0.03, s[1], pow(t, 1.0 + flare)), lerpf(s[4], s[2], t), s[0])
+
+
+static func _deck_y(s: Array, f: float, camber: float) -> float:
+	return s[2] + camber * (1.0 - f * f) * clampf(s[1] * 1.6, 0.0, 1.0)
+
+
+static func _to_center(line: Array) -> PackedVector3Array:
+	return Kit.sheet([line, line.map(func(p: Vector3) -> Vector3: return Vector3(0, p.y, p.z))])
+
+
+## Linie auf der Bordkante von z0 bis z1, um in nach innen und up nach oben versetzt (Reling, Beschläge)
+func _along(ribs: Array, z0: float, z1: float, inset: float, up: float, n := 10) -> Array:
+	var out := []
+	for i in n + 1:
+		var s := _rib(ribs, lerpf(z0, z1, float(i) / n))
+		out.append(Vector3(maxf(s[1] - inset, 0.02), s[2] + up, s[0]))
+	return out
+
+
+## Reling aus Chromrohr mit Stützen, vorn geschlossen
+func _railing(k: Kit, ribs: Array, z0: float, z1: float, h: float, posts: int, r := 0.016) -> void:
+	var top := _along(ribs, z0, z1, 0.1, h)
+	k.add(chrome, Kit.tube([_along(ribs, z0 - 0.15, z0, 0.1, 0.0, 1)[0]] + top + [Vector3(0, top[-1].y, top[-1].z + 0.04)], r, 6), true)
+	for i in posts:
+		var z := lerpf(z0, z1, (i + 0.5) / posts)
+		k.add(chrome, Kit.tube([_along(ribs, z, z, 0.1, 0.0, 1)[0], _along(ribs, z, z, 0.1, h, 1)[0]], r * 0.8, 6), true)
+
+
+## Klampe zum Festmachen
+func _cleat(k: Kit, p: Vector3) -> void:
+	k.add(chrome, Kit.tube([p + Vector3(0, 0.05, -0.1), p + Vector3(0, 0.05, 0.1)], 0.014, 6), true)
+	k.add(chrome, Kit.cone(p, p + Vector3(0, 0.05, 0), 0.03, 0.018, 8), true)
+
+
+## Gebogene Frontscheibe mit Rahmen. half: halbe Breite, z: Mitte vorn, bend: Enden so weit hinten, h: Höhe, rake: Neigung nach hinten
+func _windscreen(k: Kit, half: float, z: float, bend: float, base: Callable, h: float, rake: float) -> void:
+	var lo := []
+	var hi := []
+	for i in 15:
+		var f := i / 7.0 - 1.0
+		var g := pow(absf(f), 2.6)
+		var zz := z - bend * g
+		lo.append(Vector3(half * f, base.call(half * f, zz), zz))
+		hi.append(Vector3(half * f * 0.95, base.call(half * f, zz) + h * (1.0 - 0.3 * g), zz - rake * (1.0 - 0.3 * g)))
+	var pane := Kit.sheet([lo, hi])
+	var front := func(p: Vector3) -> Vector3: return Vector3(p.x * 0.6, 0.4, 1.0)
+	k.add_open(glass, pane, front)
+	k.add_open(glass, pane, func(p: Vector3) -> Vector3: return -front.call(p))
+	k.add(chrome, Kit.tube(hi, 0.016, 6))
+	k.add(black, Kit.tube(lo, 0.02, 6))
+	for i in [0, 5, 9, 14]:
+		k.add(chrome, Kit.tube([lo[i], hi[i]], 0.013, 6))
+
+
+## Umriss einer Kajüte: hinten gerade, vorn rund. w: halbe Breite, z0/z1: hinten/vorn, r: Länge der Rundung
+static func _plan(w: float, z0: float, z1: float, r: float, y: float) -> Array:
+	var out := [Vector3(0, y, z0), Vector3(w * 0.5, y, z0), Vector3(w - 0.06, y, z0), Vector3(w, y, z0 + 0.08)]
+	for i in 4:
+		out.append(Vector3(w, y, lerpf(z0 + 0.1, z1 - r, (i + 1) / 4.0)))
+	for i in range(1, 9):
+		var a := PI * 0.5 * i / 8.0
+		out.append(Vector3(w * pow(cos(a), 0.62) if i < 8 else 0.0, y, z1 - r + r * pow(sin(a), 0.8)))
+	return out
+
+
+## Wand zwischen zwei Umrissen, von außen und innen sichtbar
+func _wall(k: Kit, mat: Material, lo: Array, hi: Array, from := 0) -> void:
+	var c := Vector3(0, 0, (lo[0].z + lo[-1].z) * 0.5)
+	var t := Kit.sheet([lo.slice(from), hi.slice(from)])
+	k.add_open(mat, t, func(p: Vector3) -> Vector3: return Vector3(p.x, 0, p.z - c.z), true)
+	k.add_open(mat, t, func(p: Vector3) -> Vector3: return Vector3(-p.x, 0, c.z - p.z), true)
+
+
+## Flache Platte mit rundem Umriss (Dach): Ober- und Unterseite plus Kante
+func _slab(k: Kit, mat: Material, plan: Array, h: float, dome := 0.05) -> void:
+	var rows := []
+	for f in [1.0, 0.8, 0.5, 0.0]:
+		rows.append(plan.map(func(p: Vector3) -> Vector3:
+			var m := Vector3(0, p.y, (plan[0].z + plan[-1].z) * 0.5)
+			var q := m.lerp(p, f)
+			return Vector3(q.x, p.y + h + dome * (1.0 - f * f), q.z)))
+	k.add_open(mat, Kit.sheet(rows), func(_p: Vector3) -> Vector3: return Vector3.UP, true)
+	var low := plan.map(func(p: Vector3) -> Vector3: return Vector3(0, p.y, p.z))
+	k.add_open(mat, Kit.sheet([plan, low]), func(_p: Vector3) -> Vector3: return Vector3.DOWN, true)
+	var c: float = (plan[0].z + plan[-1].z) * 0.5
+	k.add_open(mat, Kit.sheet([plan, rows[0]]), func(p: Vector3) -> Vector3: return Vector3(p.x, 0, p.z - c), true)
+
+
+## Außenborder: Haube, Schaft, Antiventilationsplatte, Getriebe und Schraube
+func _outboard(k: Kit, at: Vector3, s: float, both: bool) -> void:
+	var x := at.x
+	var y := at.y
+	var z := at.z
+	var cowl := func(zz: float, yy: float, w: float, u: float, d: float) -> Array: return [z + zz * s, y + yy * s, w * s, u * s, d * s, 3.2]
+	k.add(black, Kit.loft([cowl.call(-0.42, 0.42, 0.1, 0.12, 0.22), cowl.call(-0.3, 0.46, 0.18, 0.2, 0.3), cowl.call(0.0, 0.5, 0.2, 0.22, 0.32), cowl.call(0.22, 0.48, 0.15, 0.17, 0.28), cowl.call(0.28, 0.46, 0.09, 0.1, 0.2)], x), both)
+	k.add(paint, Kit.loft([cowl.call(-0.34, 0.5, 0.172, 0.035, 0.035), cowl.call(0.0, 0.54, 0.207, 0.035, 0.035), cowl.call(0.22, 0.52, 0.155, 0.03, 0.03)], x), both)
+	k.add(chrome, Kit.box(Vector3(0.405, 0.012, 0.36) * s, Vector3(x, y + 0.36 * s, z - 0.08 * s)), both)
+	k.add(black, Kit.box(Vector3(0.13, 0.75, 0.26) * s, Vector3(x, y - 0.12 * s, z - 0.06 * s), Vector3.ZERO, 1.2), both)
+	k.add(black, Kit.box(Vector3(0.24, 0.02, 0.44) * s, Vector3(x, y - 0.42 * s, z - 0.12 * s)), both)
+	k.add(black, Kit.loft([[z - 0.34 * s, y - 0.68 * s, 0.04 * s, 0.04 * s, 0.04 * s], [z - 0.1 * s, y - 0.68 * s, 0.065 * s, 0.065 * s, 0.065 * s], [z + 0.16 * s, y - 0.68 * s, 0.01 * s, 0.01 * s, 0.01 * s]], x), both)
+	for i in 3:
+		var a := TAU * i / 3.0
+		k.add(metal, Kit.box(Vector3(0.085, 0.14, 0.012) * s, Vector3(x, y - 0.68 * s, z - 0.36 * s) + Vector3(sin(a), cos(a), 0) * 0.1 * s, Vector3(0, 0.5, -a)), both)
+	k.add(metal, Kit.box(Vector3(0.22, 0.34, 0.16) * s, Vector3(x, y + 0.05 * s, z + 0.24 * s)), both)
+
+
+## Steuerrad mit drei Speichen, Mitte c, zum Fahrer geneigt
+func _wheel_boat(k: Kit, c: Vector3, r: float) -> void:
+	var b := Basis(Vector3.RIGHT, -0.5)
+	var pts := []
+	for i in 17:
+		var a := TAU * i / 16.0
+		pts.append(c + b * Vector3(cos(a) * r, sin(a) * r, 0))
+	k.add(rubber, Kit.tube(pts, 0.018, 6))
+	for i in 3:
+		var a := PI * 0.5 + TAU * i / 3.0
+		k.add(chrome, Kit.tube([c, c + b * Vector3(cos(a) * r, sin(a) * r, 0)], 0.01, 5))
+	k.add(black, Kit.tube([c + b * Vector3(0, 0, -0.02), c + b * Vector3(0, 0, 0.22)], 0.035, 8))
+
+
+## Bootssessel: Sockel, Sitz, Lehne, Seitenwangen
+func _chair(k: Kit, p: Vector3, floor_y: float, mat: Material, both: bool, w := 0.52) -> void:
+	k.add(chrome, Kit.cone(Vector3(p.x, floor_y, p.z), Vector3(p.x, p.y - 0.08, p.z), 0.07, 0.06, 10), both)
+	k.add(mat, Kit.loft([[p.z - 0.26, p.y, w * 0.46, 0.07, 0.09, 4.0], [p.z, p.y, w * 0.5, 0.06, 0.09, 4.0], [p.z + 0.28, p.y + 0.01, w * 0.46, 0.05, 0.08, 4.0]], p.x), both)
+	var b := []
+	for q in [[0.0, 0.46, 0.08], [0.25, 0.5, 0.08], [0.5, 0.48, 0.06], [0.62, 0.36, 0.04]]:
+		b.append(_flat_ring(Vector3(p.x, p.y + q[0], p.z - 0.27 - q[0] * 0.2), w * q[1], q[2]))
+	k.add(mat, Kit.skin(b), both)
+	k.add(paint, Kit.box(Vector3(w * 0.5, 0.03, 0.02), Vector3(p.x, p.y + 0.46, p.z - 0.29)), both)
+
+
+## Waagerechter, abgerundeter Querschnitt (Lehnen, Polster)
+static func _flat_ring(c: Vector3, hx: float, hz: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		out.append(c + Vector3(signf(cos(a)) * pow(absf(cos(a)), 0.5) * hx, 0, signf(sin(a)) * pow(absf(sin(a)), 0.7) * hz))
+	return out
+
+
+## Bank mit Polster und Lehne quer im Boot
+func _bench(k: Kit, z: float, y: float, floor_y: float, half: float, mat: Material) -> void:
+	k.add(paint2, Kit.box(Vector3(half * 2.0, y - floor_y - 0.08, 0.5), Vector3(0, (y + floor_y - 0.08) * 0.5, z)))
+	for sx in [-1.0, 1.0]:
+		k.add(mat, Kit.loft([[z - 0.26, y, half * 0.47, 0.06, 0.09, 5.0], [z + 0.28, y, half * 0.47, 0.05, 0.09, 5.0]], sx * half * 0.5))
+		k.add(mat, Kit.skin([_flat_ring(Vector3(sx * half * 0.5, y, z - 0.24), half * 0.47, 0.08), _flat_ring(Vector3(sx * half * 0.5, y + 0.36, z - 0.31), half * 0.47, 0.07), _flat_ring(Vector3(sx * half * 0.5, y + 0.41, z - 0.32), half * 0.42, 0.04)]))
+
+
+## Positionslichter am Bug: links rot, rechts grün
+func _nav_lights(k: Kit, p: Vector3) -> void:
+	k.add(tail, Kit.ball(p, Vector3(0.035, 0.03, 0.06), 8))
+	k.add(green, Kit.ball(Vector3(-p.x, p.y, p.z), Vector3(0.035, 0.03, 0.06), 8))
+
+
+## Offenes Motorboot, 5,7 m: Leihboote und Ausflugsboote
+func _motorboat() -> Node3D:
+	var k := Kit.new()
+	var ribs := _hull(k, [[-2.55, 1.02, 0.66, 0.9, 0.04, -0.26], [-1.2, 1.1, 0.68, 0.96, 0.04, -0.32], [0.4, 1.1, 0.73, 0.92, 0.06, -0.33], [1.6, 0.92, 0.82, 0.66, 0.14, -0.28], [2.4, 0.56, 0.92, 0.3, 0.3, -0.1], [2.85, 0.24, 0.99, 0.09, 0.55, 0.3], [3.08, 0.03, 1.03, 0.015, 0.9, 0.82]],
+		[[0.16, paint2], [0.72, paint], [0.8, paint2], [1.0, paint]],
+		[{"to": -2.1, "mat": paint2}, {"to": 0.75, "floor": 0.27, "mat": teak, "rim": 0.17}, {"to": 3.08, "mat": paint2, "camber": 0.09}], black, rubber)
+	var deck := func(x: float, z: float) -> float:
+		var s := _rib(ribs, z)
+		return _deck_y(s, minf(absf(x) / s[1], 1.0), 0.09 if z > 0.75 else 0.0)
+	_windscreen(k, 0.92, 1.15, 0.75, deck, 0.42, 0.22)
+	# Steuerstand links, Ablage rechts
+	k.add(paint2, Kit.box(Vector3(0.62, 0.42, 0.34), Vector3(0.46, 0.68, 0.62), Vector3.ZERO, 0.92), true)
+	k.add(black, Kit.box(Vector3(0.5, 0.2, 0.03), Vector3(0.46, 0.8, 0.445), Vector3(0.35, 0, 0)))
+	for x in [0.32, 0.46, 0.6]:
+		k.add(chrome, Kit.cone(Vector3(x, 0.83, 0.445), Vector3(x, 0.835, 0.42), 0.05, 0.05, 12))
+	_wheel_boat(k, Vector3(0.46, 0.8, 0.24), 0.17)
+	_chair(k, Vector3(0.46, 0.66, -0.42), 0.27, cream, true)
+	_bench(k, -1.78, 0.62, 0.27, 0.86, cream)
+	# Luke und Polster auf dem Vordeck, Reling, Klampen, Lichter
+	k.add(cream, Kit.loft([[1.35, 0.92, 0.42, 0.045, 0.06, 4.0], [1.8, 0.94, 0.36, 0.045, 0.06, 3.4], [2.2, 0.98, 0.2, 0.03, 0.06, 3.0]]))
+	_railing(k, ribs, 1.5, 2.85, 0.22, 3)
+	_cleat(k, _along(ribs, -1.9, -1.9, 0.08, 0.02, 1)[0])
+	_cleat(k, _along(ribs, 1.25, 1.25, 0.12, 0.0, 1)[0])
+	_nav_lights(k, _along(ribs, 2.6, 2.6, 0.06, 0.03, 1)[0])
+	k.add(chrome, Kit.tube([Vector3(-0.8, 0.66, -2.3), Vector3(-0.8, 1.45, -2.3)], 0.012, 6))
+	k.add(head, Kit.ball(Vector3(-0.8, 1.48, -2.3), Vector3(0.035, 0.045, 0.035), 8))
+	_outboard(k, Vector3(0, 0.62, -2.86), 1.0, false)
+	k.add(teak, Kit.box(Vector3(0.5, 0.05, 0.36), Vector3(0.66, 0.2, -2.72)), true)
+	return _craft("Motorboot", [k.node("chassis")])
+
+
+## Polizeiboot, 7,5 m: Steuerhaus mit Rundumsicht, zwei Außenborder, Blaulichtbalken (Lichter baut Boat)
+func _policeboat() -> Node3D:
+	var k := Kit.new()
+	var ribs := _hull(k, [[-3.3, 1.2, 0.8, 1.06, 0.05, -0.32], [-1.5, 1.3, 0.83, 1.14, 0.05, -0.4], [0.6, 1.3, 0.9, 1.08, 0.08, -0.42], [2.2, 1.06, 1.02, 0.74, 0.2, -0.34], [3.2, 0.64, 1.14, 0.32, 0.4, -0.1], [3.75, 0.27, 1.22, 0.1, 0.68, 0.4], [4.02, 0.03, 1.27, 0.015, 1.1, 1.0]],
+		[[0.14, black], [0.36, paint2], [0.7, blue], [1.0, paint2]],
+		[{"to": -2.85, "mat": paint2}, {"to": 1.2, "floor": 0.36, "mat": carpet, "rim": 0.2}, {"to": 4.02, "mat": paint2, "camber": 0.08}], black, rubber)
+	# Steuerhaus: Sockel, Scheiben, Dach
+	var lo := _plan(0.95, -1.15, 1.75, 0.75, 0.8)
+	var mid := _plan(0.93, -1.12, 1.62, 0.7, 1.28)
+	var hi := _plan(0.84, -1.0, 1.05, 0.55, 2.02)
+	_wall(k, paint2, lo, mid, 2)
+	_wall(k, glass, mid, hi, 2)
+	for i in [3, 5, 7, 11, 13]:
+		k.add(paint2, Kit.tube([mid[i], hi[i]], 0.032, 6), true)
+	k.add(black, Kit.tube(mid.slice(2), 0.02, 6), true)
+	_slab(k, paint2, _plan(0.95, -1.35, 1.2, 0.6, 2.02), 0.09, 0.04)
+	k.add(blue, Kit.tube(_plan(0.955, -1.35, 1.2, 0.6, 2.065), 0.03, 6), true)
+	# Innen: Pult, Steuerrad, Sitze, Bildschirm
+	k.add(black, Kit.box(Vector3(1.6, 0.6, 0.5), Vector3(0, 0.82, 0.82), Vector3.ZERO, 0.9))
+	k.add(window, Kit.box(Vector3(0.42, 0.26, 0.03), Vector3(-0.1, 1.26, 0.62), Vector3(0.2, 0, 0)))
+	_wheel_boat(k, Vector3(0.42, 1.1, 0.42), 0.18)
+	_chair(k, Vector3(0.42, 0.92, -0.25), 0.36, seat, true)
+	_bench(k, -2.45, 0.74, 0.36, 0.9, seat)
+	# Balken fürs Blaulicht, Radar, Antennen, Suchscheinwerfer
+	k.add(black, Kit.box(Vector3(1.24, 0.07, 0.24), Vector3(0, 2.17, 0.35)))
+	k.add(paint2, Kit.cone(Vector3(0, 2.13, -0.75), Vector3(0, 2.3, -0.75), 0.1, 0.07, 10))
+	k.add(paint2, Kit.loft([[-0.98, 2.36, 0.12, 0.05, 0.06, 2.6], [-0.75, 2.36, 0.26, 0.07, 0.06, 2.6], [-0.52, 2.36, 0.12, 0.05, 0.06, 2.6]]))
+	k.add(paint2, Kit.tube([Vector3(0.7, 2.1, -1.15), Vector3(0.74, 2.62, -1.4)], 0.01, 5), true)
+	k.add(metal, Kit.cone(Vector3(-0.6, 2.2, 0.8), Vector3(-0.6, 2.2, 0.98), 0.06, 0.085, 12))
+	k.add(head, Kit.cone(Vector3(-0.6, 2.2, 0.98), Vector3(-0.6, 2.2, 0.99), 0.08, 0.07, 12))
+	# Schlauchwulst am Bug als Fender, Reling, Klampen
+	k.add(rubber, Kit.tube(_along(ribs, 2.0, 3.95, -0.03, -0.14), 0.09, 8), true)
+	_railing(k, ribs, 1.9, 3.7, 0.4, 4, 0.02)
+	_railing(k, ribs, -2.7, -1.4, 0.35, 2, 0.02)
+	_cleat(k, _along(ribs, -2.95, -2.95, 0.12, 0.0, 1)[0])
+	_cleat(k, _along(ribs, 1.6, 1.6, 0.1, 0.0, 1)[0])
+	_nav_lights(k, _along(ribs, 3.3, 3.3, 0.06, 0.03, 1)[0])
+	_outboard(k, Vector3(0.42, 0.74, -3.65), 1.1, true)
+	return _craft("Polizeiboot", [k.node("chassis")])
+
+
+## Sportboot, 8 m: langer Bug, tiefes Cockpit, zwei große Außenborder
 func _speedboat() -> Node3D:
 	var k := Kit.new()
-	k.add(paint2, Kit.loft([[-3.6, 0.05, 1.05, 0.2, 0.4, 4.0], [-1.0, 0.05, 1.15, 0.2, 0.5, 3.4], [1.5, 0.1, 0.98, 0.2, 0.48, 2.6], [3.2, 0.25, 0.5, 0.2, 0.4, 2.2], [4.4, 0.55, 0.04, 0.06, 0.1]]))
-	k.add(paint, Kit.loft([[-3.62, 0.42, 1.08, 0.26, 0.2, 5.0], [-1.0, 0.45, 1.19, 0.27, 0.22, 4.4], [1.5, 0.52, 1.03, 0.28, 0.24, 3.2], [3.2, 0.62, 0.56, 0.24, 0.2, 2.6], [4.55, 0.76, 0.04, 0.05, 0.08]]))
-	k.add(black, Kit.loft([[-3.64, 0.5, 1.1, 0.03, 0.03, 6.0], [-1.0, 0.53, 1.215, 0.03, 0.03, 6.0], [1.5, 0.6, 1.055, 0.03, 0.03, 5.0], [3.2, 0.7, 0.585, 0.03, 0.03, 4.0], [4.56, 0.8, 0.05, 0.02, 0.02]]))
-	# Vordeck gewölbt, Cockpit mit Teppich und Sitzen
-	k.add(paint2, Kit.loft([[0.7, 0.74, 0.92, 0.16, 0.05, 2.8], [1.6, 0.76, 0.88, 0.2, 0.05, 2.5], [3.0, 0.8, 0.52, 0.14, 0.05, 2.2], [4.3, 0.8, 0.07, 0.03, 0.03]]))
-	k.add(rubber, Kit.box(Vector3(1.7, 0.03, 3.3), Vector3(0, 0.72, -1.2)))
-	for z in [-0.35, -2.2]:
-		k.add(seat, Kit.box(Vector3(0.62, 0.2, 0.55), Vector3(0.45, 0.86, z)), true)
-		k.add(seat, Kit.box(Vector3(0.62, 0.55, 0.14), Vector3(0.45, 1.15, z - 0.3), Vector3(-0.2, 0, 0), 0.9), true)
-	k.add(paint2, Kit.loft([[-3.5, 0.72, 1.0, 0.14, 0.05, 4.0], [-2.75, 0.72, 1.02, 0.16, 0.05, 4.0]]))
-	# Instrumente, Lenkrad, Frontscheibe
-	k.add(black, Kit.box(Vector3(1.75, 0.3, 0.4), Vector3(0, 0.92, 0.55), Vector3(0.35, 0, 0), 0.92))
-	k.add(rubber, Kit.tube([Vector3(0.3, 1.05, 0.2), Vector3(0.45, 1.2, 0.17), Vector3(0.6, 1.05, 0.2), Vector3(0.45, 0.92, 0.25), Vector3(0.3, 1.05, 0.2)], 0.022))
-	k.add(window, Kit.loft([[0.45, 1.05, 0.86, 0.36, 0.1, 4.0], [0.75, 1.02, 0.84, 0.2, 0.1, 3.4], [1.35, 0.95, 0.66, 0.02, 0.05, 2.8]]))
-	k.add(chrome, Kit.tube([Vector3(0.98, 0.78, 1.5), Vector3(0.9, 1.0, 1.9), Vector3(0.55, 1.05, 3.1), Vector3(0.2, 0.95, 4.0)], 0.022), true)
-	# Außenborder
-	k.add(black, Kit.loft([[-4.35, 1.0, 0.16, 0.18, 0.3, 3.0], [-4.05, 1.05, 0.24, 0.24, 0.35, 3.0], [-3.7, 1.0, 0.18, 0.18, 0.3, 3.0]], 0.45), true)
-	k.add(black, Kit.box(Vector3(0.12, 1.1, 0.3), Vector3(0.45, 0.2, -4.0)), true)
-	k.add(sig, Kit.ball(Vector3(0.35, 0.86, 3.6), Vector3(0.05, 0.05, 0.09)), true)
+	var ribs := _hull(k, [[-3.45, 1.1, 0.7, 0.96, 0.04, -0.3], [-1.6, 1.18, 0.7, 1.0, 0.04, -0.38], [0.4, 1.12, 0.73, 0.9, 0.08, -0.38], [2.1, 0.84, 0.79, 0.54, 0.19, -0.28], [3.3, 0.48, 0.85, 0.22, 0.36, 0.0], [4.1, 0.18, 0.89, 0.06, 0.58, 0.38], [4.5, 0.02, 0.91, 0.01, 0.82, 0.76]],
+		[[0.2, paint2], [0.3, black], [0.86, paint], [1.0, black]],
+		[{"to": -2.75, "mat": paint, "camber": 0.05}, {"to": 0.55, "floor": 0.28, "mat": carpet, "rim": 0.2, "wall": black}, {"to": 4.5, "mat": paint2, "camber": 0.12}], paint2, chrome)
+	var deck := func(x: float, z: float) -> float:
+		var s := _rib(ribs, z)
+		return _deck_y(s, minf(absf(x) / s[1], 1.0), 0.12 if z > 0.55 else 0.0)
+	_windscreen(k, 0.95, 1.15, 0.95, deck, 0.36, 0.34)
+	# Farbige Streifen und Lufteinlässe auf dem langen Vordeck
+	for w in [[0.1, 0.24], [0.29, 0.33]]:
+		var lines := []
+		for i in 13:
+			var z := lerpf(1.3, 4.25, i / 12.0)
+			var f: float = _rib(ribs, z)[1]
+			lines.append([Vector3(f * w[0], deck.call(f * w[0], z) + 0.006, z), Vector3(f * w[1], deck.call(f * w[1], z) + 0.006, z)])
+		k.add_open(paint, Kit.sheet(lines), func(_p: Vector3) -> Vector3: return Vector3.UP, true)
+	# Cockpit
+	k.add(black, Kit.box(Vector3(1.7, 0.26, 0.36), Vector3(0, 0.72, 0.42), Vector3(0.2, 0, 0), 0.92))
+	for x in [0.3, 0.45, 0.6]:
+		k.add(chrome, Kit.cone(Vector3(x, 0.8, 0.25), Vector3(x, 0.806, 0.225), 0.055, 0.055, 12))
+	k.add(window, Kit.box(Vector3(0.36, 0.2, 0.02), Vector3(-0.1, 0.8, 0.23), Vector3(0.2, 0, 0)))
+	_wheel_boat(k, Vector3(0.45, 0.78, 0.05), 0.17)
+	_chair(k, Vector3(0.45, 0.62, -0.62), 0.28, seat, true, 0.6)
+	_bench(k, -2.3, 0.6, 0.28, 0.9, seat)
+	# Überrollbügel mit Flügel
+	k.add(paint, Kit.tube([Vector3(1.03, 0.72, -2.2), Vector3(0.98, 1.25, -2.55), Vector3(0.8, 1.52, -2.75), Vector3(0, 1.58, -2.8)], 0.05, 10), true)
+	k.add(black, Kit.box(Vector3(1.5, 0.03, 0.34), Vector3(0, 1.62, -2.82), Vector3(-0.12, 0, 0)))
+	_railing(k, ribs, 2.6, 4.1, 0.13, 3, 0.013)
+	_cleat(k, _along(ribs, -3.1, -3.1, 0.12, 0.02, 1)[0])
+	_nav_lights(k, _along(ribs, 3.6, 3.6, 0.05, 0.02, 1)[0])
+	_outboard(k, Vector3(0.42, 0.68, -3.8), 1.15, true)
 	return _craft("Sportboot", [k.node("chassis")])
 
 
-## Yacht mit Kajüte, 12 m lang und so flach, dass sie unter den Brücken durchpasst
+## Yacht mit Salon, 12,5 m lang und so flach, dass sie unter den Brücken durchpasst
 func _yacht() -> Node3D:
 	var k := Kit.new()
-	k.add(paint, Kit.loft([[-5.9, 0.25, 1.75, 0.5, 0.75, 5.0], [-2.0, 0.28, 1.95, 0.55, 0.9, 4.2], [2.0, 0.36, 1.8, 0.6, 0.95, 3.0], [4.6, 0.55, 0.95, 0.6, 0.95, 2.4], [6.4, 1.0, 0.06, 0.2, 0.3]]))
-	k.add(paint2, Kit.loft([[-5.95, 0.78, 1.8, 0.12, 0.1, 6.0], [-2.0, 0.86, 2.0, 0.12, 0.1, 6.0], [2.0, 0.98, 1.86, 0.12, 0.1, 5.0], [4.6, 1.14, 1.0, 0.1, 0.1, 4.0], [6.5, 1.22, 0.07, 0.05, 0.06]]))
-	for z in [2.2, 0.8, -0.6, -2.0]:
-		k.add(window, Kit.ball(Vector3(1.8 if z > 2.0 else 1.93, 0.48, z), Vector3(0.06, 0.13, 0.42)), true)
-	# Aufbau: Kajüte mit dunklem Fensterband, Dach darüber
-	k.add(paint2, Kit.loft([[-2.6, 1.2, 1.35, 0.5, 0.3, 5.0], [1.2, 1.25, 1.32, 0.5, 0.3, 4.0], [2.6, 1.25, 1.05, 0.28, 0.3, 3.0], [4.4, 1.2, 0.5, 0.06, 0.2, 2.6]]))
-	k.add(window, Kit.loft([[-2.5, 1.85, 1.24, 0.42, 0.25, 5.0], [0.6, 1.85, 1.22, 0.42, 0.25, 4.0], [1.3, 1.75, 1.14, 0.2, 0.2, 3.4], [2.1, 1.55, 0.95, 0.03, 0.1, 3.0]]))
-	k.add(paint2, Kit.loft([[-4.2, 2.4, 1.2, 0.07, 0.07, 5.0], [-2.4, 2.4, 1.36, 0.09, 0.09, 5.0], [0.4, 2.36, 1.3, 0.09, 0.08, 4.0], [0.95, 2.28, 1.1, 0.04, 0.04, 3.0]]))
-	k.add(paint2, Kit.box(Vector3(0.12, 1.2, 0.5), Vector3(1.25, 1.75, -3.7), Vector3(0.35, 0, 0)), true)
-	# Achterdeck: Teak, Sofa, Badeplattform
-	var teak := _mat("Teak", Color(0.5, 0.32, 0.18), 0.7, 0.0)
-	k.add(teak, Kit.box(Vector3(3.3, 0.05, 3.2), Vector3(0, 0.93, -4.2)))
-	k.add(teak, Kit.box(Vector3(3.0, 0.1, 0.9), Vector3(0, 0.35, -6.25)))
-	k.add(paint2, Kit.box(Vector3(2.6, 0.35, 0.7), Vector3(0, 1.12, -5.3)))
-	k.add(seat, Kit.box(Vector3(2.5, 0.1, 0.65), Vector3(0, 1.33, -5.3)))
-	k.add(seat, Kit.box(Vector3(2.5, 0.4, 0.14), Vector3(0, 1.5, -5.62), Vector3(-0.15, 0, 0)))
-	k.add(seat, Kit.box(Vector3(1.3, 0.08, 1.5), Vector3(0, 1.45, 3.2), Vector3(0.05, 0, 0)))
-	# Reling, Radarbügel, Lichter
-	k.add(chrome, Kit.tube([Vector3(1.75, 1.05, 1.8), Vector3(1.72, 1.55, 2.0), Vector3(1.0, 1.72, 4.5), Vector3(0.12, 1.75, 6.2)], 0.025), true)
-	for q in [Vector3(1.35, 1.1, 3.5), Vector3(0.85, 1.15, 4.8), Vector3(0.4, 1.2, 5.7)]:
-		k.add(chrome, Kit.tube([q, q + Vector3(0, 0.52, 0)], 0.02), true)
-	k.add(paint2, Kit.loft([[-2.9, 2.62, 0.3, 0.08, 0.14], [-2.4, 2.65, 0.36, 0.1, 0.16], [-1.9, 2.6, 0.2, 0.05, 0.1]]))
-	k.add(tail, Kit.box(Vector3(0.3, 0.08, 0.04), Vector3(1.4, 0.62, -5.93)), true)
+	var ribs := _hull(k, [[-5.7, 1.78, 1.02, 1.6, 0.06, -0.5], [-3.0, 1.95, 1.04, 1.74, 0.06, -0.62], [0.5, 1.95, 1.12, 1.66, 0.1, -0.66], [3.0, 1.55, 1.26, 1.08, 0.26, -0.56], [4.9, 0.9, 1.4, 0.44, 0.5, -0.2], [5.9, 0.36, 1.49, 0.13, 0.85, 0.5], [6.35, 0.03, 1.54, 0.015, 1.3, 1.15]],
+		[[0.12, paint2], [0.8, paint], [0.86, chrome], [1.0, paint2]],
+		[{"to": -5.3, "mat": teak}, {"to": -2.55, "floor": 0.66, "mat": teak, "rim": 0.26}, {"to": 1.9, "floor": 0.7, "mat": carpet, "rim": 0.5}, {"to": 6.35, "mat": paint2, "camber": 0.1}], black, chrome)
+	# Fensterband im Rumpf, der Bordwand folgend
+	for w in [[-3.4, -1.7], [-1.4, 0.3], [0.6, 2.0], [2.3, 3.4]]:
+		var rows := []
+		for i in 9:
+			var s := _rib(ribs, lerpf(w[0], w[1], i / 8.0))
+			var e := 0.12 * pow(absf(i / 4.0 - 1.0), 4.0)
+			rows.append([_side(s, 0.47 + e) + Vector3(0.012, 0, 0), _side(s, 0.58) + Vector3(0.014, 0, 0), _side(s, 0.69 - e) + Vector3(0.012, 0, 0)])
+		k.add_open(window, Kit.sheet(rows), func(_p: Vector3) -> Vector3: return Vector3.RIGHT, true)
+	# Salon: Sockel, große Scheiben mit Pfosten, Dach mit Überstand übers Achterdeck
+	var lo := _plan(1.45, -2.5, 3.1, 1.6, 1.08)
+	var mid := _plan(1.42, -2.45, 2.85, 1.5, 1.52)
+	var hi := _plan(1.24, -2.35, 1.55, 1.1, 2.3)
+	_wall(k, paint2, lo, mid, 2)
+	_wall(k, glass, mid, hi, 2)
+	k.add(black, Kit.tube(mid.slice(2), 0.022, 6), true)
+	for i in [3, 5, 6, 7, 11, 13]:
+		k.add(paint2 if i < 8 else black, Kit.tube([mid[i], hi[i]], 0.045 if i < 8 else 0.026, 6), true)
+	_slab(k, paint2, _plan(1.42, -4.3, 1.75, 1.2, 2.3), 0.12, 0.08)
+	k.add(window, Kit.box(Vector3(1.3, 0.02, 1.2), Vector3(0, 2.495, -0.2)))
+	k.add(paint2, Kit.box(Vector3(0.12, 1.3, 0.42), Vector3(1.3, 1.7, -3.95), Vector3(0.28, 0, 0)), true)
+	# Innen: Steuerstand, Sessel, Sofa, Tisch
+	k.add(black, Kit.box(Vector3(2.0, 0.6, 0.6), Vector3(0, 1.1, 1.75), Vector3.ZERO, 0.9))
+	k.add(window, Kit.box(Vector3(0.6, 0.3, 0.03), Vector3(-0.15, 1.5, 1.5), Vector3(0.3, 0, 0)))
+	_wheel_boat(k, Vector3(0.55, 1.45, 1.22), 0.2)
+	_chair(k, Vector3(0.55, 1.28, 0.55), 0.7, cream, true, 0.6)
+	k.add(cream, Kit.box(Vector3(0.6, 0.42, 2.0), Vector3(-0.98, 0.95, -1.2)), true)
+	k.add(teak, Kit.box(Vector3(0.7, 0.05, 1.0), Vector3(0, 1.2, -1.2)))
+	k.add(chrome, Kit.cone(Vector3(0, 0.7, -1.2), Vector3(0, 1.18, -1.2), 0.05, 0.05, 10))
+	# Achterdeck: Sofa und Tisch, Badeplattform mit Leiter
+	_bench(k, -4.95, 1.05, 0.66, 1.3, cream)
+	k.add(teak, Kit.box(Vector3(1.2, 0.05, 0.6), Vector3(0, 1.22, -4.1)))
+	k.add(chrome, Kit.cone(Vector3(0, 0.66, -4.1), Vector3(0, 1.2, -4.1), 0.05, 0.05, 10))
+	k.add(paint2, Kit.box(Vector3(3.3, 0.12, 0.95), Vector3(0, 0.27, -6.15)))
+	k.add(teak, Kit.box(Vector3(3.1, 0.03, 0.85), Vector3(0, 0.345, -6.15)))
+	k.add(chrome, Kit.tube([Vector3(1.2, 0.36, -6.6), Vector3(1.2, 0.75, -6.5), Vector3(0.9, 0.75, -6.5), Vector3(0.9, 0.36, -6.6)], 0.018, 6), true)
+	# Sonnenliege, Luke, Anker, Reling, Klampen, Fender
+	k.add(cream, Kit.loft([[3.15, 1.42, 0.66, 0.07, 0.08, 4.0], [3.8, 1.46, 0.6, 0.07, 0.08, 4.0], [4.5, 1.5, 0.42, 0.05, 0.08, 3.4]]))
+	k.add(metal, Kit.box(Vector3(0.1, 0.06, 0.5), Vector3(0, 1.62, 6.1)))
+	k.add(metal, Kit.cone(Vector3(-0.09, 1.6, 5.6), Vector3(0.09, 1.6, 5.6), 0.09, 0.09, 12))
+	_railing(k, ribs, 0.6, 6.1, 0.55, 7, 0.02)
+	k.add(chrome, Kit.tube(_along(ribs, 0.8, 6.05, 0.1, 0.28), 0.011, 5), true)
+	_cleat(k, _along(ribs, -5.45, -5.45, 0.15, 0.02, 1)[0])
+	_cleat(k, _along(ribs, -1.0, -1.0, 0.12, 0.02, 1)[0])
+	_cleat(k, _along(ribs, 5.0, 5.0, 0.2, 0.02, 1)[0])
+	for z in [-4.4, -2.0, 0.3]:
+		var p: Vector3 = _along(ribs, z, z, -0.12, -0.25, 1)[0]
+		k.add(rubber, Kit.ball(p + Vector3(0, -0.12, 0), Vector3(0.1, 0.28, 0.1), 10), true)
+		k.add(paint2, Kit.tube([p + Vector3(0, 0.14, 0), p + Vector3(-0.2, 0.27, 0)], 0.008, 4), true)
+	# Radar und Lichter auf dem Dach
+	k.add(paint2, Kit.loft([[-2.95, 2.6, 0.3, 0.05, 0.1, 2.6], [-2.6, 2.62, 0.38, 0.07, 0.12, 2.6], [-2.2, 2.6, 0.2, 0.04, 0.1, 2.6]]))
+	k.add(paint2, Kit.tube([Vector3(1.0, 2.42, -3.6), Vector3(1.05, 2.72, -4.0)], 0.012, 5), true)
+	_nav_lights(k, _along(ribs, 4.9, 4.9, 0.08, 0.04, 1)[0])
+	k.add(tail, Kit.box(Vector3(0.3, 0.07, 0.03), Vector3(1.4, 0.86, -5.72)), true)
 	return _craft("Yacht", [k.node("chassis")])
 
 

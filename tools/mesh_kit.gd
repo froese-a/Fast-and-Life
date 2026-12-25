@@ -198,6 +198,36 @@ func _put(mat: Material, src: PackedVector3Array, crease: float) -> void:
 			var tmp := tris[i + 1]
 			tris[i + 1] = tris[i + 2]
 			tris[i + 2] = tmp
+	_shade(mat, tris, crease)
+
+
+## Offene Fläche (Bordwand, Deck, Scheibe) hinzufügen. out: Punkt -> ungefähre Richtung nach außen
+func add_open(mat: Material, src: PackedVector3Array, out: Callable, both := false, crease := 38.0) -> void:
+	var tris := src.duplicate()
+	for i in range(0, tris.size(), 3):
+		var n := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		if n.dot(out.call((tris[i] + tris[i + 1] + tris[i + 2]) / 3.0)) > 0.0:
+			var tmp := tris[i + 1]
+			tris[i + 1] = tris[i + 2]
+			tris[i + 2] = tmp
+	_shade(mat, tris, crease)
+	if both:
+		add_open(mat, mirror(src), func(p: Vector3) -> Vector3:
+			var d: Vector3 = out.call(Vector3(-p.x, p.y, p.z))
+			return Vector3(-d.x, d.y, d.z), false, crease)
+
+
+## Fläche zwischen Linien mit gleich vielen Punkten
+static func sheet(lines: Array) -> PackedVector3Array:
+	var t := PackedVector3Array()
+	for i in lines.size() - 1:
+		for k in lines[i].size() - 1:
+			t.append_array([lines[i][k], lines[i][k + 1], lines[i + 1][k + 1], lines[i][k], lines[i + 1][k + 1], lines[i + 1][k]])
+	return t
+
+
+## Normalen berechnen (weich bis crease Grad) und beim Material ablegen
+func _shade(mat: Material, tris: PackedVector3Array, crease: float) -> void:
 	var fn := PackedVector3Array()
 	var at := {}
 	for i in range(0, tris.size(), 3):

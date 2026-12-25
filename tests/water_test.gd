@@ -59,7 +59,7 @@ func _process(_d: float) -> bool:
 				fails.append("Figur kommt schwimmend nicht voran")
 			main.hud.joystick.value = Vector2.ZERO
 			# Leihboot daneben und einsteigen
-			boat = main.boats.rental_near(lake, 400.0)
+			boat = main.boats.rental_near(lake, 400.0, false)
 			if boat == null:
 				fails.append("kein Leihboot")
 			else:

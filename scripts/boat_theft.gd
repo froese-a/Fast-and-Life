@@ -17,8 +17,11 @@ var _rng := RandomNumberGenerator.new()
 func setup(m: Node3D) -> void:
 	main = m
 	_rng.randomize()
-	for b in Harbor.PRIVATE_BERTHS:
-		_berth(b.kind, b.pos, b.yaw)
+	if main.harbor != null:
+		for b in Harbor.PRIVATE_BERTHS:
+			_berth(b.kind, b.pos, b.yaw)
+		for s in main.harbor.jetski_spots.slice(Boats.FREE_JETSKIS):
+			_berth("jetski", s.pos, s.yaw)
 	# Auf jedem anderen See ankert etwas in Ufernähe
 	var kinds := ["yacht", "speed", "yacht", "speed", "jetski"]
 	for k in range(1, Terrain.LAKES.size()):
@@ -26,6 +29,7 @@ func setup(m: Node3D) -> void:
 		var c: Vector2 = l[0]
 		_berth(kinds[k % kinds.size()], main.boats.water_spot(c + Vector2(0, -l[2] * 0.6)), PI / 2)
 		_berth("speed" if k % 2 == 0 else "jetski", main.boats.water_spot(c + Vector2(l[1] * 0.1, l[2] * 0.55)), 0.4)
+		_berth("jetski", main.boats.water_spot(c + Vector2(-l[1] * (0.35 if Gfx.small_map else 0.5), -8.0 if Gfx.small_map else 15.0)), 1.2)
 
 
 func _berth(kind: String, pos: Vector3, yaw: float) -> void:
@@ -67,5 +71,5 @@ func _physics_process(delta: float) -> void:
 	for e in berths:
 		if e.boat == null:
 			e.empty += delta
-			if e.empty > RESPAWN and p.distance_to(e.pos) > RESPAWN_DIST:
+			if e.empty > RESPAWN and p.distance_to(e.pos) > RESPAWN_DIST and not main.boats.occupied(e.pos):
 				_fill(e)

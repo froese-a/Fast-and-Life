@@ -231,6 +231,25 @@ static func height(x: float, z: float) -> float:
 	return lerpf(lerpf(a, b, tx), lerpf(c, e, tx), tz)
 
 
+## Genaue Höhe der sichtbaren Fläche: jedes Gitterfeld besteht aus zwei Dreiecken (siehe _build_mesh).
+## height() rundet dazwischen ab und liegt an steilen Kanten bis zu einigen Metern daneben.
+static func surface(x: float, z: float) -> float:
+	if _grid.is_empty():
+		return _compute(x, z)
+	var fx := clampf((x - X0) / STEP, 0.0, _nx - 1.001)
+	var fz := clampf((z - Z0) / STEP, 0.0, _nz - 1.001)
+	var i := int(fz) * _nx + int(fx)
+	var tx := fx - int(fx)
+	var tz := fz - int(fz)
+	var b := _grid[i + 1]
+	var c := _grid[i + _nx]
+	if tx + tz <= 1.0:
+		var a := _grid[i]
+		return a + (b - a) * tx + (c - a) * tz
+	var d := _grid[i + _nx + 1]
+	return d + (c - d) * (1.0 - tx) + (b - d) * (1.0 - tz)
+
+
 ## Wassertiefe an einer Stelle (0 = trocken)
 static func depth(x: float, z: float) -> float:
 	if in_pit(x, z):

@@ -1,6 +1,7 @@
 class_name ChaseCamera
 extends Camera3D
-## Kamera hinter dem Auto, optional Motorhauben-Sicht (Taste C).
+## Kamera hinter dem Auto oder der Figur, optional Ich-Perspektive (Taste C): im Auto über der
+## Motorhaube, sonst auf Augenhöhe. Die Stelle dafür liefert cockpit_xf() des Ziels.
 
 var target: Node3D
 var cockpit := false
@@ -13,10 +14,19 @@ var hud: Hud
 var room := AABB()           ## In Innenräumen: Kamera bleibt im Raum
 var look_yaw := 0.0          # zusätzliche Drehung um das Auto (rad)
 var look_pitch := 0.0        # zusätzliche Höhe (rad)
-var _drag_index := -1        # Finger, der gerade die Kamera dreht
+var _dragging := false       # ein Finger dreht gerade die Kamera
+var _drag_index := 0         # welcher (Nummern können je nach Browser beliebig sein)
 var _mouse_drag := false
 var _since_drag := 99.0      # Sekunden seit dem letzten Wischen
-const RETURN_DELAY_MOVING := 0.8
+var _pos := Vector3.ZERO     # wo die Kamera ohne Hindernisse wäre
+var _raise := 0.0            # so viel höher (m), damit kein Hügel im Weg ist
+var _pull := 1.0             # Anteil des Abstands, der bis zur nächsten Wand frei ist
+const GROUND_GAP := 0.7      ## Mindesthöhe über dem Gelände
+const WATER_GAP := 1.1
+const WALL_GAP := 0.4        ## Abstand zu Wänden
+const PITCH_MIN := -0.15
+const PITCH_MIN_COCKPIT := -0.6
+const RETURN_DELAY_MOVING := 1.2
 const RETURN_DELAY_STANDING := 3.0
 
 
@@ -26,24 +36,41 @@ func _ready() -> void:
 	far = Gfx.view_distance(1500.0)
 
 
+## Ein Finger, der die Kamera dreht, gehört ihr bis zum Loslassen, auch wenn er über Knöpfe oder
+## Menüs gleitet. Sonst ginge das Loslassen dort verloren und danach ließe sich nicht mehr wischen.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and _dragging and event.index == _drag_index:
+		if not event.pressed:
+			_dragging = false
+	elif event is InputEventScreenDrag and _dragging and event.index == _drag_index:
+		_rotate_by(event.relative)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_mouse_drag = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		if event.pressed and _drag_index < 0 and (hud == null or not hud.is_on_touch_control(event.position)):
+		if event.pressed and not _dragging and (hud == null or not hud.is_on_touch_control(event.position)):
+			_dragging = true
 			_drag_index = event.index
-		elif not event.pressed and event.index == _drag_index:
-			_drag_index = -1
-	elif event is InputEventScreenDrag and event.index == _drag_index:
-		_rotate_by(event.relative)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		# Auf Touch-Geräten erzeugt der erste Finger auch Mausereignisse: die hier ignorieren
-		_mouse_drag = event.pressed and not (hud and hud.touch_active())
+		_mouse_drag = not (hud and hud.touch_active())
 	elif event is InputEventMouseMotion and _mouse_drag:
 		_rotate_by(event.relative)
 
 
+func _notification(what: int) -> void:
+	# App oder Tab gewechselt: das Loslassen kommt dann nicht mehr an
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_dragging = false
+		_mouse_drag = false
+
+
 func _rotate_by(rel: Vector2) -> void:
 	look_yaw = wrapf(look_yaw - rel.x * 0.008, -PI, PI)
-	look_pitch = clampf(look_pitch + rel.y * 0.004, -0.15, 0.6)
+	look_pitch = clampf(look_pitch + rel.y * 0.004, PITCH_MIN_COCKPIT if cockpit else PITCH_MIN, 0.6)
 	_since_drag = 0.0
 
 
@@ -65,7 +92,10 @@ func snap() -> void:
 	if target == null:
 		return
 	_dir = _flat(target.global_basis.z)
-	global_position = target.global_position - _dir * (distance + _extra()) + Vector3.UP * height
+	_pos = target.global_position - _dir * (distance + _extra()) + Vector3.UP * height
+	_raise = 0.0
+	_pull = 1.0
+	global_position = _clear(_pos, INF)
 	look_at(target.global_position + Vector3.UP, Vector3.UP)
 
 
@@ -79,16 +109,16 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("camera"):
 		cockpit = not cockpit
-		snap()
+		snap_behind()
 	var kmh: float = absf(target.speed_kmh)   # Auto oder Spielfigur
-	# Nach dem Wischen gleitet die Kamera wieder hinter das Auto
-	# Als "am Wischen" gilt nur, wer sich gerade bewegt hat (robust, falls ein
-	# Loslassen-Ereignis verloren geht)
-	_since_drag += delta
+	# Nach dem Loslassen gleitet die Kamera wieder hinter das Auto. Solange der Finger liegt,
+	# bleibt sie stehen.
+	_since_drag = 0.25 if (_dragging or _mouse_drag) and _since_drag > 0.25 else _since_drag + delta
 	var dragging := _since_drag < 0.25
 	# Zu Fuß dreht sich die laufende Figur selbst zur Kamera (Walker._face_camera)
 	var walker_turns := target is Walker and kmh > 0.5
-	if not dragging and not walker_turns:
+	# In der Ich-Perspektive zu Fuß bleibt der Blick, wo man hingeschaut hat
+	if not dragging and not walker_turns and not (cockpit and target is Walker):
 		var wait := RETURN_DELAY_MOVING if kmh > 5.0 else RETURN_DELAY_STANDING
 		if _since_drag > wait:
 			var k := 1.0 - exp(-delta * 2.5)
@@ -99,12 +129,9 @@ func _physics_process(delta: float) -> void:
 	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0 + nitro, 1.0 - exp(-delta * 3.0))
 
 	if cockpit:
-		if target is Ride:
-			near = 0.25
-			global_transform = target.cockpit_xf()
-			return
-		var seat := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 1.25, 0.8))
-		global_transform = target.global_transform * seat
+		near = 0.25 if target is Ride else 0.1
+		var look := Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, -look_pitch)
+		global_transform = target.cockpit_xf() * Transform3D(look, Vector3.ZERO)
 		return
 
 	var flying := target is Aircraft
@@ -126,17 +153,86 @@ func _physics_process(delta: float) -> void:
 		# Beim Steigen etwas tiefer, beim Sinken höher, und bei hohem Tempo nicht zurückfallen
 		var v3: Vector3 = target.linear_velocity
 		desired.y -= clampf(v3.y / maxf(v3.length(), 20.0), -0.7, 0.7) * dist * 0.6
-		global_position += v3 * delta * 0.94
-	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
-	var low := 0.5
-	if target is Ride:
-		low = maxf(Terrain.height(global_position.x, global_position.z), Terrain.WATER_Y) + 1.1
-	if global_position.y < low:
-		global_position.y = low
+		_pos += v3 * delta * 0.94
+	_pos = _pos.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
+	global_position = _clear(_pos, delta)
 	if room.size != Vector3.ZERO:
 		var inner := room.grow(-0.35)
 		global_position = global_position.clamp(inner.position, inner.end)
 	look_at(target.global_position + Vector3.UP * 1.1 + view_dir * 2.0, Vector3.UP)
+
+
+## Boden oder Wasser unter der Kamera, mit Abstand
+func _floor_y(p: Vector3) -> float:
+	var y := Terrain.surface(p.x, p.z) + GROUND_GAP
+	return maxf(y, Terrain.WATER_Y + WATER_GAP) if Terrain.is_water(p.x, p.z) else y
+
+
+## Von hier muss die Kamera freie Sicht haben: knapp über dem Dach oder dem Kopf. So landet sie
+## auch dicht vor einer Wand über dem Auto und nicht darin.
+func _pivot() -> Vector3:
+	var up := 1.9
+	if target is Car:
+		up = maxf(target.roof_height() + 0.45, 1.6)
+	elif target is Ride:
+		up = maxf(height * 0.8, 1.9)
+	return target.global_position + Vector3.UP * up
+
+
+## Kameraposition ohne Hindernisse: über Hügel hebt sich die Kamera, vor Wänden rückt sie heran.
+## delta = INF: sofort, ohne weiches Zurückgleiten.
+func _clear(want: Vector3, delta: float) -> Vector3:
+	if room.size != Vector3.ZERO:
+		return want
+	var pivot := _pivot()
+	var need := 0.0
+	for i in range(1, 9):
+		var t := i / 8.0
+		var q := pivot.lerp(want, t)
+		# Nah am Auto genügt weniger Abstand zum Boden
+		need = maxf(need, (_floor_y(q) - GROUND_GAP * (1.0 - t) - q.y) / t)
+	need = minf(need, pivot.distance_to(want))
+	_raise = lerpf(_raise, need, 1.0 - exp(-delta * (12.0 if need > _raise else 3.0)))
+	var p := want + Vector3.UP * _raise
+	var free := _free_part(pivot, p)
+	_pull = free if free < _pull else lerpf(_pull, free, 1.0 - exp(-delta * 3.0))
+	p = pivot.lerp(p, _pull)
+	p.y = maxf(p.y, _floor_y(p))
+	return p
+
+
+## Wie weit ist der Weg von a nach b frei (0..1)? Erst wenn zwei von drei Strahlen nebeneinander
+## etwas treffen, ist es eine Wand. Masten und Schilder lassen die Kamera in Ruhe.
+func _free_part(a: Vector3, b: Vector3) -> float:
+	var way := b - a
+	var dist := way.length()
+	if dist < 0.1:
+		return 1.0
+	var side := way.cross(Vector3.UP).normalized() * 0.4
+	var hits := 0
+	var nearest := dist
+	for off: Vector3 in [Vector3.ZERO, side, -side]:
+		var d := _wall_distance(a + off, b + off + way / dist * WALL_GAP)
+		if d < INF:
+			hits += 1
+			nearest = minf(nearest, d - WALL_GAP)
+	return clampf(nearest / dist, 0.05, 1.0) if hits >= 2 else 1.0
+
+
+## Abstand bis zur ersten festen Wand (INF = keine). Autos und andere bewegliche Körper zählen nicht.
+func _wall_distance(from: Vector3, to: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Terrain.SOLID)
+	var skip: Array[RID] = []
+	for i in 4:
+		q.exclude = skip
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return INF
+		var col: Object = hit.collider
+		if col is StaticBody3D and not col is AnimatableBody3D and not target.is_ancestor_of(col):
+			return from.distance_to(hit.position)
+		skip.append(hit.rid)
+	return INF
 
 
 func _flat(v: Vector3) -> Vector3:

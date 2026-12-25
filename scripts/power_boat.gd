@@ -5,9 +5,9 @@ extends Boat
 
 const SPECS := {
 	"speed": {"mesh": "speedboat", "gas": 17.0, "sq": 0.012, "lin": 0.2, "turn": 1.35, "bow": 4.3, "half": 1.1, "lean": 0.02, "pitch": 0.13,
-		"cam": 10.0, "cam_h": 3.2, "exit": 2.2, "seat": Vector3(0.45, 0.88, -0.35), "stand": false},
+		"cam": 10.0, "cam_h": 3.2, "exit": 2.2, "seat": Vector3(0.45, 0.88, -0.35), "eye": Vector3(0.45, 1.75, -0.2), "stand": false},
 	"yacht": {"mesh": "yacht", "gas": 9.0, "sq": 0.012, "lin": 0.25, "turn": 0.75, "bow": 6.2, "half": 1.9, "lean": 0.012, "pitch": 0.05,
-		"cam": 15.0, "cam_h": 5.0, "exit": 3.2, "seat": Vector3(0, 0.96, -3.3), "stand": true},
+		"cam": 15.0, "cam_h": 5.0, "exit": 3.2, "seat": Vector3(0, 0.96, -3.3), "eye": Vector3(0, 3.0, 0.4), "stand": true},
 }
 var _spec: Dictionary
 
@@ -28,6 +28,10 @@ func _ready() -> void:
 	exit_side = _spec.exit
 	enter_radius = 8.5
 	super()
+
+
+func eye() -> Vector3:
+	return _spec.eye
 
 
 func _build() -> void:

@@ -1770,6 +1770,20 @@ func set_driver(on: bool, shirt := Color(0.2, 0.3, 0.6), variant := -1) -> void:
 		add_child(driver)
 
 
+## Dachhöhe über dem Ursprung des Autos
+func roof_height() -> float:
+	return _height
+
+
+## Kameraposition in der Ich-Perspektive: beim Auto über der Motorhaube vor der Windschutzscheibe,
+## beim Motorrad auf Augenhöhe des Fahrers (legt sich mit in die Kurve)
+func cockpit_xf() -> Transform3D:
+	var turn := Basis(Vector3.UP, PI)
+	if is_bike:
+		return _lean.global_transform * Transform3D(turn, Vector3(0, 1.5, 0.05))
+	return global_transform * Transform3D(turn, CarModel.hood_eye(CarData.get_model(model_id).mesh, _hl, _height))
+
+
 func set_lights(on: bool) -> void:
 	lights_on = on
 	for s in _head_lights:

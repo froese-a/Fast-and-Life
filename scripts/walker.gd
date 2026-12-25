@@ -127,11 +127,21 @@ func set_flashlight(on: bool) -> void:
 		_flashlight.visible = on
 
 
-## Beim Loslaufen dreht sich die Figur dorthin, wohin die Kamera schaut (wenn man die
-## Kamera vorher gedreht hat). Die Kamera bleibt dabei stehen, nur die Figur dreht sich.
-func _face_camera(gas: float, delta: float) -> void:
+## Kameraposition in der Ich-Perspektive: auf Augenhöhe, beim Schwimmen knapp über dem Wasser
+func cockpit_xf() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, lerpf(1.66, 0.95, _swim_amt), 0.12))
+
+
+## Figur in der Ich-Perspektive ausblenden
+func show_person(on: bool) -> void:
+	_visual.visible = on
+
+
+## Beim Laufen dreht sich die Figur dorthin, wohin die Kamera schaut (wenn man die Kamera
+## vorher oder dabei gedreht hat). Die Kamera bleibt dabei stehen, nur die Figur dreht sich.
+func _face_camera(moving: bool, delta: float) -> void:
 	var cam := get_viewport().get_camera_3d() as ChaseCamera
-	if cam == null or cam.target != self or cam.cockpit or gas < 0.05:
+	if cam == null or cam.target != self or not moving:
 		return
 	if absf(cam.look_yaw) < 0.03:
 		return
@@ -207,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	if main != null and main.hud != null:
 		main.hud.set_stamina(stamina)
 	rotation.y += steer * TURN * delta
-	_face_camera(gas, delta)
+	_face_camera(moving, delta)
 	var fwd := global_basis.z
 	var spd := WALK
 	if running:

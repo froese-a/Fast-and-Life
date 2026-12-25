@@ -7,11 +7,12 @@ var _cache := {}
 
 
 ## tire: Reifengröße (Monstertruck: große Räder unter hochgesetzter Karosserie)
+## race: Rennstreifen und Startnummer
 ## paint: Lackfarbe (Alpha 0 = Farbe aus dem Modell). pickup: Werte aus CarData, um das Modell zum Pickup zu machen
-func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup := {}, tire := 1.0) -> Texture2D:
+func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup := {}, tire := 1.0, race := false) -> Texture2D:
 	if path == "":
 		return null
-	var key := "%s@%s@%s@%s@%s" % [path, dist, paint.to_html(), str(pickup), tire]
+	var key := "%s@%s@%s@%s@%s@%s" % [path, dist, paint.to_html(), str(pickup), tire, race]
 	if _cache.has(key):
 		return _cache[key]
 	var vp := SubViewport.new()
@@ -30,7 +31,7 @@ func get_preview(path: String, dist := 3.0, paint := Color(0, 0, 0, 0), pickup :
 				w.scale *= tire
 				w.position += Vector3(signf(w.position.x) * 0.25, -0.5, 0)
 	if paint.a > 0.0 and CarModel.is_real(model):
-		CarModel.real_paint(model, paint)
+		CarModel.real_paint(model, paint, race)
 	var box := CarModel.aabb(model)
 	var c := box.get_center()
 	var r := box.size.length() * 0.5

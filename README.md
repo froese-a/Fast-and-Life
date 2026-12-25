@@ -68,10 +68,11 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Lautstärke von Musik und Geräuschen einzeln in den Einstellungen, ganz links ist aus.
 
 **Fahrzeuge (neu):**
-- **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
+- **48 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
 - **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.
 - **Monstertruck Grizzly Titan** (legendär, 1.300.000 $): 1.500 PS, in etwa 2 Sekunden auf 100, riesige Reifen mit sichtbar arbeitenden Dämpfern. Er richtet sich im Sprung selbst auf, und Landungen auf den Rädern machen keinen Schaden: gebaut für den Stunt-Park. Es gibt ihn nur im Autohaus, nicht geparkt und nicht als Rennbot (`monster` in `scripts/car_data.gd`, Test `tests/monster_test.gd`).
 - **Unterbodenbeleuchtung in der Turbo Garage:** zehn Farben von Neon-Blau bis Regenbogen (2.500 bis 15.000 $) für jedes Auto und Motorrad. Eine gekaufte Farbe passt danach an alle deine Fahrzeuge. Das Licht schmiegt sich an Straße, Bordstein und Wasser an (`scripts/underglow.gd`, Test `tests/underglow_test.gd`, Bilder `tests/screenshots_underglow.gd`). Farben und Preise stehen in `GLOWS` in `scripts/rewards.gd`.
+- **Rennauto Vortex Falcon RS** (legendär, 3.000.000 $): 1.350 PS, sehr scharfe Lenkung und viel Abtrieb. Bei 200 km/h fährt es fast doppelt so enge Kurven wie das Halcyon Phantom. Mit Heckflügel, Rennstreifen und Startnummer. Es gibt es nur im Autohaus, nicht geparkt und nicht als Rennbot (`racer` in `scripts/car_data.gd`, Test `tests/race_car_test.gd`).
 - **Federung in der Turbo Garage:** Sportfahrwerk (tiefer, straffer), Komfortfahrwerk (weich) und Geländefahrwerk (höher, viel Federweg). Einmal gekauft, jederzeit wechselbar.
 - Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
 
@@ -253,6 +254,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
 | `tests/race_explode_test.gd` | Test: Totalschaden mitten im Rennen, das Rennen geht mit dem neuen Auto weiter |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |
+| `tests/race_car_test.gd` | Test: Rennauto lenkt schärfer und fährt eine schnellere Runde als das Phantom |
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/stock_payout_test.gd` | Test: Aktien und größere Tanks aus alten Spielständen werden einmal als Geld gutgeschrieben |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |

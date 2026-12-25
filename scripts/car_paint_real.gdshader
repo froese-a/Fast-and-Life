@@ -4,8 +4,13 @@ shader_type spatial;
 uniform vec4 paint : source_color = vec4(0.8, 0.0, 0.0, 1.0);
 uniform float dirt = 0.0;
 uniform float damage = 0.0;
+// Rennwagen: zwei Streifen über das ganze Auto und die Startnummer 7 auf den Türen
+uniform bool race = false;
+const vec2 DOOR = vec2(0.22, 0.65);   // Mitte der Startnummer (z, y) in Modell-Koordinaten
+const float ROUND = 0.18;             // Radius des weißen Kreises
 
 varying vec3 opos;
+varying vec3 onormal;
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -26,10 +31,34 @@ float vnoise(vec3 x) {
 
 void vertex() {
 	opos = VERTEX;
+	onormal = NORMAL;
+}
+
+// Abstand zu einem Balken von a nach b
+float bar(vec2 p, vec2 a, vec2 b) {
+	vec2 d = b - a;
+	return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+
+vec3 race_look(vec3 base) {
+	// Auf hellem Lack sind die Streifen schwarz
+	vec3 mark = dot(base, vec3(0.3, 0.6, 0.1)) > 0.5 ? vec3(0.02) : vec3(0.92);
+	float ax = abs(opos.x);
+	float e = fwidth(ax) + 0.0005;
+	vec3 c = mix(base, mark, smoothstep(0.07 - e, 0.07 + e, ax) * (1.0 - smoothstep(0.25 - e, 0.25 + e, ax)));
+	if (abs(onormal.x) > 0.5 && ax > 0.6) {
+		// Von außen gesehen läuft z links am Auto nach links, rechts nach rechts
+		vec2 p = vec2((opos.z - DOOR.x) * -sign(opos.x), opos.y - DOOR.y);
+		float f = fwidth(length(p)) + 0.0005;
+		c = mix(c, vec3(0.92), 1.0 - smoothstep(ROUND - f, ROUND + f, length(p)));
+		float d = min(bar(p, vec2(-0.07, 0.09), vec2(0.07, 0.09)), bar(p, vec2(0.07, 0.09), vec2(-0.02, -0.10)));
+		c = mix(c, vec3(0.02), 1.0 - smoothstep(0.022 - f, 0.022 + f, d));
+	}
+	return c;
 }
 
 void fragment() {
-	vec3 c = paint.rgb;
+	vec3 c = race ? race_look(paint.rgb) : paint.rgb;
 	float metal = 0.45;
 	float rough = 0.14;
 	c = mix(c, vec3(0.22, 0.19, 0.16), dirt);

@@ -325,6 +325,21 @@ func _draw() -> void:
 			_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_line([Vector2(30, 52), Vector2(40, 46)], 3)
 			_line([Vector2(26, 42), Vector2(36, 36)], 3)
+		"halfpipe":
+			# U-förmige Rinne, darüber ein Pfeil im Kreis
+			var u: Array = [Vector2(12, 46)]
+			for k in 13:
+				var a := PI - PI * k / 12.0
+				u.append(Vector2(50 + cos(a) * 32, 50 + sin(a) * 28))
+			u.append(Vector2(88, 46))
+			_line(u, 7)
+			_ci.draw_arc(_p(50, 40), _s(15), -PI * 1.1, PI * 0.35, 24, WHITE, _s(5), true)
+			_poly([Vector2(48, 58), Vector2(66, 57), Vector2(58, 43)])
+		"loop":
+			# Looping mit Ein- und Ausfahrt
+			_ring(50, 42, 24, 7)
+			_line([Vector2(12, 74), Vector2(52, 66)], 7)
+			_line([Vector2(48, 66), Vector2(88, 74)], 7)
 		"speed":
 			# Tacho
 			_ci.draw_arc(_p(50, 58), _s(30), PI, TAU, 32, WHITE, _s(7), true)

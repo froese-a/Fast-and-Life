@@ -16,6 +16,7 @@ extends Node3D
 signal changed                      ## Fortschritt oder Mission hat sich geändert
 signal rewarded(r: Dictionary)      ## Belohnung bekommen (Münz-Effekt im HUD)
 signal failed                        ## Mission gescheitert
+signal trick(text: String, pay: int)    ## Salto oder Looping geschafft
 signal jumped(meters: float, pay: int)   ## Sprung mit dem Auto gelandet (Weite und Geld fürs HUD)
 
 const STORY_COLOR := Color(1.0, 0.78, 0.2)
@@ -75,6 +76,8 @@ const KM_TASKS := ["drive_km", "clean_km", "stvo_km", "stolen_km", "boat_km", "s
 ## Geld für Sprünge mit Fahrzeugen: so viel pro Meter (ab 5 m), Motorrad gibt mehr
 const JUMP_PAY_PER_M := 10.0
 const JUMP_PAY_BIKE := 1.5
+const FLIP_PAY := 300            ## je Salto, jeder weitere im selben Sprung macht alle um ein Viertel wertvoller
+const LOOP_PAY := 750
 
 ## Geschichte: Missionen nacheinander. at/to: ["node", i, j], ["building", kind], ["mine"], ["race"], ["lake", n]
 const STORY := [
@@ -713,6 +716,9 @@ func _track(delta: float) -> void:
 
 	if car != _last_car:
 		_last_car = car
+		if not car.flipped.is_connected(_on_flip):
+			car.flipped.connect(_on_flip)
+			car.looped.connect(_on_loop)
 		_last_damage = car.damage
 		_air = 0.0
 	if car.damage > _last_damage + 0.05:
@@ -757,7 +763,8 @@ func _track(delta: float) -> void:
 		for w in car.front_wheels + car.rear_wheels:
 			if w.is_in_contact():
 				air = false
-		if air and car.linear_velocity.length() > 5.0:
+		# Hoch oben ist man kurz langsam: Das ist noch keine Landung
+		if air and (car.linear_velocity.length() > 5.0 or (_air > 0.0 and car.get_contact_count() == 0)):
 			if _air == 0.0:
 				_takeoff = p
 			_air += delta
@@ -903,6 +910,27 @@ func _on_jump(meters: float) -> void:
 		jumped.emit(meters, pay)
 	if active.get("type", "") == "jump" and meters >= float(active.meters):
 		_complete()
+
+
+## Salto auf den Rädern gelandet
+func _on_flip(count: int, back: bool) -> void:
+	var text := "Backflip" if back else "Frontflip"
+	if count > 1:
+		text = "%d-facher %s" % [count, text]
+	_add("flip", count)
+	_pay_trick(text, int(round(FLIP_PAY * count * (1.0 + 0.25 * (count - 1)) / 10.0)) * 10)
+
+
+func _on_loop() -> void:
+	_add("loop", 1)
+	_pay_trick("Looping", LOOP_PAY)
+
+
+func _pay_trick(text: String, pay: int) -> void:
+	Rewards.grant(save, {"money": pay})
+	_dirty = true
+	main.hud.set_money(save.money)
+	trick.emit(text, pay)
 
 
 func _on_knocked(_pos: Vector3, speed_kmh: float) -> void:

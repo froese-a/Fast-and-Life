@@ -523,7 +523,7 @@ func _draw_map() -> void:
 	# Spieler
 	if player:
 		var pp := _to_screen(Vector2(player.global_position.x, player.global_position.z))
-		var f3: Vector3 = player.global_basis.z
+		var f3: Vector3 = Car.heading_of(player)
 		var f := Vector2(f3.x, f3.z).normalized()
 		var r := Vector2(-f.y, f.x)
 		var tri := PackedVector2Array([pp + f * 14.0, pp - f * 8.0 + r * 8.0, pp - f * 8.0 - r * 8.0])

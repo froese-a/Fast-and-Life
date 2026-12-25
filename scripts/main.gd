@@ -247,7 +247,7 @@ func _ready() -> void:
 		var landmark: bool = City.LANDMARKS.any(func(l): return l[1] == b.name)
 		if b.kind == "dealer":
 			b["on_map"] = true
-		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes", "paint"] and landmark) or b.kind in ["casino", "stunt", "airport", "harbor", "hangar"]:
+		elif (b.kind in ["bank", "garage", "police", "fence", "home", "clothes", "paint"] and landmark) or b.kind in ["casino", "stunt", "halfpipe", "loop", "airport", "harbor", "hangar"]:
 			b["on_map"] = true
 			var rc: Vector2 = b.rect.get_center()
 			markers.append({"pos": Vector3(rc.x, 0, rc.y), "color": b.color, "name": b.name, "kind": b.kind})
@@ -1082,6 +1082,10 @@ func _building_subtitle(b: Dictionary) -> String:
 			return "Geschlossen, solange die Polizei dich sucht" if crime.wanted > 0 else "Deine Boote und Fluggeräte  ·  geklaute Boote hier behalten oder verkaufen"
 		"stunt":
 			return "Rampen zum Springen  ·  Anlauf nehmen!"
+		"halfpipe":
+			return "Mit Motorrad oder Monstertruck in der Luft: Gas = Backflip, Bremse = Frontflip"
+		"loop":
+			return "Mit mindestens 100 km/h hineinfahren, dann gibt es %s" % SaveGame.fmt_money(Missions.LOOP_PAY)
 		"clothes":
 			return "Hemden  ·  Gesundheit, Ausdauer, Polizei verbessern"
 	return "Bürogebäude"

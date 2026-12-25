@@ -15,6 +15,11 @@ var _fx: Control
 var _timer: Label
 var _popup: Label
 var _popup_t := 0.0
+var _trick := ""                  ## Salto oder Looping, steht über der Sprungweite
+var _trick_ms := -10000
+var _jump_text := ""
+var _jump_ms := -10000
+const TOGETHER_MS := 700          ## so nah beieinander gehören Salto und Sprungweite zusammen
 var _flash := 0.0
 var _flash_col := Color(1, 0.85, 0.3)
 
@@ -50,6 +55,7 @@ func _ready() -> void:
 	missions.failed.connect(func(): _flash = 1.0; _flash_col = Color(1, 0.3, 0.25))
 	missions.changed.connect(queue_redraw)
 	missions.jumped.connect(_on_jump)
+	missions.trick.connect(_on_trick)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -109,12 +115,24 @@ func _on_reward(r: Dictionary) -> void:
 
 ## Sprungweite kurz neben dem Stern zeigen
 func _on_jump(meters: float, pay := 0) -> void:
-	_popup.text = "%d m" % int(round(meters)) + ("   +%s" % SaveGame.fmt_money(pay) if pay > 0 else "")
+	_jump_text = "%d m" % int(round(meters)) + ("   +%s" % SaveGame.fmt_money(pay) if pay > 0 else "")
+	_jump_ms = Time.get_ticks_msec()
+	_show_stunt(_jump_text if _jump_ms - _trick_ms > TOGETHER_MS else _trick + "\n" + _jump_text, 2.0)
+
+
+func _on_trick(text: String, pay: int) -> void:
+	_trick = "%s!   +%s" % [text, SaveGame.fmt_money(pay)]
+	_trick_ms = Time.get_ticks_msec()
+	_show_stunt(_trick if _trick_ms - _jump_ms > TOGETHER_MS else _trick + "\n" + _jump_text, 2.6)
+
+
+func _show_stunt(text: String, time: float) -> void:
+	_popup.text = text
 	_popup.reset_size()
 	_popup.position = global_position + Vector2(SIZE + 12, SIZE * 0.5 - _popup.size.y * 0.5)
 	_popup.visible = true
 	_popup.modulate.a = 1.0
-	_popup_t = 2.0
+	_popup_t = time
 
 
 func _draw_fx() -> void:

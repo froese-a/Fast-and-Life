@@ -42,7 +42,7 @@ func _process(d: float) -> bool:
 			_check(main.missions.givers.is_empty(), "Auftraggeber da")
 			var kinds: Array = main.markers.map(func(m): return m.kind)
 			kinds.sort()
-			_check(kinds == ["garage", "home"], "Orte auf der Karte: %s" % [kinds])
+			_check(kinds == ["garage", "halfpipe", "home", "loop"], "Orte auf der Karte: %s" % [kinds])
 			_check(not main.start_menu._car_label.text.contains("Online") and main.start_menu._car_label.text.contains("Anlauf"), "falscher Hinweis im Startmenü")
 		90:
 			_check(paused, "Startmenü hält das Spiel nicht an")

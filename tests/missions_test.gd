@@ -182,7 +182,7 @@ func _process(_d: float) -> bool:
 			var pose: Dictionary = main.city.nearest_road_pose(main.car.global_position)
 			main._spawn_car(main.save.current, pose.pos, pose.dir)
 		220:
-			if main.car.get_node_or_null("Unterboden") == null or main.car._glow_light == null:
+			if main.car.get_node_or_null("Unterboden") == null or main.car._glow == null:
 				fails.append("keine Unterbodenbeleuchtung am Auto")
 			main.car.controls_enabled = true
 			main._open_missions()

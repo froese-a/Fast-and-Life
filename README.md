@@ -71,6 +71,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **40 Autos im Autohaus**, alle mit erfundenen Marken und eigener Farbe. Die neuen Modelle unterscheiden sich durch Leistung, Fahrwerk und Anbauteile (Dachträger, Frontbügel, Lichtleiste, Schnorchel, Ersatzrad, Heckflügel).
 - **Jeeps und Geländewagen** (z. B. Mesa Canyon, Grizzly Basalt, Fennek Sand, Atlas Expedition): höhergelegt, mit Allrad und viel Federweg. Im Sand kommen sie gut voran, normale Autos graben sich dort ein. Das Autohaus zeigt die Geländetauglichkeit an.
 - **Monstertruck Grizzly Titan** (legendär, 1.300.000 $): 1.500 PS, in etwa 2 Sekunden auf 100, riesige Reifen mit sichtbar arbeitenden Dämpfern. Er richtet sich im Sprung selbst auf, und Landungen auf den Rädern machen keinen Schaden: gebaut für den Stunt-Park. Es gibt ihn nur im Autohaus, nicht geparkt und nicht als Rennbot (`monster` in `scripts/car_data.gd`, Test `tests/monster_test.gd`).
+- **Unterbodenbeleuchtung in der Turbo Garage:** zehn Farben von Neon-Blau bis Regenbogen (2.500 bis 15.000 $) für jedes Auto und Motorrad. Eine gekaufte Farbe passt danach an alle deine Fahrzeuge. Das Licht schmiegt sich an Straße, Bordstein und Wasser an (`scripts/underglow.gd`, Test `tests/underglow_test.gd`, Bilder `tests/screenshots_underglow.gd`). Farben und Preise stehen in `GLOWS` in `scripts/rewards.gd`.
 - **Federung in der Turbo Garage:** Sportfahrwerk (tiefer, straffer), Komfortfahrwerk (weich) und Geländefahrwerk (höher, viel Federweg). Einmal gekauft, jederzeit wechselbar.
 - Blinker und Scheinwerferlicht sitzen jetzt bei jedem Modell genau an seinen eigenen Leuchten.
 
@@ -111,7 +112,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - **Geld für Sprünge:** Jeder Sprung ab 5 m mit Auto oder Motorrad bringt 10 $ pro Meter, mit dem Motorrad das Anderthalbfache. Weite und Geld stehen kurz neben dem Stern.
 - **Aufgaben für Motorrad, Jetski, Flugzeug und Hubschrauber:** Tagesaufgaben wie Motorrad fahren und springen, Jetski fahren, fliegen, mit dem Kampfjet schnell sein, landen, auf dem Wasser landen oder mit dem Fallschirm abspringen. Neue Missionen: **Motorrad-Kurier**, **Jetski-Slalom** am Hafen, **Rundflug über Vegas** durch Ringe in der Luft, **Fallschirmsprung** in einen Zielkreis und **Wasserlandung** auf dem Stadtsee.
 - **Kurier- und Taxifahrten** (blaue Säulen) gibt es immer, mit zufälligem Ziel und Geld je nach Strecke.
-- **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein.
+- **Belohnungen:** Geld, **Sonderlacke** (z. B. Perlweiß, Chrom-Gold, Neon-Grün), **Unterbodenbeleuchtung** (Neon-Blau, Grün, Pink bis Regenbogen) und **Rabatt-Gutscheine** für Autohaus und Turbo Garage. Lack und Unterboden baust du in der Turbo Garage ein. Hast du die Unterbodenfarbe einer Belohnung schon gekauft, bekommst du stattdessen ihren Preis als Geld.
 - **Wenig Text:** Links oben unter der Pause-Taste zeigt ein Stern mit drei Bögen den Fortschritt, bei einem Auftrag läuft darunter die Zeit. Antippen (oder J) öffnet die Liste. Geschafft: Münzen fliegen zum Geld.
 
 **Profil und Google-Konto (neu):**

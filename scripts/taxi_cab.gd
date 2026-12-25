@@ -27,6 +27,7 @@ var _pts: Array[Vector3] = []
 var _cum := PackedFloat32Array()
 var _vmax := PackedFloat32Array()
 var _person: Node3D
+var _eye := Vector3.ZERO       ## Ich-Perspektive: Blick über die Motorhaube
 var _shape: CollisionShape3D
 var _blocked_t := 0.0
 var _ghost := 0.0              ## Sekunden, in denen andere Autos ignoriert werden (löst Staus)
@@ -47,6 +48,7 @@ func _ready() -> void:
 	add_child(scene)
 	CarModel.real_paint(scene, PAINT)
 	var size := box.size * sc
+	_eye = CarModel.hood_eye(mesh, size.z * 0.5, size.y)
 	_build_sign(size.y)
 	var seat := CarModel.driver_seat(mesh)
 	add_child(PersonModel.build_driver(size, Color(0.15, 0.2, 0.4), -1, seat))
@@ -68,6 +70,10 @@ func _ready() -> void:
 	_shape.disabled = true
 	body.add_child(_shape)
 	add_child(body)
+
+
+func cockpit_xf() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.UP, PI), _eye)
 
 
 ## Leuchtschild auf dem Dach, damit man das bestellte Taxi gleich erkennt

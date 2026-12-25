@@ -123,6 +123,12 @@ const ROLL_FREE := 0.36          ## so weit legt sich ein Auto in Kurven frei zu
 const ROLL_PUSH := 60.0          ## wie schnell die Kraft gegen das Umfallen danach wächst
 const ROLL_DAMP := 8.0           ## bremst schnelles Weiterkippen
 const ROLL_MAX := 40.0           ## höchste Drehbeschleunigung dagegen (rad/s²)
+const RAMP_NORMAL := 0.998        ## Boden steiler als etwa 3,5° gilt als Rampe
+const LINE_HOLD := 0.4           ## Sekunden, die das Motorrad nach Rampe oder Sprung noch die Spur hält
+const LINE_PULL := 50.0          ## wie kräftig
+const LINE_LOST := 0.5           ## mehr verdreht (rad): war ein Unfall, neue Richtung gilt
+var _line_time := 0.0
+var _line_dir := Vector3.ZERO
 const NOSE_ANGLE := 0.17         ## Nase so weit unten (rad): Fahrzeug kippt mit Hilfe zurück auf alle Räder
 var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
 const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
@@ -884,6 +890,47 @@ func _balance() -> void:
 	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
 
 
+## Motorrad auf Rampen und im Sprung: Der Stoß am Rampenknick verdreht es bei hohem Tempo sonst zur
+## Seite, obwohl niemand lenkt. Es dreht sich hier nur so schnell, wie der Lenker es vorgibt, und in der
+## Luft zeigt es dahin, wohin es fliegt. Auf ebener Straße wirkt das nicht.
+func _hold_line(delta: float, handbrake: bool) -> void:
+	var n := Vector3.ZERO
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			n += w.get_contact_normal()
+	var in_air := n == Vector3.ZERO
+	if in_air or n.normalized().y < RAMP_NORMAL or not _both_axles_down():
+		_line_time = LINE_HOLD
+	else:
+		_line_time -= delta
+	# Fahrtrichtung aus der Querachse: stimmt auch mit steiler Nase
+	var heading := global_basis.x.cross(Vector3.UP)
+	var flat := Vector3(linear_velocity.x, 0, linear_velocity.z)
+	var v := flat.length()
+	if _line_time <= 0.0 or handbrake or reverse_mode or heading.length() < 0.5 or v < 5.0:
+		_line_dir = heading
+		return
+	var want := 0.0
+	if in_air:
+		var off := heading.signed_angle_to(flat, Vector3.UP)
+		if absf(off) < PI / 3.0:
+			want = clampf(off * 4.0, -1.5, 1.5)
+		_line_dir = heading
+	else:
+		# Richtung von vor dem Stoß merken und nur mit dem Lenker weiterdrehen
+		var base := front_wheels[0].position.z - rear_wheels[0].position.z
+		var most := grip_front * 9.81 / v
+		var turn := clampf(v * tan(_steer) / base, -most, most)
+		_line_dir = _line_dir.rotated(Vector3.UP, turn * delta)
+		var back := heading.signed_angle_to(_line_dir, Vector3.UP)
+		if absf(back) > LINE_LOST:
+			_line_dir = heading               # Zusammenstoß: nicht gegen die neue Richtung ankämpfen
+			back = 0.0
+		want = turn + back * 12.0
+	var acc := Vector3.UP * (want - angular_velocity.y) * LINE_PULL
+	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
+
+
 ## Nur die Hinterräder sind am Boden (Wheelie, Bodenwelle, Rampenkante)
 func _front_up() -> bool:
 	if front_wheels.is_empty() or rear_wheels.is_empty() or global_basis.y.y < 0.3:
@@ -1472,6 +1519,7 @@ func _physics_process(delta: float) -> void:
 		if not is_hover:
 			_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
 		_balance()
+		_hold_line(delta, handbrake)
 	elif not monster.is_empty():
 		_level_in_air()
 	_update_gearbox(v_fwd, gas, brake_in)
@@ -1934,6 +1982,20 @@ func set_driver(on: bool, shirt := Color(0.2, 0.3, 0.6), variant := -1) -> void:
 	elif on:
 		driver = PersonModel.build_driver(Vector3(_hw * 2.0, _height, _hl * 2.0), shirt, variant, CarModel.driver_seat(CarData.get_model(model_id).mesh))
 		add_child(driver)
+
+
+## Dachhöhe über dem Ursprung des Autos
+func roof_height() -> float:
+	return _height
+
+
+## Kameraposition in der Ich-Perspektive: beim Auto über der Motorhaube vor der Windschutzscheibe,
+## beim Motorrad auf Augenhöhe des Fahrers (legt sich mit in die Kurve)
+func cockpit_xf() -> Transform3D:
+	var turn := Basis(Vector3.UP, PI)
+	if is_bike:
+		return _lean.global_transform * Transform3D(turn, Vector3(0, 1.5, 0.05))
+	return global_transform * Transform3D(turn, CarModel.hood_eye(CarData.get_model(model_id).mesh, _hl, _height))
 
 
 func set_lights(on: bool) -> void:

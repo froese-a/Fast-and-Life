@@ -35,6 +35,10 @@ func exit_label() -> String:
 	return "Vom Jetski springen"
 
 
+func eye() -> Vector3:
+	return Vector3(0, 1.55, -0.05)
+
+
 func _build() -> void:
 	var m: Node3D = load(MODEL).instantiate()
 	_hull.add_child(m)

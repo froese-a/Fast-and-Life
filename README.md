@@ -42,7 +42,7 @@ Im Spiel führt **Karte wählen** im Pausemenü zurück auf diese Seite. Der Spi
 - Jedes Gebäude hat einen Namen und ein Neonlicht am Boden. In der Nähe erscheint ein **Namensbanner**, bei betretbaren Orten ein passendes **Symbol** zum Antippen (Zielflagge, Auto, Spielchip ...).
 - **Runde Minikarte** oben rechts, dreht sich mit dem Auto, zeigt Gebäude, Orte, die Route und im Rennen die Gegner als rote Punkte.
 - **Große Karte mit Navi:** Minikarte antippen (oder M), Ziel antippen, der Weg wird berechnet und grün auf Karte und Straße angezeigt.
-- **Kamera drehen** durch Wischen (Touch) oder Ziehen mit der Maus, sie gleitet beim Fahren von selbst zurück hinter das Auto.
+- **Kamera drehen** durch Wischen (Touch, auch mit der anderen Hand während Gas oder Joystick gedrückt sind) oder Ziehen mit der Maus. Solange der Finger liegt, bleibt sie so stehen, danach gleitet sie zurück hinter das Auto. Beim Laufen dreht sich die Figur mit. Die Kamera bleibt über Hügeln und vor Wänden.
 - **Rückwärts:** Bremse einfach gedrückt halten.
 
 Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
@@ -150,7 +150,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 | Klettern | B | Kletter-Symbol (ersetzt das Läufer-Symbol, wenn Klettern geht) | linker Stick drücken |
 | Blinker links / rechts / Warnblinker | Q / E / X | Buttons oben | Schultertasten / X |
 | Licht | L | „Licht“ | Steuerkreuz links |
-| Kamera (hinten / Motorhaube) | C | „Kamera“ | Steuerkreuz oben |
+| Kamera (hinten / Ich-Perspektive: Motorhaube, sonst Augenhöhe) | C | „Kamera“ | Steuerkreuz oben |
 | Kamera drehen | Maus ziehen | auf dem Bild wischen | – |
 | Flugzeug und Hubschrauber: losfliegen, steigen | Pfeil hoch / W | Steuerknüppel hoch | linker Stick |
 | Flugzeug und Hubschrauber: sinken, landen, bremsen | Pfeil runter / S | Steuerknüppel runter | linker Stick |
@@ -254,6 +254,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/money_test.gd` | Test: Kontostand geht nie ins Minus |
 | `tests/stock_payout_test.gd` | Test: Aktien und größere Tanks aus alten Spielständen werden einmal als Geld gutgeschrieben |
 | `tests/quick_menu_test.gd` | Test: Aufklapp-Menü (Auto aufstellen, Taschenlampe), Helligkeit der Scheinwerfer |
+| `tests/camera_test.gd` | Test: freie Sicht in jedem Auto, Kamera über Hügeln und vor Wänden, Wischen mit zweitem Finger |
 | `tests/face_cam_test.gd` | Test: zu Fuß dreht sich die Figur beim Loslaufen in Kamerarichtung |
 | `tests/park_test.gd` | Test: quer durch alle Parks fahren, ohne an Hügeln hängen zu bleiben |
 | `tests/door_pick_test.gd` | Test: bei mehreren Autos nebeneinander wird das Auto vor der Figur gewählt |
@@ -265,6 +266,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/wheelie_test.gd` | Test: Motorräder machen bei Vollgas einen Wheelie, alle Fahrzeuge lenken mit den Vorderrädern in der Luft |
 | `tests/nose_test.gd` | Test: Fahrzeuge fallen von den Vorderrädern schnell wieder auf alle Räder |
 | `tests/tip_test.gd` | Test: Autos kippen in engen Kurven, fallen aber nicht um |
+| `tests/ramp_line_test.gd` | Test: Motorräder fahren ohne Lenken gerade über große Rampen und drehen sich im Sprung nicht |
 | `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
 | `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |

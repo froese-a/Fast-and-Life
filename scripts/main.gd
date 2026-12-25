@@ -592,6 +592,8 @@ func _process(_delta: float) -> void:
 		car.driver.visible = not cam.cockpit and start_menu == null
 	if riding:
 		riding.show_person(not cam.cockpit)
+	elif walker:
+		walker.show_person(not cam.cockpit)
 	hud.set_stvo(save.stvo_on, stvo.limit_at(car.global_position), save.points, stvo.ban_time)
 	stvo.not_road_legal = Tuning.total_levels(save.tuning.get(car.model_id, {})) > Tuning.TUV_LIMIT
 	hud.set_wanted(crime.wanted, crime.busted_progress(), crime.attention)

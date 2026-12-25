@@ -1,6 +1,6 @@
 class_name RacePause
 extends CanvasLayer
-## Pause im Rennen: weiterfahren oder abbrechen. Das Spiel ist dabei angehalten.
+## Pause im Rennen oder Event: weiterfahren oder abbrechen. Das Spiel ist dabei angehalten.
 
 signal resumed
 signal aborted
@@ -8,6 +8,7 @@ signal aborted
 const ACCENT := Color(0.3, 1, 0.4)
 
 var race: Race
+var events: Events          ## gesetzt: Pause in einem Event statt im Rennen
 var _resume: Button
 var _abort: Button
 var _age := 0
@@ -36,15 +37,16 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
-	box.add_child(_label("Rennen pausiert", 32, ACCENT))
-	box.add_child(_label(race.status_text(), 20, Color.WHITE))
-	_resume = _button("Weiterfahren")
+	box.add_child(_label("Event pausiert" if events else "Rennen pausiert", 32, ACCENT))
+	box.add_child(_label(events.status_text() if events else race.status_text(), 20, Color.WHITE))
+	_resume = _button("Weiter" if events else "Weiterfahren")
 	_resume.pressed.connect(func(): resumed.emit())
 	box.add_child(_resume)
-	_abort = _button("Rennen abbrechen")
+	_abort = _button("Event abbrechen" if events else "Rennen abbrechen")
 	_abort.pressed.connect(func(): aborted.emit())
 	box.add_child(_abort)
-	box.add_child(_label("Beim Abbrechen ist das Startgeld (%s) weg." % SaveGame.fmt_money(Race.level(race.stars).fee), 17, Color(0.68, 0.7, 0.78)))
+	if events == null:
+		box.add_child(_label("Beim Abbrechen ist das Startgeld (%s) weg." % SaveGame.fmt_money(Race.level(race.stars).fee), 17, Color(0.68, 0.7, 0.78)))
 	_resume.grab_focus()
 
 

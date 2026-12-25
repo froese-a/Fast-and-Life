@@ -966,7 +966,7 @@ var _taxi_hint_t := 0.0
 
 
 func can_accept() -> bool:
-	return active.is_empty() and not main.race.is_active() and main.crime.stolen_car == null and main.crime.wanted == 0
+	return active.is_empty() and not main.race.is_active() and not main.in_event() and main.crime.stolen_car == null and main.crime.wanted == 0
 
 
 func accept(g: Dictionary) -> void:

@@ -27,12 +27,14 @@ var phone: Phone      ## Handy mit Taxi-App
 var online: OnlinePlay            ## nur auf den Online-Karten
 var online_hud: OnlineHud         ## Sprechblase und Chat-Zeilen
 signal pause_pressed
+signal events_pressed         ## Aufklapp-Menü: Events der Woche
 signal flashlight_pressed     ## Aufklapp-Menü: Taschenlampe an/aus (zu Fuß)
 signal unstuck_pressed        ## Aufklapp-Menü: Auto wieder auf die Räder stellen
 var _menu_btn: Button
 var _menu_panel: PanelContainer
 var _menu_light: Button
 var _menu_unstuck: Button
+var _menu_events: Button
 var _money: Label
 var _race: Label
 var _action_icon: ActionIcon      # Symbol am Banner (Tippen = Betreten, Knacken ...)
@@ -72,6 +74,7 @@ var _wanted_level := 0
 var _attention := 0.0          ## Fortschritt zum nächsten Stern 0..1
 var _bust := 0.0
 var minimap: Minimap
+var events: Events               ## null auf Karten ohne Stadt
 var missions_badge: Control      ## Stern-Symbol für Tagesaufgaben und Missionen
 var _root: Control
 var _help: PanelContainer
@@ -105,7 +108,7 @@ func _process(delta: float) -> void:
 	elif car:
 		car.touch_steer = 0.0
 	if visible and Input.is_action_just_pressed("help"):
-		if minimap and minimap.race and minimap.race.is_active():
+		if (minimap and minimap.race and minimap.race.is_active()) or (events and events.active()):
 			pause_pressed.emit()          # im Rennen: Pause statt Hilfe
 		else:
 			_help.visible = not _help.visible
@@ -1171,6 +1174,10 @@ func _build_quick_menu(style: StyleBoxFlat) -> void:
 		_menu_panel.visible = false
 		unstuck_pressed.emit())
 	v.add_child(_menu_unstuck)
+	_menu_events = _quick_button("Events der Woche", func():
+		_menu_panel.visible = false
+		events_pressed.emit())
+	v.add_child(_menu_events)
 	_update_quick_menu()
 
 
@@ -1197,6 +1204,7 @@ func _update_quick_menu() -> void:
 		return
 	_menu_light.visible = _on_foot
 	_menu_unstuck.visible = not _on_foot
+	_menu_events.visible = events != null and not events.active()
 
 
 ## Text des Taschenlampen-Knopfs an den Zustand anpassen

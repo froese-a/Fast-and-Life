@@ -7,6 +7,7 @@ signal play
 signal play_with_help
 signal play_practice
 signal choose_map
+signal show_events
 
 static var force := false     ## Tests: Menü trotzdem zeigen
 
@@ -20,6 +21,7 @@ var admin_button: Button
 var logout_button: Button
 var message_button: Button
 var map_button: Button
+var events_button: Button
 var stats_button: Button
 var stats_ui: StatsUI
 var _admin_check_t := 0.0
@@ -132,6 +134,10 @@ func _ready() -> void:
 	sb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb2.visible = Gfx.has_city      # StVO gilt nur in der Stadt
 	row.add_child(sb2)
+	events_button = _button("Events der Woche", func(): show_events.emit(), 24)
+	events_button.visible = Events.available()
+	events_button.add_theme_color_override("font_color", Events.GOLD)
+	_main_box.add_child(events_button)
 	# Zurück zur Startseite (web/index.html), die gibt es nur im Browser
 	map_button = _button("Karte wählen", func(): choose_map.emit(), 24)
 	map_button.visible = SaveGame.konto() != null

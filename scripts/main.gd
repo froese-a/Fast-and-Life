@@ -67,6 +67,8 @@ var missions_ui: MissionsUI
 var race_ui: RaceUI
 var race_pause: RacePause
 var pause_question: PauseQuestion
+var events: Events             ## Events der Woche, null auf Karten ohne Stadt
+var events_ui: EventsUI
 var _giver := {}
 
 var race_zone := Vector3.ZERO
@@ -291,6 +293,15 @@ func _ready() -> void:
 	badge.missions = missions
 	hud.add_missions_badge(badge)
 	badge.pressed.connect(_open_missions)
+	if Events.available():
+		events = Events.new()
+		events.name = "Events"
+		events.main = self
+		events.save = save
+		events.finished.connect(_open_events)
+		add_child(events)
+		hud.events = events
+		hud.events_pressed.connect(_open_events)
 	audio = GameAudio.new()
 	audio.name = "Audio"
 	audio.main = self
@@ -306,7 +317,8 @@ func _ready() -> void:
 
 
 ## Erzeugt das Auto des Spielers (oder tauscht es aus).
-func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
+## loan: geliehenes Auto ohne Tuning, sein Schaden kommt nicht in den Spielstand.
+func _spawn_car(model_id: String, pos: Vector3, dir: Vector3, loan := false) -> void:
 	if interior:
 		_exit_interior()
 	if on_foot:
@@ -317,10 +329,11 @@ func _spawn_car(model_id: String, pos: Vector3, dir: Vector3) -> void:
 	car.name = "PlayerCar"
 	car.model_id = model_id
 	car.roads = self
-	car.tune = save.tuning.get(model_id, {})
-	car.disguise = _disguises.get(model_id, Color(0, 0, 0, 0))
-	car.damage = save.damage.get(model_id, 0.0)
-	car.damaged.connect(_on_car_damaged)
+	if not loan:
+		car.tune = save.tuning.get(model_id, {})
+		car.disguise = _disguises.get(model_id, Color(0, 0, 0, 0))
+		car.damage = save.damage.get(model_id, 0.0)
+		car.damaged.connect(_on_car_damaged)
 	car.rammed.connect(_on_car_rammed)
 	add_child(car)
 	car.explode.connect(_on_car_exploded)
@@ -419,6 +432,8 @@ func is_on_road(p: Vector3) -> bool:
 
 
 func nearest_road_pose(p: Vector3) -> Dictionary:
+	if in_event():
+		return events.reset_pose()
 	var c := city.nearest_road_pose(p)
 	if not Gfx.has_track:
 		return c
@@ -621,6 +636,11 @@ func _process(_delta: float) -> void:
 		car.place_at(s0.pos, s0.dir)
 	if Input.is_action_just_pressed("nitro"):
 		_use_nitro()
+	if in_event():
+		hud.set_banner("")
+		hud.set_door(false)
+		_show_door_marker({})
+		return
 	if Input.is_action_just_pressed("map"):
 		_open_map()
 		return
@@ -1106,7 +1126,7 @@ func _building_subtitle(b: Dictionary) -> String:
 
 
 func _open_map() -> void:
-	if world_map:
+	if world_map or in_event():
 		return
 	car.controls_enabled = false
 	world_map = WorldMap.new()
@@ -1126,7 +1146,7 @@ func _open_map() -> void:
 
 ## Liste der Tagesaufgaben und Missionen
 func _open_missions() -> void:
-	if ui_blocked():
+	if ui_blocked() or in_event():
 		return
 	car.controls_enabled = false
 	hud.set_banner("")
@@ -1182,10 +1202,14 @@ func _close_race() -> void:
 func _open_race_pause() -> void:
 	race_pause = RacePause.new()
 	race_pause.race = race
+	race_pause.events = events if in_event() else null
 	race_pause.resumed.connect(_close_race_pause)
 	race_pause.aborted.connect(func():
 		_close_race_pause()
-		race.abort())
+		if in_event():
+			events.abort()
+		else:
+			race.abort())
 	add_child(race_pause)
 	hud.visible = false
 	get_tree().paused = true
@@ -1202,6 +1226,39 @@ func _close_race_pause() -> void:
 ## Läuft gerade ein Rennen, gegen Bots oder online?
 func racing() -> bool:
 	return race.is_active() or (online != null and online.race.is_racing())
+
+
+## Läuft gerade ein Event der Woche?
+func in_event() -> bool:
+	return events != null and events.active()
+
+
+## Fenster mit den Events der Woche, nach einem Event mit dem Ergebnis
+func _open_events(result := {}) -> void:
+	if events == null or events_ui != null or in_event() or (start_menu == null and ui_blocked()):
+		return
+	car.controls_enabled = false
+	hud.set_banner("")
+	hud.visible = false
+	events_ui = EventsUI.new()
+	events_ui.events = events
+	events_ui.result = result
+	events_ui.closed.connect(_close_events)
+	events_ui.start_requested.connect(func(id: String):
+		_close_events()
+		if start_menu:
+			_start_normal(false)
+		events.start(id))
+	add_child(events_ui)
+
+
+func _close_events() -> void:
+	if events_ui:
+		events_ui.queue_free()
+		events_ui = null
+	if start_menu == null:
+		hud.visible = true
+		car.controls_enabled = true
 
 
 ## Im Rennen an einem Checkpoint vorbeigefahren?
@@ -1461,7 +1518,7 @@ func _open_start_menu() -> void:
 		return
 	if race.state == Race.State.DONE:
 		race.close()
-	elif race.is_active():
+	elif race.is_active() or in_event():
 		_open_race_pause()
 		return
 	elif online and online.race.is_racing():
@@ -1475,6 +1532,7 @@ func _open_start_menu() -> void:
 	start_menu.play_with_help.connect(_start_normal.bind(true))
 	start_menu.play_practice.connect(_start_practice)
 	start_menu.choose_map.connect(_choose_map)
+	start_menu.show_events.connect(_open_events)
 	start_menu.set_shirt_callback(_rebuild_menu_person)
 	start_menu.set_nav_line_callback(func(): nav._build_ribbon())
 	start_menu.set_headlight_callback(func():
@@ -1690,6 +1748,17 @@ func _set_nitros(n: int) -> void:
 
 
 func _on_car_exploded() -> void:
+	if in_event() and events.def().has("loan"):
+		# Geliehenes Auto: das Event ist vorbei, kostet aber nichts
+		_explosion_fx(car.global_position)
+		car.visible = false
+		car.freeze = true
+		car.controls_enabled = false
+		var loaned := car
+		await get_tree().create_timer(2.0).timeout
+		if car == loaned:
+			events.fail("Totalschaden")
+		return
 	if save.repair_packs > 0 and car.visible:
 		# Reparaturpaket benutzen statt Totalschaden
 		save.repair_packs -= 1
@@ -1802,7 +1871,7 @@ func _explosion_fx(pos: Vector3) -> void:
 # ---------------------------------------------------------------- Aussteigen, Laufen, Einsteigen
 
 func ui_blocked() -> bool:
-	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or race_pause != null or hangar_ui != null
+	return start_menu != null or dealer_ui != null or world_map != null or garage_ui != null or crack_ui != null or home_ui != null or bank_ui != null or clothes_ui != null or casino_ui != null or poker_ui != null or missions_ui != null or race_ui != null or race_pause != null or hangar_ui != null or events_ui != null
 
 
 ## Welches Auto ist in Reichweite? {"type": "own"|"parked"|"traffic", "node": ...} oder leer
@@ -2278,6 +2347,11 @@ func on_aircraft_crash(a: Aircraft) -> void:
 	_crashing = true
 	await get_tree().create_timer(2.0).timeout
 	_crashing = false
+	if not is_instance_valid(a):
+		return      # Event abgebrochen, das geliehene Flugzeug ist schon weg
+	if in_event() and events.craft == a:
+		events.fail("Abgestürzt")
+		return
 	if riding == a:
 		_release_boat()
 		cam.distance = 4.2

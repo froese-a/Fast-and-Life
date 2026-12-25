@@ -769,7 +769,7 @@ func _track(delta: float) -> void:
 				_takeoff = p
 			_air += delta
 		else:
-			if _air > 0.6:
+			if _air > 0.6 and not car.has_crashed():      # Sturz: kein Geld
 				_add("jump", 1)
 				var meters := Vector2(p.x - _takeoff.x, p.z - _takeoff.z).length()
 				_on_jump(meters)

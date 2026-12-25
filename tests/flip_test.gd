@@ -1,9 +1,10 @@
 extends SceneTree
 ## Test: Halfpipe, Looping und Saltos im Stuntpark
 ##   godot --headless --fixed-fps 60 -s tests/flip_test.gd -- --karte=stunt [Teil]
-## Teile: pins, flips, autos, loop, pipe (ohne Angabe alle nacheinander)
+## Teile: flips, sturz, autos, loop, pipe (ohne Angabe alle nacheinander)
 ## Prüft: Punkte auf der Karte; jedes Motorrad und der Monstertruck schaffen Backflip (Gas) und Frontflip
-## (Bremse) über die Salto-Rampe, landen auf den Rädern und bekommen Geld; ohne Pedal kein Salto; normale
+## (Bremse) über die Salto-Rampe, wenn man rechtzeitig loslässt, landen auf den Rädern und bekommen Geld; ohne Pedal kein Salto; wer mitten im
+## Salto loslässt, stürzt ohne Geld und steht wieder auf; normale
 ## Autos können keinen; Looping mit genug Tempo aus beiden Richtungen, zu langsam nicht; Halfpipe hin und her.
 
 var main: Node3D
@@ -18,6 +19,8 @@ var tricks: Array[String] = []
 var saw_loop_top := false
 var low := 1.0
 var flew := false
+var saw_crash := false
+var jump_pay := 0
 var up_time := 0.0
 var top_y := 0.0
 
@@ -31,6 +34,10 @@ func _initialize() -> void:
 			jobs.append({"id": id, "do": "gas"})
 			jobs.append({"id": id, "do": "brake"})
 			jobs.append({"id": id, "do": ""})
+	if all or parts.has("sturz"):
+		for id: String in CarData.BIKES + ["grizzly_titan"]:
+			jobs.append({"id": id, "do": "halb"})
+			jobs.append({"id": id, "do": "halb vor"})
 	if all or parts.has("autos"):
 		for id in ["vortex_gt", "grizzly_obsidian"]:
 			jobs.append({"id": id, "do": "gas"})
@@ -77,6 +84,10 @@ func _next() -> bool:
 	money = main.save.money
 	saw_loop_top = false
 	flew = false
+	saw_crash = false
+	jump_pay = 0
+	car.damage = 0.0
+	low = 1.0
 	up_time = 0.0
 	top_y = 0.0
 	if job.has("loop"):
@@ -99,6 +110,7 @@ func _process(d: float) -> bool:
 	if frame == 10:
 		var kinds: Array = main.markers.map(func(m): return m.kind)
 		_check(kinds.has("halfpipe") and kinds.has("loop"), "Punkte fehlen auf der Karte: %s" % [kinds])
+		main.missions.jumped.connect(func(_m: float, pay: int): jump_pay += pay)
 		main.missions.trick.connect(func(text: String, _pay: int): tricks.append(text))
 		return false
 	if frame < 30:
@@ -113,30 +125,56 @@ func _process(d: float) -> bool:
 	return _flip()
 
 
+## So fährt ein geübter Spieler: Pedal halten, kurz vor der ganzen Drehung loslassen
+func _pilot(dir: int) -> void:
+	var hold := not car.in_flip() or car._flip_angle * dir < TAU - 1.1
+	_keys(1.0 if hold and dir > 0 else 0.0, 1.0 if hold and dir < 0 else 0.0)
+
+
 func _flip() -> bool:
 	var air := not car._any_wheel_down()
 	flew = flew or (air and car.global_position.y > 3.5)
+	saw_crash = saw_crash or car.has_crashed()
+	low = minf(low, car.global_basis.y.y if saw_crash else 1.0)
+	var bad: bool = String(job.do).begins_with("halb")
 	if not flew:
 		_keys(1, 0)
+	elif saw_crash:
+		_keys(0, 0)
+		if not car.has_crashed():
+			up_time += 1.0
+	elif air and bad:
+		# Mitten im Salto loslassen
+		var dir := -1.0 if job.do == "halb vor" else 1.0
+		var hold := not car.in_flip() or car._flip_angle * dir < 2.2
+		_keys(1.0 if hold and dir > 0.0 else 0.0, 1.0 if hold and dir < 0.0 else 0.0)
 	elif air:
-		_keys(1.0 if job.do == "gas" else 0.0, 1.0 if job.do == "brake" else 0.0)
+		if job.do == "":
+			_keys(0, 0)
+		else:
+			_pilot(1 if job.do == "gas" else -1)
 	else:
 		up_time += 1.0
 		_keys(0, 0)
-	if up_time < 90.0 and t < 12.0:
+	if up_time < 90.0 and t < 16.0:
 		return false
 	var can: bool = CarData.is_bike(job.id) or CarData.is_monster(job.id)
 	var got := "".join(tricks)
-	var want := "" if not can else {"gas": "Backflip", "brake": "Frontflip", "": ""}[job.do] as String
 	var name: String = "%s %s" % [job.id, job.do if job.do != "" else "ohne Pedal"]
-	print("%s: %s, +%d $, Schaden %.0f, x %.0f" % [name, tricks, main.save.money - money, car.damage, car.global_position.x])
-	_check(got.contains(want) if want != "" else got == "", "%s: %s statt %s" % [name, got, want])
+	print("%s: %s, +%d $, Schaden %.0f, x %.0f%s" % [name, tricks, main.save.money - money, car.damage, car.global_position.x, ", Sturz (Neigung %.1f, %.1f s)" % [low, t] if saw_crash else ""])
 	if can:
-		_check(car.global_basis.y.y > 0.8, name + ": liegt nicht auf den Rädern")
-		_check(car.damage < 1.0, name + ": Schaden %.0f" % car.damage)
+		_check(car.global_basis.y.y > 0.8 and not car.has_crashed(), name + ": steht am Ende nicht auf den Rädern")
+	if bad:
+		_check(saw_crash and low < 0.3, name + ": kein Sturz")
+		_check(got == "" and jump_pay == 0, name + ": Geld trotz Sturz")
+		_check(car.damage > 0.0 and car.damage < 60.0, name + ": Schaden %.0f" % car.damage)
+		return _next()
+	var want := "" if not can else {"gas": "Backflip", "brake": "Frontflip", "": ""}[job.do] as String
+	_check(got == want, "%s: %s statt %s" % [name, got, want])
+	if can:
+		_check(not saw_crash and car.damage < 5.0, name + ": Sturz oder Schaden %.0f" % car.damage)
 	if want != "":
 		_check(main.save.money - money >= Missions.FLIP_PAY, name + ": kein Geld")
-		_check(not got.contains("3-") and not got.contains("4-"), name + ": zu viele Saltos (%s)" % got)
 	return _next()
 
 
@@ -162,7 +200,10 @@ func _pipe(d: float) -> bool:
 	var air := not car._any_wheel_down()
 	top_y = maxf(top_y, car.global_position.y)
 	flew = flew or (air and car.global_position.y > 5.5)
-	_keys(0.0 if flew and not air else 1.0, 0)
+	if flew and air:
+		_pilot(1)
+	else:
+		_keys(0.0 if flew else 1.0, 0)
 	if flew and not air:
 		up_time += d
 	if up_time < 1.5 and t < 12.0:

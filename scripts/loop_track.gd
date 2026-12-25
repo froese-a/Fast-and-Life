@@ -138,15 +138,3 @@ func _build() -> void:
 				var at := point(t, sz * hw, -0.2)
 				sb.beam(Vector3(x, clampf(at.y + 2.0, 0.0, R + 5.5), sz * out), at, 0.3, steel)
 	sb.commit(self)
-	for face: float in [1.0, -1.0]:
-		var l := Label3D.new()
-		l.text = "LOOPING\nab 100 km/h"
-		l.font_size = 140
-		l.outline_size = 22
-		l.pixel_size = 0.022
-		l.modulate = Color(1.0, 0.6, 0.2)
-		l.outline_modulate = Color(0.15, 0.05, 0)
-		l.double_sided = false
-		l.position = Vector3(-face * (R + 1.9), R + 3.0, 0)
-		l.rotation.y = -face * PI / 2.0
-		add_child(l)

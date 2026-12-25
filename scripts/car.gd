@@ -891,8 +891,8 @@ func _balance() -> void:
 	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
 
 
-## Motorrad auf Rampen und im Sprung: Der Stoß am Rampenknick verdreht es bei hohem Tempo sonst zur
-## Seite, obwohl niemand lenkt. Es dreht sich hier nur so schnell, wie der Lenker es vorgibt, und in der
+## Motorrad und Monstertruck auf Rampen und im Sprung: Der Stoß am Rampenknick (oder eine Rampe, die nur
+## die Räder einer Seite trifft) verdreht sie bei hohem Tempo sonst, obwohl niemand lenkt. Das Fahrzeug dreht sich hier nur so schnell, wie der Lenker es vorgibt, und in der
 ## Luft zeigt es dahin, wohin es fliegt. Auf ebener Straße wirkt das nicht.
 func _hold_line(delta: float, handbrake: bool) -> void:
 	var n := Vector3.ZERO
@@ -927,7 +927,8 @@ func _hold_line(delta: float, handbrake: bool) -> void:
 		if absf(back) > LINE_LOST:
 			_line_dir = heading               # Zusammenstoß: nicht gegen die neue Richtung ankämpfen
 			back = 0.0
-		want = turn + back * 12.0
+		# Der schwere Monstertruck verkantet sonst an der Rampenkante: bei ihm nur das Drehen bremsen
+		want = turn + (back * 12.0 if is_bike else 0.0)
 	var acc := Vector3.UP * (want - angular_velocity.y) * LINE_PULL
 	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
 
@@ -1523,6 +1524,7 @@ func _physics_process(delta: float) -> void:
 		_hold_line(delta, handbrake)
 	elif not monster.is_empty():
 		_level_in_air()
+		_hold_line(delta, handbrake)
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
 	_prev_vel = linear_velocity

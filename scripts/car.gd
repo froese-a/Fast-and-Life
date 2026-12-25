@@ -119,6 +119,11 @@ const WHEELIE_PUSH_MIN := 3.0    ## Beschleunigung (m/s²), ab der es abhebt
 const WHEELIE_PUSH_MAX := 16.0   ## Beschleunigung für den höchsten Wheelie
 const WHEELIE_LOW := 0.2         ## Winkel beim schwächsten und stärksten Motor (rad)
 const WHEELIE_HIGH := 0.6
+const ROLL_FREE := 0.36          ## so weit legt sich ein Auto in Kurven frei zur Seite (rad)
+const ROLL_PUSH := 60.0          ## wie schnell die Kraft gegen das Umfallen danach wächst
+const ROLL_DAMP := 8.0           ## bremst schnelles Weiterkippen
+const ROLL_MAX := 40.0           ## höchste Drehbeschleunigung dagegen (rad/s²)
+const NOSE_ANGLE := 0.17         ## Nase so weit unten (rad): Fahrzeug kippt mit Hilfe zurück auf alle Räder
 var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
 const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
 const KICKSTAND := 0.17          ## so schief steht es ohne Fahrer (rad, nach links)
@@ -865,6 +870,56 @@ func _front_up() -> bool:
 	return not front_wheels.any(func(w): return w.is_in_contact()) and rear_wheels.any(func(w): return w.is_in_contact())
 
 
+func _both_axles_down() -> bool:
+	return front_wheels.any(func(w): return w.is_in_contact()) and rear_wheels.any(func(w): return w.is_in_contact())
+
+
+## Steht das Fahrzeug nur noch auf den Vorderrädern, hilft ein sanfter Zug nach hinten, damit es zügig
+## wieder auf alle Räder fällt statt auf der Nase zu balancieren oder sich zu überschlagen.
+func _fall_from_nose() -> void:
+	if rear_wheels.any(func(w): return w.is_in_contact()):
+		return
+	var n := Vector3.ZERO
+	for w in front_wheels:
+		if w.is_in_contact():
+			n = w.get_contact_normal()
+			break
+	if n == Vector3.ZERO or global_basis.y.dot(n) < 0.0:
+		return
+	var up_axis := -global_basis.x            # Drehung um diese Achse hebt die Nase
+	var down := -asin(clampf(global_basis.z.dot(n), -1.0, 1.0))
+	if down < NOSE_ANGLE:
+		return
+	var missing := minf(down * 3.0, 2.0) - angular_velocity.dot(up_axis)
+	if missing <= 0.0:
+		return                                # fällt schon schnell genug zurück
+	var axle := (front_wheels[0].position + front_wheels[1].position) * 0.5
+	var inertia := 1.0 / up_axis.dot(get_inverse_inertia_tensor() * up_axis) + mass * (axle - center_of_mass).length_squared()
+	apply_torque(up_axis * inertia * missing * 10.0)
+
+
+## Autos dürfen sich in Kurven auf zwei Räder legen, fallen aber nicht um: Ab ROLL_FREE drückt eine
+## Kraft immer stärker zurück. Ganz ohne Bodenkontakt (Sprung, Überschlag nach Unfall) wirkt sie nicht.
+func _limit_roll() -> void:
+	var n := Vector3.ZERO
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			n = w.get_contact_normal()
+			break
+	if n == Vector3.ZERO or global_basis.y.dot(n) < 0.0:
+		return
+	var axis := global_basis.z
+	var roll := asin(clampf(global_basis.x.dot(n), -1.0, 1.0))
+	var over := absf(roll) - ROLL_FREE
+	if over <= 0.0:
+		return
+	var side := signf(roll)
+	var outward := maxf(angular_velocity.dot(axis) * side, 0.0)
+	var acc := minf(over * ROLL_PUSH + outward * ROLL_DAMP, ROLL_MAX)
+	var inertia := 1.0 / axis.dot(get_inverse_inertia_tensor() * axis) + mass * front_wheels[0].position.x * front_wheels[0].position.x
+	apply_torque(-axis * side * inertia * acc)
+
+
 ## Bodenrichtung unter den Hinterrädern
 func _ground_normal() -> Vector3:
 	for w in rear_wheels:
@@ -1368,12 +1423,17 @@ func _physics_process(delta: float) -> void:
 	apply_central_force(-global_basis.y * speed * speed * 1.2 * _ms)
 
 	# --- Stabilitätshilfe: sanft gegen Dreher, außer mit Handbremse ---
-	if stability_assist > 0.0 and not handbrake and speed > 8.0:
+	# Nur mit beiden Achsen am Boden: Das Setzen der Drehung verwirft auch das Kippen aus diesem Schritt,
+	# sonst bliebe das Fahrzeug auf den Vorder- oder Hinterrädern stehen und führe so weiter.
+	if stability_assist > 0.0 and not handbrake and speed > 8.0 and _both_axles_down():
 		var flat_vel := Vector3(linear_velocity.x, 0, linear_velocity.z).normalized()
-		var slip := absf(fwd.signed_angle_to(flat_vel, Vector3.UP))
+		var slip := absf(Vector3(fwd.x, 0, fwd.z).signed_angle_to(flat_vel, Vector3.UP))
 		if slip > deg_to_rad(12.0) and slip < deg_to_rad(120.0):
 			angular_velocity.y *= 1.0 - clampf(stability_assist * delta, 0.0, 0.5)
 
+	_fall_from_nose()
+	if not is_bike:
+		_limit_roll()
 	if is_bike:
 		if not is_hover:
 			_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)

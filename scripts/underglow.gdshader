@@ -9,7 +9,7 @@ uniform float energy = 1.0;
 uniform vec2 size = vec2(3.6, 6.0);      // ganzes Netz (m)
 uniform vec2 body = vec2(0.8, 2.0);      // halbe Breite und Länge, unter der die Leuchten sitzen
 uniform float reach = 0.6;               // so weit reicht der Schein über das Fahrzeug hinaus
-uniform float pads = 0.0;                // Schwebe-Bike: Abstand der zwei Schweber von der Mitte
+uniform float pads = 0.0;                // Schwebe-Bike: Abstand der Schweber von der Mitte
 uniform float heights[15];               // Höhe des Bodens im Raster (Fahrzeug-Koordinaten)
 uniform float rest = 0.0;                // Höhe des Bodens, wenn das Fahrzeug normal steht
 
@@ -39,8 +39,9 @@ void fragment() {
 	// Je höher das Fahrzeug springt, desto weicher und schwächer wird der Schein
 	float far = smoothstep(0.1, 0.9, drop);
 	if (pads > 0.0) {
-		float r = reach * (1.0 + 0.3 * far);
-		l = pool(pos - vec2(0.0, pads), r) + pool(pos + vec2(0.0, pads), r);
+		// Ein länglicher, weicher Schein ohne Rand, keine einzelnen Scheiben
+		vec2 p = vec2(pos.x, max(abs(pos.y) - pads * 0.5, 0.0));
+		l = 0.6 * pool(p, reach * (1.0 + 0.3 * far));
 	} else {
 		// Leuchtstäbe rundum unter dem Rand: dort am hellsten, nach außen wird es schnell dunkler
 		vec2 b = body * (1.0 - 0.75 * far);
@@ -54,6 +55,6 @@ void fragment() {
 	l *= 1.0 - smoothstep(0.1, 1.6, drop);
 	vec2 e = abs(pos) / (size * 0.5);
 	l *= (1.0 - smoothstep(0.6, 1.0, e.x)) * (1.0 - smoothstep(0.75, 1.0, e.y));
-	ALBEDO = mix(color, vec3(1.0), 0.12 * l) * l * energy;
+	ALBEDO = color * l * energy;
 	ALPHA = 1.0;
 }

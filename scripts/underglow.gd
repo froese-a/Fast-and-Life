@@ -27,7 +27,7 @@ static func create(car: Car, half: Vector2, rest: float) -> Underglow:
 	u._car = car
 	u._rest = rest
 	var bike := car.is_bike
-	var reach := 0.62 if bike else 0.6
+	var reach := 0.8 if car.is_hover else (0.62 if bike else 0.6)
 	var body := Vector2(0.12, half.y * 0.6) if bike else half * Vector2(0.88, 0.9)
 	u._size = (body + Vector2.ONE * reach * 2.4) * 2.0
 	u._heights.resize(NX * NZ)
@@ -56,7 +56,7 @@ static func create(car: Car, half: Vector2, rest: float) -> Underglow:
 	u.light.position = Vector3(0, rest + (0.4 if car.is_hover else 0.22), 0)
 	u.light.omni_range = maxf(half.y, half.x) + 1.6
 	u.light.omni_attenuation = 1.4
-	u.light.light_energy = 1.6
+	u.light.light_energy = 2.6 if car.is_hover else 1.6
 	u.light.light_specular = 0.0        # sonst glitzert die Körnung im Asphalt
 	u.light.shadow_enabled = false
 	u.add_child(u.light)

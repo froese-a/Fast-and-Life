@@ -286,7 +286,7 @@ func show_lift() -> float:
 
 var _glow_id := ""
 var _glow: Underglow
-var _plasma: StandardMaterial3D  ## Schwebe-Bike: leuchtende Schweber unter dem Bike
+var _plasma: StandardMaterial3D  ## Schwebe-Bike: leuchtendes Triebwerk am Heck
 
 
 ## Unterbodenbeleuchtung (Turbo Garage): farbiges Licht unter dem Fahrzeug. Das Schwebe-Bike

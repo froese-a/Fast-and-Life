@@ -342,3 +342,19 @@ static func rider_pose(mesh: String) -> Dictionary:
 
 static func driver_seat(mesh: String) -> Vector2:
 	return DRIVER_SEAT.get(mesh.get_file(), Vector2(0.04, 0.34))
+
+
+## Blick über die Motorhaube: [vorn als Anteil der halben Länge, Höhe als Anteil der Höhe].
+## Die Stelle liegt bei jedem Modell vor der Windschutzscheibe (Test: tests/camera_test.gd).
+const HOOD_EYE := {
+	"concept": Vector2(0.52, 0.98),
+	"compact_2007": Vector2(0.72, 0.75),
+	"van_1992": Vector2(0.8, 0.9),
+	"hatchback_2007": Vector2(0.52, 0.86),
+	"hatchback_2011": Vector2(0.52, 0.86),
+}
+
+
+static func hood_eye(mesh: String, half_length: float, height: float) -> Vector3:
+	var e: Vector2 = HOOD_EYE.get(mesh.get_file(), Vector2(0.45, 0.86))
+	return Vector3(0, height * e.y, half_length * e.x)

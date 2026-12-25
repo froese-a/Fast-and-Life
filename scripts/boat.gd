@@ -42,6 +42,15 @@ func exit_label() -> String:
 	return "Aus dem Boot springen"
 
 
+## Augen des Fahrers in der Ich-Perspektive
+func eye() -> Vector3:
+	return Vector3(0, 2.0, -0.25)
+
+
+func cockpit_xf() -> Transform3D:
+	return _hull.global_transform * Transform3D(Basis(Vector3.UP, PI), eye())
+
+
 func _ready() -> void:
 	_t = randf() * 10.0
 	_hull = Node3D.new()

@@ -137,6 +137,23 @@ var touch_brake := 0.0
 var controls_enabled := true
 var _handbrake_now := false
 
+# --- Saltos (Motorräder und Monstertruck) und Looping ---
+signal flipped(count: int, back: bool)   ## auf den Rädern gelandet, count volle Drehungen
+signal looped                            ## einmal ganz durch den Looping
+const FLIP_SPIN := 6.2           ## höchste Drehgeschwindigkeit (rad/s)
+const FLIP_SPIN_MONSTER := 5.0
+const FLIP_SPIN_MIN := 3.2       ## langsamer dreht er mit gedrücktem Pedal nicht
+const FLIP_DELAY := 0.12         ## so lange nach dem Absprung (s) geht es los
+var _air_time := 0.0
+var _flip := 0                   ## 1 Backflip, -1 Frontflip, 0 kein Salto in diesem Sprung
+var _flip_dir := Vector3.FORWARD ## Flugrichtung beim Beginn: daran wird die Drehung gemessen
+var _flip_angle := 0.0           ## Nase über der Waagerechten, zählt über volle Drehungen weiter (rad)
+var _land_time := 0.0            ## geschätzte Zeit bis zum Aufsetzen (s)
+var _land_pitch := 0.0           ## Neigung des Bodens dort
+var _land_check := 0.0
+var _loop: Dictionary = {}       ## im Looping: Werte von LoopTrack.enter
+var _loop_left: LoopTrack        ## Looping, aus dem das Auto gerade kommt
+
 # --- Nitro ---
 const NITRO_TIME := 3.0          ## Sekunden Schub pro Flasche
 const NITRO_ACCEL := 9.0         ## zusätzliche Beschleunigung (m/s²)
@@ -196,6 +213,10 @@ func _ready() -> void:
 		contact_monitor = true
 		max_contacts_reported = 4
 		body_entered.connect(_on_hit)
+		if is_bike:
+			# Federt es bei harten Landungen ganz ein, rutscht der Rahmen über den Boden statt zu bremsen
+			physics_material_override = PhysicsMaterial.new()
+			physics_material_override.friction = 0.15
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.18, 0.05)
 	if not monster.is_empty():
@@ -1378,6 +1399,17 @@ func _physics_process(delta: float) -> void:
 		drive = -brake_in * reverse_force_max * rfall
 		braking = gas * brake_force
 
+	if is_player and _update_loop(delta, gas):
+		engine_load = gas
+		for w in front_wheels + rear_wheels:
+			w.engine_force = 0.0
+			w.brake = 0.0
+		_steer = move_toward(_steer, 0.0, steer_speed * delta)
+		steering = _steer
+		_update_gearbox(speed_kmh / 3.6, gas, 0.0)
+		_prev_vel = linear_velocity
+		return
+
 	_update_nitro(delta, v_fwd, brake_in > 0.1 or handbrake)
 
 	# Rollwiderstand, damit das Auto ohne Gas ausrollt
@@ -1434,7 +1466,9 @@ func _physics_process(delta: float) -> void:
 	_fall_from_nose()
 	if not is_bike:
 		_limit_roll()
-	if is_bike:
+	if _update_flip(delta, gas, brake_in):
+		pass
+	elif is_bike:
 		if not is_hover:
 			_update_wheelie(delta, drive, gas, brake_in > 0.1 or handbrake)
 		_balance()
@@ -1443,6 +1477,184 @@ func _physics_process(delta: float) -> void:
 	_update_gearbox(v_fwd, gas, brake_in)
 	_check_upside_down(delta)
 	_prev_vel = linear_velocity
+
+
+# ---------------------------------------------------------------- Saltos und Looping
+
+func can_flip() -> bool:
+	return is_player and (is_bike or not monster.is_empty())
+
+
+## Richtung für Kamera und Karten: beim Salto und im Looping die Fahrtrichtung, nicht die drehende Nase
+func heading() -> Vector3:
+	if not _loop.is_empty():
+		return _loop.track.global_basis.x * _loop.face
+	return _flip_dir if _flip != 0 else global_basis.z
+
+
+## Dasselbe für alles, was der Spieler steuern kann (Auto, Boot, Figur)
+static func heading_of(n: Node3D) -> Vector3:
+	return n.heading() if n is Car else n.global_basis.z
+
+
+func in_loop() -> bool:
+	return not _loop.is_empty()
+
+
+func in_flip() -> bool:
+	return _flip != 0
+
+
+func _any_wheel_down() -> bool:
+	return (front_wheels + rear_wheels).any(func(w): return w.is_in_contact())
+
+
+func _nose_angle(dir: Vector3) -> float:
+	return atan2(global_basis.z.y, global_basis.z.dot(dir))
+
+
+## In der Luft: Gas halten = Backflip, Bremse halten = Frontflip. Los geht es nur, wenn die Zeit bis zum
+## Boden für eine ganze Drehung reicht. Solange das Pedal gehalten wird, passt sich die Drehung so an,
+## dass die Räder beim Aufsetzen unten sind. Wer mitten im Salto loslässt, richtet sich nur langsam auf.
+## Rückgabe: true, solange der Salto die Lage steuert.
+func _update_flip(delta: float, gas: float, brake_in: float) -> bool:
+	if not can_flip():
+		return false
+	if exploded or _any_wheel_down():
+		_land_flip()
+		return false
+	if _flip != 0 and global_basis.y.y < 0.5 and get_contact_count() > 0:
+		_flip = 0                        # aufgeschlagen, bevor die Räder unten waren
+		_air_time = 0.0
+		return false
+	_air_time += delta
+	var want := 0
+	if gas > 0.5 and brake_in < 0.3:
+		want = 1
+	elif brake_in > 0.5:
+		want = -1
+	if want == 0 and _flip == 0:
+		return false
+	_land_time -= delta
+	_land_check -= delta
+	if _land_check <= 0.0:
+		_land_check = 0.1
+		_predict_landing()
+	var top := FLIP_SPIN if is_bike else FLIP_SPIN_MONSTER
+	if _flip == 0:
+		var flat := Vector3(global_basis.z.x, 0, global_basis.z.z)
+		if _air_time < FLIP_DELAY or flat.length() < 0.2 or global_basis.y.y < 0.1 or linear_velocity.length() < 4.0:
+			return false
+		var angle := _nose_angle(flat.normalized())
+		if _land_time < (TAU - angle * want) / top + 0.15:
+			return false
+		_flip = want
+		_flip_dir = flat.normalized()
+		_flip_angle = angle
+		_wheelie = 0.0
+	_flip_angle += wrapf(_nose_angle(_flip_dir) - _flip_angle, -PI, PI)
+	var spin := 0.0
+	if want != 0:
+		# Nächste aufrechte Lage in Drehrichtung. Kurz davor gilt sie schon als erreicht.
+		var turns := maxf(ceilf((_flip_angle * want - _land_pitch * want - 0.25) / TAU), 1.0) * want
+		var rest := (turns * TAU + _land_pitch - _flip_angle) * want
+		var time := maxf(_land_time - 0.12, 0.05)
+		if rest + TAU < top * time:
+			spin = top * want            # noch Zeit für einen weiteren
+		elif rest < 0.3:
+			spin = rest * want * 6.0
+		else:
+			spin = clampf(rest / time, FLIP_SPIN_MIN, top) * want
+	else:
+		var up := roundf((_flip_angle - _land_pitch) / TAU) * TAU + _land_pitch
+		spin = clampf((up - _flip_angle) * 3.0, -2.5, 2.5)
+	# Drehung um die Querachse, ohne dabei zu rollen oder zu gieren
+	var side := Vector3.UP.cross(_flip_dir)
+	var err := global_basis.x.cross(side)
+	var off := angular_velocity - side * angular_velocity.dot(side)
+	var acc := err * 60.0 - off * 14.0 + side * (-spin - angular_velocity.dot(side)) * (14.0 if want != 0 else 4.0)
+	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
+	speed_kmh = linear_velocity.dot(_flip_dir) * 3.6
+	return true
+
+
+## Wieder am Boden: volle Drehungen zählen nur, wenn die Räder unten sind
+func _land_flip() -> void:
+	if _flip != 0 and not exploded:
+		var turns := roundi(_flip_angle / TAU)
+		if turns != 0 and global_basis.y.dot(_contact_normal()) > 0.6:
+			flipped.emit(absi(turns), turns > 0)
+	_flip = 0
+	_air_time = 0.0
+	_land_check = 0.0
+
+
+func _contact_normal() -> Vector3:
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			return w.get_contact_normal()
+	return Vector3.UP
+
+
+## Flugbahn bis zum Boden verfolgen: Zeit und Neigung der Landestelle
+func _predict_landing() -> void:
+	const STEP := 0.12
+	var g := Vector3.DOWN * (9.81 + 0.5 * linear_velocity.length_squared() * 1.2 * _ms / mass)
+	var space := get_world_3d().direct_space_state
+	var a := global_position
+	var v := linear_velocity
+	var q := PhysicsRayQueryParameters3D.create(a, a, collision_mask, [get_rid()])
+	_land_pitch = 0.0
+	for k in 60:
+		var b := a + v * STEP + g * STEP * STEP * 0.5
+		v += g * STEP
+		q.from = a
+		q.to = b + Vector3.DOWN * 0.5
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			_land_time = STEP * (k + clampf(a.distance_to(hit.position) / maxf(a.distance_to(b), 0.1), 0.0, 1.0))
+			var n: Vector3 = hit.normal
+			if n.y > 0.5:
+				var dir := Vector3(linear_velocity.x, 0, linear_velocity.z).normalized()
+				_land_pitch = atan2(-n.dot(dir), n.y)
+			return
+		a = b
+	_land_time = STEP * 60
+
+
+## Im Looping führt die Bahn das Auto. Rückgabe: true, solange es drin ist.
+func _update_loop(delta: float, gas: float) -> bool:
+	if _loop_left and _loop_left.is_clear_of(self):
+		_loop_left.release(self)
+		_loop_left = null
+	if _loop.is_empty():
+		if exploded or freeze or _flip != 0:
+			return false
+		for l in LoopTrack.all:
+			_loop = l.enter(self, delta)
+			if not _loop.is_empty():
+				_loop_left = null
+				_wheelie = 0.0
+				gravity_scale = 0.0
+				break
+		if _loop.is_empty():
+			return false
+	var track: LoopTrack = _loop.track
+	var result := track.guide(self, _loop, gas, delta) if not exploded else "fall"
+	speed_kmh = _loop.v * 3.6
+	if result != "":
+		_leave_loop()
+		if result == "done":
+			looped.emit()
+	return true
+
+
+func _leave_loop() -> void:
+	if _loop.is_empty():
+		return
+	_loop_left = _loop.track
+	_loop = {}
+	gravity_scale = 1.0
 
 
 ## Nitro zünden. false, wenn es gerade nicht geht (läuft schon, steht fest).
@@ -1532,10 +1744,12 @@ func _on_hit(_body: Node) -> void:
 	elif is_player and _body is Car and (_body as Car).freeze and not (_body as Car).is_player \
 			and _prev_vel.length() > 5.0:
 		(_body as Car).bounce(_prev_vel, Tuning.ram_factor(tune))
-	# Monstertruck: Landung auf den Rädern steckt er weg, nur Aufprall von vorn oder der Seite zählt
-	if not monster.is_empty() and _body is StaticBody3D and global_basis.y.y > 0.5:
+	# Monstertruck und Motorrad: Landung auf den Rädern stecken sie weg, nur Aufprall von vorn oder der Seite zählt
+	if can_flip() and _body is StaticBody3D and global_basis.y.y > 0.5:
+		# Stöße von unten (auch auf einer Schräge) und die Reibung beim Aufsetzen abziehen
 		var dv := _prev_vel - linear_velocity
-		impact = maxf(Vector2(dv.x, dv.z).length() - absf(dv.y), 0.0)   # Reibung beim Aufsetzen abziehen
+		var up := global_basis.y
+		impact = maxf(dv.slide(up).length() - absf(dv.dot(up)), 0.0)
 	if impact > 4.0:
 		# Autos halten doppelt so viel aus wie früher (halber Schaden pro Aufprall)
 		take_damage(minf((impact - 4.0) * 1.1, 17.5) * Tuning.damage_factor(tune) * float(monster.get("damage", 1.0)))
@@ -1762,3 +1976,6 @@ func place_at(pos: Vector3, dir: Vector3) -> void:
 	reverse_mode = false
 	_steer = 0.0
 	_wheelie = 0.0
+	_flip = 0
+	_air_time = 0.0
+	_leave_loop()

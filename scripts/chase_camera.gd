@@ -7,6 +7,8 @@ var cockpit := false
 var distance := 6.8
 var height := 2.3
 var _dir := Vector3.FORWARD
+var _loop_view := Transform3D()   ## Blick beim Mitfahren im Looping
+var _loop_blend := 0.0
 
 ## Kamera per Wischen drehen (Touch) oder mit gedrückter Maus ziehen
 var hud: Hud
@@ -110,7 +112,9 @@ func _physics_process(delta: float) -> void:
 	var flying := target is Aircraft
 	# Aus der Luft sieht man sehr weit: eine größere Nahgrenze verhindert Flimmern der Straßen
 	near = 0.8 if flying else 0.1
-	var car_fwd := _flat(target.global_basis.z)
+	var in_loop: bool = target is Car and target.in_loop()
+	_loop_blend = move_toward(_loop_blend, 1.0 if in_loop else 0.0, delta * 4.0)
+	var car_fwd := _flat(Car.heading_of(target))
 	var vel: Vector3 = target.linear_velocity
 	vel.y = 0.0
 	var want := car_fwd
@@ -127,6 +131,8 @@ func _physics_process(delta: float) -> void:
 		var v3: Vector3 = target.linear_velocity
 		desired.y -= clampf(v3.y / maxf(v3.length(), 20.0), -0.7, 0.7) * dist * 0.6
 		global_position += v3 * delta * 0.94
+	elif target is Car and target.in_flip():
+		global_position += target.linear_velocity * delta * 0.8      # nah dran bleiben: der Salto ist zu sehen
 	global_position = global_position.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
 	var low := 0.5
 	if target is Ride:
@@ -137,6 +143,19 @@ func _physics_process(delta: float) -> void:
 		var inner := room.grow(-0.35)
 		global_position = global_position.clamp(inner.position, inner.end)
 	look_at(target.global_position + Vector3.UP * 1.1 + view_dir * 2.0, Vector3.UP)
+	if _loop_blend > 0.0:
+		_follow_loop(in_loop)
+
+
+## Im Looping fährt die Kamera wie in der Achterbahn hinter dem Auto mit, danach gleitet sie zurück
+func _follow_loop(in_loop: bool) -> void:
+	if in_loop:
+		var b := target.global_basis.orthonormalized()
+		var at := target.global_position - b.z * (distance + _extra()) + b.y * (height + 0.6)
+		_loop_view = Transform3D(Basis.looking_at(target.global_position + b.y * 1.1 + b.z * 2.0 - at, b.y), at)
+	else:
+		_loop_view.origin += target.linear_velocity * get_physics_process_delta_time()
+	global_transform = global_transform.orthonormalized().interpolate_with(_loop_view, smoothstep(0.0, 1.0, _loop_blend))
 
 
 func _flat(v: Vector3) -> Vector3:

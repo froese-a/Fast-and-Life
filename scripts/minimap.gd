@@ -117,7 +117,7 @@ func _update_map_layer() -> void:
 		_map_layer.queue_redraw()
 		# Die Punkte werden erst im Shader an ihren Platz geschoben: nicht nach der Lage im Mesh ausblenden
 		RenderingServer.canvas_item_set_custom_rect(_map_layer.get_canvas_item(), true, Rect2(Vector2.ZERO, size))
-	var f3: Vector3 = player.global_basis.z
+	var f3: Vector3 = Car.heading_of(player)
 	var f := Vector2(f3.x, f3.z).normalized()
 	_map_mat.set_shader_parameter("player", Vector2(player.global_position.x, player.global_position.z))
 	_map_mat.set_shader_parameter("ahead", f)
@@ -168,7 +168,7 @@ func _radius() -> float:
 ## Weltpunkt (x, z) auf die Karte (relativ zum Mittelpunkt, ungeschnitten)
 func _to_map(w: Vector2) -> Vector2:
 	var pp := Vector2(player.global_position.x, player.global_position.z)
-	var f3: Vector3 = player.global_basis.z
+	var f3: Vector3 = Car.heading_of(player)
 	var f := Vector2(f3.x, f3.z).normalized()
 	var r := Vector2(-f.y, f.x)
 	var rel := w - pp

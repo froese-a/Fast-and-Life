@@ -114,7 +114,8 @@ func _process(d: float) -> bool:
 			var r: Dictionary = c.ramps[k]
 			car.place_at(r.pos - r.dir * 40.0, r.dir)
 		if best < 8.0:
-			Input.action_press("gas", 1.0)
+			# In der Luft vom Gas: sonst macht er einen Backflip (siehe tests/flip_test.gd)
+			Input.action_press("gas", 1.0 if air == 0.0 else 0.0)
 			Input.action_release("brake")
 		else:
 			Input.action_release("gas")

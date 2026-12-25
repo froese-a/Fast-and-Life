@@ -19,6 +19,8 @@ const LIST := [
 	["Fahren", "wrecks", "Totalschäden", "zahl"],
 	["Fahren", "jump", "Sprünge", "zahl"],
 	["Fahren", "best_jump", "Weitester Sprung", "m"],
+	["Fahren", "flip", "Saltos", "zahl"],
+	["Fahren", "loop", "Loopings", "zahl"],
 	["Fahren", "drift_s", "Gedriftet", "zeit"],
 	["Rennen", "races", "Rennen gefahren", "zahl"],
 	["Rennen", "wins", "Rennen gewonnen", "zahl"],
@@ -34,6 +36,7 @@ const LIST := [
 const EVENTS := {
 	"escape": ["escape", 1.0], "steal": ["steal", 1.0], "ped_hit": ["ped_hit", 1.0],
 	"drive_km": ["drive_km", 1.0], "jump": ["jump", 1.0], "drift_s": ["drift_s", 1.0],
+	"flip": ["flip", 1.0], "loop": ["loop", 1.0],
 	"race_finish": ["races", 1.0], "walk_m": ["walk_km", 0.001], "swim_m": ["swim_km", 0.001],
 	"boat_km": ["boat_km", 1.0], "fly_km": ["fly_km", 1.0], "mission": ["mission", 1.0],
 	"casino_win": ["casino_win", 1.0],

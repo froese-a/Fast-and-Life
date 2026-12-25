@@ -678,6 +678,8 @@ func _process(_delta: float) -> void:
 					other = Vector2(p.x, p.z).distance_to(_near_building.pillar)
 				if gd2 < other:
 					_zone = "mission"
+	elif missed_gate() and not on_foot:
+		_zone = "gate"
 	var offer := {}
 	if online and _zone in ["", "race"]:
 		offer = online.race.banner(_zone == "race")
@@ -695,6 +697,8 @@ func _process(_delta: float) -> void:
 		var gd: Dictionary = _giver.def
 		var gcol := Missions.STORY_COLOR if String(gd.id).begins_with("s_") else Missions.JOB_COLOR
 		hud.set_banner(String(gd.title), missions.giver_subtitle(_giver), gcol, true, "Annehmen", "", String(gd.icon))
+	elif _zone == "gate":
+		hud.set_banner("Checkpoint verpasst", "Fahr zurück über den Neonstreifen oder setz dich zurück", RaceGates.MISSED_COLOR, true, "Zurücksetzen", "", "race")
 	elif _zone == "race":
 		hud.set_banner("Rennstrecke", "1 bis 5 Sterne  ·  Startgeld ab %s" % SaveGame.fmt_money(Race.level(1).fee), Color(0.3, 1, 0.4), true, "Auswählen", "", "race")
 	elif not _near_building.is_empty() and _near_building.get("on_map", false):
@@ -707,6 +711,8 @@ func _process(_delta: float) -> void:
 			online.race.press()
 		elif _zone == "race":
 			_open_race()
+		elif _zone == "gate":
+			car.reset_to_track()
 		elif _zone == "garage":
 			_open_garage()
 		elif _zone == "home":
@@ -1196,6 +1202,19 @@ func _close_race_pause() -> void:
 ## Läuft gerade ein Rennen, gegen Bots oder online?
 func racing() -> bool:
 	return race.is_active() or (online != null and online.race.is_racing())
+
+
+## Im Rennen an einem Checkpoint vorbeigefahren?
+func missed_gate() -> bool:
+	return race.gates != null and race.gates.visible and race.gates.run.missed
+
+
+## Wohin das Auto beim Zurücksetzen kommt: im Rennen nie an einem verpassten Checkpoint vorbei
+func reset_pose(p: Vector3) -> Dictionary:
+	if not missed_gate():
+		return nearest_road_pose(p)
+	missions._air = 0.0      # mitten im Sprung zurückgesetzt: der Weg zählt nicht als Sprungweite
+	return race.gates.retry_pose(race.gates.run)
 
 
 func _race_allowed() -> bool:
@@ -1704,7 +1723,7 @@ func _on_car_exploded() -> void:
 	save.save_game()
 	hud.set_money(save.money)
 	# Im Rennen geht es an derselben Stelle der Strecke in Fahrtrichtung weiter
-	var pose: Dictionary = track.sample(track.offset_of(pos)) if racing() else nearest_road_pose(pos)
+	var pose: Dictionary = track.sample(track.offset_of(pos)) if racing() and not missed_gate() else reset_pose(pos)
 	_spawn_car(id, pose.pos, pose.dir)
 
 
@@ -1872,6 +1891,9 @@ func _toggle_flashlight() -> void:
 ## Boden, kommt es auf die nächste Straße.
 func _unstuck_car() -> void:
 	if on_foot or car == null or riding:
+		return
+	if missed_gate():
+		car.reset_to_track()
 		return
 	var p := car.global_position
 	var fwd := car.global_basis.z

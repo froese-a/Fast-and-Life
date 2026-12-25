@@ -934,6 +934,7 @@ func _open_boat_crack(b: Boat) -> void:
 				hud.show_toast("Alarm! Polizei abhängen, dann zum Hangar.", 4.0, Color(1, 0.4, 0.3))
 				crime.set_wanted(maxi(crime.wanted, 1))
 			else:
+				theft.route_to_hangar()
 				hud.show_toast("Bring das Boot zu deinem Hangar am Hafen.", 4.0, Color(0.5, 1, 0.55))
 		elif alarm:
 			crime.set_wanted(maxi(crime.wanted, 1)))

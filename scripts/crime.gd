@@ -367,6 +367,8 @@ func _physics_process(delta: float) -> void:
 			set_wanted(0)
 			if stolen_car != null:
 				route_to_fence()
+			elif main.theft != null:
+				main.theft.route_to_hangar()
 			return
 	else:
 		_out_of_sight = 0.0

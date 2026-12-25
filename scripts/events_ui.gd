@@ -118,7 +118,7 @@ func _card(id: String, can_start: bool) -> PanelContainer:
 	var il := _wrapped("Fahrzeug:  %s\n%s" % [_vehicle(id), info], 16, GREY if best.is_empty() else GREEN)
 	il.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(il)
-	var go := _button("Starten", 22)
+	var go := _gold_button("Starten", 22)
 	go.custom_minimum_size = Vector2(150, 56)
 	go.disabled = not can_start
 	go.pressed.connect(func(): start_requested.emit(id))
@@ -173,7 +173,7 @@ func _build_result(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	var again := _button("Nochmal", 24)
+	var again := _gold_button("Nochmal", 24)
 	again.disabled = events.refusal() != ""
 	again.pressed.connect(func(): start_requested.emit(id))
 	var done := _button("Weiter", 24)
@@ -224,6 +224,20 @@ func _button(text: String, size: int) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", size)
+	return b
+
+
+## Goldener Knopf für das Starten eines Events
+func _gold_button(text: String, size: int) -> Button:
+	var b := _button(text, size)
+	var fills := {"normal": Events.GOLD, "hover": Events.GOLD.lightened(0.3), "pressed": Events.GOLD.darkened(0.25), "disabled": Color(0.2, 0.2, 0.25)}
+	for st in fills:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = fills[st]
+		sb.set_corner_radius_all(10)
+		b.add_theme_stylebox_override(st, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, Color(0.08, 0.07, 0.03))
 	return b
 
 

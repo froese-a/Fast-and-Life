@@ -128,6 +128,12 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 - Es spielt immer das zuletzt gestartete Gerät, das andere hört auf zu speichern und sagt Bescheid.
 - Technik: Firebase (Anmeldung und Firestore). Die Zugangsdaten stehen in `web/firebase-config.js`, die Zugriffsregeln in `web/firebase/firestore.rules`. Ohne Zugangsdaten ist die Anmeldung ausgeblendet.
 
+**Events der Woche (neu):**
+- Im Menü **☰** beim Fahren oder im Hauptmenü (Pause-Taste) auf **Events der Woche** tippen. Jede Woche (Montag bis Sonntag) sind vier Events online, danach kommen andere mit neuen Strecken. Alle Spieler haben dieselben. Es gibt sie auf den Karten mit Stadt.
+- **Acht Events:** Ringflug (Jet durch gelbe Neonringe), Hubschrauber-Slalom, Straßenrennen (eigenes Auto), Rennwagen-Sprint und Motorrad-Sprint (geliehen), Goldrausch (Münzen sammeln), Jetski-Rennen und Wüstenrallye (nur große Karte). Die Straßen sind dabei gesperrt: kein Verkehr, keine Fußgänger, keine Polizei.
+- **1 bis 5 Sterne nach Zeit:** 1.000, 2.500, 5.000, 10.000 oder 20.000 $, bei jedem Versuch. Fünf Sterne sind schwer. Wer länger braucht als für einen Stern, bekommt nichts.
+- Technik: Strecken entstehen in `scripts/event_course.gd` aus Event und Kalenderwoche, Zeiten und Fahrzeuge stehen in `Events.DEFS`. Der Wert `five` stellt ein, wie schwer fünf Sterne sind, `tests/events_drive_test.gd` prüft das mit einem Bot.
+
 **Statistik (neu):**
 - Knopf **Statistik** im Startmenü: heute gespielt (nur der aktuelle Tag, frühere werden nicht aufgehoben), Gesamtspielzeit, gespielte Tage, wie oft dich die Polizei geschnappt hat, abgehängt, geklaute Autos, Strafen, gefahrene Kilometer, höchstes Tempo, Totalschäden, Sprünge, Rennen, Aufträge und mehr. Menü und Pause zählen nicht als Spielzeit.
 - Der Admin sieht dieselben Werte bei jedem Spieler mit Konto, die Spielzeit steht schon in der Liste.
@@ -216,7 +222,10 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `scripts/skills.gd` | Fähigkeiten der Figur: Gesundheit, Ausdauer, Polizeiaufmerksamkeit |
 | `scripts/traffic.gd` | KI-Verkehr in der Stadt |
 | `scripts/race.gd` | Rennen gegen Bots, Schwierigkeit und Preisgeld für 1 bis 5 Sterne |
-| `scripts/race_pause.gd` | Pause im Rennen: weiterfahren oder abbrechen |
+| `scripts/events.gd` | Events der Woche: Auswahl, Ablauf, Ringe und Münzen, Preisgeld |
+| `scripts/event_course.gd` | Strecken und Sternzeiten der Events |
+| `scripts/events_ui.gd` | Fenster mit den Events und dem Ergebnis |
+| `scripts/race_pause.gd` | Pause im Rennen und im Event: weiterfahren oder abbrechen |
 | `scripts/race_ui.gd` | Auswahl der Sterne vor dem Rennen |
 | `scripts/car_data.gd` | alle Automodelle mit Preisen |
 | `scripts/save_game.gd` | Spielstand (Geld, Autos, Bestzeit) |
@@ -260,6 +269,9 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/obstacle_test.gd` | Test: Palmen sind fest, Ampeln fallen beim Anfahren um |
 | `tests/nav_test.gd` | Test: keine Polizei-Meldungen, Route zum Hehler nach dem Abhängen, Navi-Linie abschaltbar |
 | `tests/bridge_test.gd` | Test: auf einer Brücke kein Rauswurf aus dem Auto und kein Schwimmen |
+| `tests/events_courses_test.gd` | Test: Strecken der Events für 12 Wochen, frei von Häusern und mit sinnvollen Zeiten |
+| `tests/events_drive_test.gd` | Test: Ein Bot fährt oder fliegt ein Event bis ins Ziel, 5 Sterne sind nicht zu leicht |
+| `tests/screenshots_events.gd` | macht Bilder der Events |
 | `tests/race_pause_test.gd` | Test: Aufstellung in Fahrtrichtung, Pause und Abbrechen im Rennen |
 | `tests/race_explode_test.gd` | Test: Totalschaden mitten im Rennen, das Rennen geht mit dem neuen Auto weiter |
 | `tests/race_test.gd` | Test: Sterne-Auswahl, Startgeld, Preisgeld und Tempo der Bots je Stern |

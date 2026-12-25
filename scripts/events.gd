@@ -11,7 +11,7 @@ signal finished(result: Dictionary)      ## {id, stars, time, prize, record}; st
 ## Geld für 1 bis 5 Sterne
 const PRIZES := [1000, 2500, 5000, 10000, 20000]
 const GOLD := Color(1.0, 0.86, 0.12)
-const DIM := Color(1.0, 0.62, 0.08)
+const DIM := Color(1.0, 0.76, 0.06)
 const COUNTDOWN := 3.0
 
 ## group: aus jeder Gruppe ist jede Woche etwas dabei (Gruppe 2: zwei Events).

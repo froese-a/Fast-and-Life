@@ -266,5 +266,5 @@ func _rewards_box() -> Control:
 			sw.add_theme_stylebox_override("panel", sb)
 			h.add_child(sw)
 		v.add_child(h)
-	v.add_child(_small("Einbauen in der Turbo Garage.", Color(0.6, 0.62, 0.7)))
+	v.add_child(_small("Einbauen in der Turbo Garage. Jede Unterbodenfarbe ist für ein Fahrzeug gratis.", Color(0.6, 0.62, 0.7)))
 	return v

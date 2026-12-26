@@ -118,6 +118,9 @@ def _hat(decay):
 
 
 DRUMS = {"k": _kick(), "s": _snare(), "S": _snare(165, .34), "c": _clap(), "h": _hat(.022), "o": _hat(.085), "r": _snare(330, .06) * .6}
+PAN = {"h": .22, "o": -.2, "r": .35}
+LEVEL = {"k": .85, "s": .55, "S": .6, "c": .55, "h": .34, "o": .3, "r": .4}
+WET = {"k": 0, "h": .03, "o": .05}
 
 
 # ------------------------------------------------------------------ Stück
@@ -160,8 +163,15 @@ class Song:
                 v = 1.0 if ch == "x" else .45
                 if name == "k":
                     self.kicks.append(t)
-                pan = {"h": .22, "o": -.2, "r": .35}.get(name, 0)
-                self.add(DRUMS[name], t, v * gain * {"k": .85, "s": .55, "S": .6, "c": .55, "h": .34, "o": .3, "r": .4}[name], pan, {"k": 0, "h": .03, "o": .05}.get(name, .22))
+                self.hit(name, t, v * gain)
+
+    def hit(self, name, t, gain=1.0):
+        self.add(DRUMS[name], t, gain * LEVEL[name], PAN.get(name, 0), WET.get(name, .22))
+
+    def roll(self, bar, step, length, count, name="h", gain=.8):
+        """Wirbel: count Schläge auf length Sechzehnteln, wird lauter"""
+        for k in range(count):
+            self.hit(name, self.at(bar, 0) + (step + length * k / count) / 4 * self.beat, gain * (.45 + .55 * k / count))
 
     def pad(self, bar, name, bars=1, gain=.09, bright=5.0, octave=4):
         root, iv = chord(name)
@@ -215,6 +225,69 @@ class Song:
         for st, m, ln in notes:
             self.lead(bar + int(st // 16), st % 16, m, ln, **kw)
 
+    def sub(self, bar, step, midi, length, gain=.5, drive=2.2, slide=None):
+        """808-Bass: tiefer Sinus, leicht verzerrt (damit ihn auch kleine Lautsprecher zeigen).
+        slide: Tonhöhe, zu der er in der zweiten Hälfte gleitet"""
+        n = int(length / 4 * self.beat * SR)
+        t = np.arange(n) / SR
+        m = np.full(n, float(midi))
+        if slide is not None:
+            m += (slide - midi) * np.clip((np.arange(n) / n - .5) / .15, 0, 1)
+        f = hz(m) * (1 + 1.5 * np.exp(-t * 60))
+        y = np.tanh(np.sin(2 * np.pi * np.cumsum(f) / SR) * drive) * adsr(n, .003, 1.1, .35, .04)
+        self.add(lowpass(y, 1800), self.at(bar, step), gain, 0, 0, True)
+
+    def bell(self, bar, step, midi, length=4, gain=.12, pan=0.0, wet=.6):
+        """Glocke mit Echo, für Trap"""
+        n = int(length / 4 * self.beat * SR) + int(.6 * SR)
+        t = np.arange(n) / SR
+        f = hz(midi)
+        y = np.sin(2 * np.pi * f * t + 1.6 * np.exp(-t * 7) * np.sin(2 * np.pi * 3.5 * f * t)) + .35 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 5)
+        y *= np.exp(-t * 2.6) * adsr(n, .003, 9, 1, .3)
+        t0 = self.at(bar, step)
+        self.add(y, t0, gain, pan, wet)
+        self.add(y, t0 + .75 * self.beat, gain * .3, -pan - .4, wet)
+
+    def cowbell(self, bar, step, midi, gain=.16, pan=0.0):
+        """Gestimmte Kuhglocke, das Kennzeichen von Phonk"""
+        n = int(.34 * SR)
+        t = np.arange(n) / SR
+        f = hz(midi)
+        y = osc(f, n, "square", 14) + .6 * osc(f * 1.5, n, "square", 10)
+        y = np.tanh(highpass(y, 350) * (.55 * np.exp(-t * 9) + .7 * np.exp(-t * 45)) * 2.2)
+        y[-400:] *= np.linspace(1, 0, 400)
+        t0 = self.at(bar, step)
+        self.add(y, t0, gain, pan, .25)
+        self.add(y, t0 + .75 * self.beat, gain * .22, -.5, .3)
+
+    def whistle(self, bar, notes, gain=.085):
+        """Hoher Westcoast-Synth: ein Ton gleitet in den nächsten. notes wie bei melody"""
+        n = int((max(st + ln for st, _, ln in notes) / 4 * self.beat + .3) * SR)
+        m, e = np.full(n, float(notes[0][1])), np.zeros(n)
+        for st, midi, ln in notes:
+            a = int((self.at(bar + st // 16, st % 16) - self.at(bar, 0)) * SR)
+            k = int(ln / 4 * self.beat * SR * .96)
+            m[a:] = midi
+            e[a:a + k] = 1
+        k = int(.045 * SR)                     # gleiten und weich an- und absetzen
+        box = np.ones(k) / k
+        size = 1 << (n + k).bit_length()
+        smooth = lambda x: np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(box, size), size)[:n]
+        m = smooth(m - m[0]) + m[0]
+        t = np.arange(n) / SR
+        ph = 2 * np.pi * np.cumsum(hz(m) * (1 + .006 * np.sin(2 * np.pi * 5.2 * t))) / SR
+        y = sum(np.sin(h * ph) / h ** 1.6 for h in range(1, 7)) * smooth(e)
+        self.add(y, self.at(bar, 0), gain, .05, .45)
+        self.add(y, self.at(bar, 0) + .75 * self.beat, gain * .22, -.5, .4)
+
+    def crackle(self, gain=.05):
+        """Knistern wie von einer Schallplatte"""
+        y = np.zeros(self.n)
+        at = rng.integers(0, self.n, int(self.n / SR * 9))
+        y[at] = rng.standard_normal(len(at))
+        y = highpass(lowpass(y, 6000), 900) * 6 + lowpass(highpass(rng.standard_normal(self.n), 1500), 5000) * .05
+        self.add(y, 0, gain)
+
     def riser(self, bar, bars=1, gain=.1):
         n = int(bars * 4 * self.beat * SR)
         t = np.linspace(0, 1, n)
@@ -263,132 +336,146 @@ def arp_notes(name, octave=5):
 
 # ------------------------------------------------------------------ Die Stücke
 
-def neon_boulevard():
-    """Synthwave zum Cruisen, a-Moll, 100 bpm"""
-    s = Song(100, 40)
-    prog = ["Am", "F", "C", "G"]
-    alt = ["F", "G", "Am", "Em"]
-    hook = [(0, 76, 6), (6, 74, 2), (8, 72, 6), (14, 74, 2), (16, 72, 8), (24, 69, 6), (32, 76, 6), (38, 79, 2), (40, 76, 6), (46, 74, 2), (48, 74, 12)]
-    hook2 = [(0, 81, 6), (6, 79, 2), (8, 76, 8), (16, 77, 6), (22, 76, 2), (24, 72, 8), (32, 79, 6), (38, 76, 2), (40, 72, 6), (46, 74, 2), (48, 71, 6), (54, 74, 8)]
-    bridge = [(0, 69, 8), (8, 72, 8), (16, 71, 8), (24, 74, 8), (32, 72, 8), (40, 76, 8), (48, 79, 12)]
+def sunset_strip():
+    """Westcoast-Hip-Hop zum Cruisen, f-Moll, 94 bpm"""
+    s = Song(94, 40, swing=.12)
+    prog = ["Fm7", "Fm7", "A#m7", "C7"]
+    hook = [(0, 84, 6), (6, 82, 2), (8, 80, 4), (12, 77, 4), (16, 80, 3), (19, 82, 3), (22, 84, 8),
+            (32, 85, 6), (38, 84, 2), (40, 82, 6), (46, 80, 2), (48, 79, 6), (54, 82, 4), (58, 84, 6)]
+    hook2 = [(0, 89, 6), (6, 87, 2), (8, 84, 8), (18, 80, 2), (20, 82, 2), (22, 84, 8),
+             (32, 89, 4), (36, 85, 4), (40, 82, 6), (48, 88, 6), (54, 84, 4), (58, 82, 2), (60, 79, 4)]
     for b in range(40):
-        c = (alt if 24 <= b < 32 else prog)[b % 4]
-        s.pad(b, c, gain=.075, bright=4 if b < 4 else 6)
-        if b >= 4 and b < 38:
+        c = prog[b % 4]
+        rest = 24 <= b < 28
+        s.pad(b, c, gain=.035, bright=4)
+        if b < 38:
+            for st, ln in ((2, 1.5), (6, 2.5), (10, 1.5), (14, 1.5)):
+                s.keys(b, st, c, ln, gain=.085)
+        if b >= 2 and b < 38:
             r = root_low(c)
-            for st in range(0, 16, 2):
-                s.bass(b, st, r + (12 if st in (6, 14) else 0), 1.8)
-        if b < 8 or 16 <= b < 36:
-            for st in range(16):
-                s.pluck(b, st, arp_notes(c)[st % 8], gain=.05 if st % 4 else .07, pan=.5 if st % 2 else -.5)
+            for st, d, ln in ((0, 0, 3), (3, 0, 1.5), (6, 12, 1.5), (7, 10, 1.5), (10, 0, 3), (13, 7, 1.4), (14, 10, 1.8)):
+                s.bass(b, st, r + d, ln, gain=.36, bright=6, shape="square")
         if 4 <= b < 38:
-            s.drums(b, k="x.......x.....o." if b < 8 else "x.....x.x.......", h="x.o.x.o.x.o.x.o.")
-        if 8 <= b < 38 and not 24 <= b < 28:
-            s.drums(b, S="....x.......x...")
-        if b in (15, 23, 31):
-            s.drums(b, r="............x.xx")
+            s.drums(b, k="x.....xo..x....." if not rest else "x...............", c="....x.......x...", h="x.x.x.xox.x.x.xo")
+        if b in (11, 19, 27, 35):
+            s.drums(b, r="..........x.x.xx")
+        if b in (4, 12, 20, 28, 36):
+            s.crash(b, .1)
+    for start, m in ((4, hook), (8, hook), (12, hook2), (16, hook), (20, hook2), (28, hook), (32, hook2)):
+        s.whistle(start, m)
+    return s.mix(pump=.35, hall=1.5, hall_gain=.26)
+
+
+def goldregen():
+    """Melodischer Trap, cis-Moll, 140 bpm (fühlt sich halb so schnell an)"""
+    s = Song(140, 56)
+    prog = ["C#m", "C#m", "A", "A", "F#m", "F#m", "G#", "G#"]
+    mel = [(0, 80, 6), (6, 76, 6), (12, 73, 4), (20, 75, 4), (24, 76, 8), (32, 81, 6), (38, 80, 6), (44, 76, 4), (52, 73, 4), (56, 76, 8),
+           (64, 81, 6), (70, 78, 6), (76, 73, 4), (84, 76, 4), (88, 78, 8), (96, 80, 6), (102, 75, 6), (108, 72, 4), (116, 75, 4), (120, 80, 8)]
+    for b in range(56):
+        c = prog[b % 8]
+        r = root_low(c)
+        full = 8 <= b < 32 or 36 <= b < 54
+        s.pad(b, c, gain=.06, bright=3.5)
+        if full:
+            if b % 2 == 0:
+                s.sub(b, 0, r, 9.5)
+                s.sub(b, 10, r, 5.5)
+            else:
+                s.sub(b, 3, r, 5)
+                s.sub(b, 10, r, 6, slide=r + (12 if b % 4 == 1 else 7))
+            s.drums(b, k="x.........x....." if b % 2 == 0 else "...x......x.....", s="........x.......", c="........x.......",
+                    h="x.x.x.x.x.x.x.x.")
+            if b % 4 == 1:
+                s.roll(b, 12, 4, 12)
+            elif b % 4 == 2:
+                s.roll(b, 4, 2, 6)
+            elif b % 4 == 3:
+                s.roll(b, 6, 2, 8)
+                s.roll(b, 13, 3, 6)
+        elif b >= 4 and b < 54:
+            s.drums(b, .7, h="x...x...x...x...", c="........x.......")
+        if b in (7, 35):
             s.riser(b)
-        if b in (8, 16, 24, 32):
-            s.crash(b)
-    s.melody(8, hook)
-    s.melody(12, hook)
-    s.melody(16, hook2)
-    s.melody(20, hook)
-    s.melody(24, bridge, gain=.14)
-    s.melody(28, bridge, gain=.16)
-    s.melody(32, hook2)
-    return s.mix()
+            s.roll(b, 8, 8, 16, "r")
+        if b in (8, 24, 36, 44):
+            s.crash(b, .13)
+    for start in range(0, 48, 8):
+        for st, note, ln in mel:
+            s.bell(start + st // 16, st % 16, note, ln, gain=.12 if start else .1, pan=.15)
+            if start in (16, 40):
+                s.bell(start + st // 16, st % 16, note + 12, ln, gain=.04, pan=-.5)
+    for start in (24, 40):
+        for st, note, ln in mel:
+            s.pluck(start + st // 16, st % 16, note - 12, ln, gain=.07, pan=-.25, bright=5)
+    return s.mix(pump=.4, hall=2.2, hall_gain=.32)
 
 
-def wuestenmond():
-    """Ruhig, nächtliche Wüste, d-Moll, 82 bpm mit Swing"""
-    s = Song(82, 32, swing=.28)
-    prog = ["Dm9", "Gm7", "A#maj7", "Am7"]
-    mel = [(4, 77, 4), (8, 76, 2), (10, 74, 6), (20, 74, 4), (24, 70, 8), (36, 74, 4), (40, 72, 2), (42, 69, 6), (50, 72, 4), (54, 76, 8)]
-    mel2 = [(0, 81, 6), (6, 77, 4), (12, 76, 4), (16, 74, 10), (32, 77, 6), (38, 74, 4), (44, 72, 4), (48, 69, 6), (56, 67, 6)]
+def nachtschicht():
+    """Lo-Fi-Hip-Hop für ruhige Fahrten bei Nacht, C-Dur/a-Moll, 82 bpm mit viel Swing"""
+    s = Song(82, 32, swing=.32)
+    prog = ["Dm9", "G7", "Cmaj7", "Am7"]
+    mel = [(2, 76, 2), (4, 77, 4), (8, 81, 6), (18, 79, 2), (20, 77, 4), (26, 74, 5), (34, 76, 2), (36, 79, 4), (40, 83, 6), (50, 81, 2), (52, 79, 2), (54, 76, 8)]
+    mel2 = [(0, 81, 6), (6, 77, 4), (12, 76, 4), (16, 74, 8), (26, 71, 4), (32, 72, 4), (36, 76, 4), (40, 79, 6), (48, 76, 6), (56, 72, 6)]
+    s.crackle()
     for b in range(32):
         c = prog[b % 4]
-        s.keys(b, 0, c, 9)
-        s.keys(b, 10, c, 5, gain=.10)
-        s.pad(b, c, gain=.022, bright=3)
-        if b >= 4:
+        s.keys(b, 0, c, 6, gain=.15)
+        s.keys(b, 7, c, 2, gain=.08)
+        s.keys(b, 10, c, 5, gain=.11)
+        if b >= 2 and b < 31:
             r = root_low(c)
-            for st, m, ln in ((0, r, 5), (6, r + 7, 2), (8, r + 12, 3), (11, r + 7, 3), (14, r, 2)):
-                s.bass(b, st, m, ln, gain=.27, bright=2.5)
-            s.drums(b, .8, k="x......o..x.....", s="....x.......x...", h="x.xox.xox.xox.xo")
-        if b % 8 == 7 and b > 4:
+            for st, d, ln in ((0, 0, 5), (6, 0, 1.5), (7, 7, 2.5), (10, 12, 3), (14, 7, 2)):
+                s.bass(b, st, r + d, ln, gain=.3, bright=2)
+        if b >= 4 and b < 30:
+            quiet = 16 <= b < 18
+            s.drums(b, .8, h="x.xox.xox.xox.xo", **({} if quiet else {"k": "x......x..x.....", "S": "....x.......x..o"}))
+        if b in (11, 19, 27):
             s.drums(b, .7, r="..........o.x.oo")
-    for start, m in ((8, mel), (12, mel2), (20, mel), (24, mel2)):
+    for start, m in ((4, mel), (8, mel), (12, mel2), (20, mel), (24, mel2)):
         for st, note, ln in m:
-            s.pluck(start + st // 16, st % 16, note, ln * 1.2, gain=.15, pan=.15, bright=4, shape="square", wet=.6)
-    return s.mix(pump=.22, hall=2.4, hall_gain=.38)
+            s.pluck(start + st // 16, st % 16, note, ln * 1.2, gain=.13, pan=.15, bright=3, shape="square", wet=.6)
+    y = s.mix(pump=.3, hall=1.8, hall_gain=.3)
+    return np.array([lowpass(c, 7500) for c in y])          # dumpf wie vom Band
 
 
-def jackpot():
-    """Funkiger House für die Stadt, g-Moll, 118 bpm"""
-    s = Song(118, 48)
-    prog = ["Gm7", "Cm7", "D#maj7", "F"]
-    mel = [(0, 74, 3), (3, 77, 3), (6, 79, 4), (12, 77, 2), (14, 74, 2), (16, 75, 3), (19, 74, 3), (22, 72, 6), (32, 70, 3), (35, 74, 3), (38, 77, 4), (44, 79, 2), (46, 77, 2), (48, 81, 6), (54, 77, 8)]
-    for b in range(48):
+def driftnacht():
+    """Drift-Phonk für Rennen und Verfolgungsjagd, f-Moll, 150 bpm"""
+    s = Song(150, 52)
+    prog = ["Fm", "Fm", "C#", "C"]
+    riff = [(0, 77), (3, 77), (6, 80), (8, 77), (11, 84), (14, 82), (16, 80), (19, 77), (22, 75), (24, 77), (27, 80), (30, 84),
+            (32, 77), (35, 77), (38, 80), (40, 85), (43, 84), (46, 80), (48, 79), (51, 76), (54, 72), (56, 79), (59, 82), (62, 84)]
+    riff2 = [(0, 89), (3, 87), (6, 84), (8, 80), (11, 82), (14, 84), (16, 89), (19, 87), (22, 84), (24, 82), (27, 80), (30, 77),
+             (32, 85), (35, 84), (38, 80), (40, 85), (43, 87), (46, 89), (48, 88), (51, 84), (54, 82), (56, 79), (59, 82), (62, 88)]
+    for b in range(52):
         c = prog[b % 4]
-        full = 8 <= b < 24 or 28 <= b < 46
-        if b < 46:
-            for st, ln in ((2, 1.6), (6, 1.6), (9, 1.2), (12, 2.5)) if b % 2 else ((0, 1.6), (3, 1.4), (6, 2.4), (11, 1.2), (14, 1.6)):
-                s.keys(b, st, c, ln, gain=.12)
-        s.pad(b, c, gain=.05 if full else .06, bright=4 if full else 3)
-        if b >= 4 and not 24 <= b < 26:
-            r = root_low(c)
-            for st, d, ln in ((0, 0, 2), (3, 0, 1.4), (6, 12, 1.6), (8, 0, 1.6), (10, 7, 1.4), (11, 10, 1.2), (14, 12, 1.6)):
-                s.bass(b, st, r + d, ln, gain=.33, bright=7, shape="square")
-        if b < 46 and not 24 <= b < 28:
-            s.drums(b, k="x...x...x...x...", o="..x...x...x...x.")
-        if full:
-            s.drums(b, c="....x.......x...", h="xoxoxoxoxoxoxoxo")
-        if b in (7, 27, 35):
-            s.riser(b)
-            s.drums(b, r="........x.x.xxxx")
-        if b in (8, 28, 36):
-            s.crash(b)
-    for start in (12, 16, 20, 28, 32, 40):
-        for st, note, ln in mel:
-            s.pluck(start + st // 16, st % 16, note + (12 if start == 40 else 0), ln * 1.4, gain=.17, pan=-.1, bright=10, shape="square")
-    return s.mix(pump=.6)
-
-
-def vollgas():
-    """Rennen und Verfolgungsjagd, e-Moll, 140 bpm"""
-    s = Song(140, 48)
-    prog = ["Em", "Em", "C", "D"]
-    alt = ["Am", "C", "G", "B"]
-    mel = [(0, 83, 6), (6, 81, 2), (8, 79, 4), (12, 78, 4), (16, 76, 12), (32, 79, 6), (38, 78, 2), (40, 76, 4), (44, 79, 4), (48, 78, 8), (56, 81, 8)]
-    mel2 = [(0, 84, 6), (6, 83, 2), (8, 81, 8), (16, 79, 6), (22, 76, 2), (24, 84, 8), (32, 83, 6), (38, 81, 2), (40, 79, 8), (48, 78, 6), (54, 75, 2), (56, 83, 8)]
-    for b in range(48):
-        c = (alt if 24 <= b < 32 else prog)[b % 4]
         r = root_low(c)
-        if b < 46:
-            for st in range(16):                                # treibender Sechzehntel-Bass
-                if st % 4 == 0 and b >= 8:
-                    continue
-                s.bass(b, st, r + (12 if st in (7, 15) else 0), .9, gain=.32 if st % 4 == 2 else .25, bright=9)
-        s.pad(b, c, gain=.05 if b >= 8 else .035, bright=7)
-        if 4 <= b < 46:
-            s.drums(b, k="x...x...x...x..." if b % 4 != 3 else "x...x...x..xx.x.", h="xoxoxoxoxoxoxoxo")
-        if 8 <= b < 46 and b != 23:
-            s.drums(b, S="....x.......x...", o="..x...x...x...x.")
-        if 16 <= b < 24 or 32 <= b < 46:
-            for st in range(16):
-                s.pluck(b, st, arp_notes(c)[(st * 3) % 8], 1.1, gain=.05, pan=.6 if st % 2 else -.6, bright=12)
-        if b in (7, 23, 31):
+        full = 4 <= b < 24 or 28 <= b < 50
+        s.pad(b, c, gain=.045, bright=6)
+        if full:
+            for st, ln in ((0, 2.8), (3, 2.8), (6, 1.8), (8, 2.8), (11, 2.8), (14, 1.8)):
+                s.sub(b, st, r + (12 if st == 14 and b % 2 else 0), ln, gain=.42, drive=5)
+            s.drums(b, k="x...x...x...x..." if b % 4 != 3 else "x...x...x..xx.x.", c="....x.......x...", h="xoxoxoxoxoxoxoxo", o="..x...x...x...x.")
+            if b % 4 == 3:
+                s.roll(b, 14, 2, 6)
+        elif b < 4:
+            s.drums(b, k="x...x...x...x...", h="..x...x...x...x.")
+        elif b < 50:
+            s.drums(b, c="....x.......x...", h="x.x.x.x.x.x.x.x.")
+        if 12 <= b < 24 or 36 <= b < 50:
+            s.drums(b, S="....x.......x...")
+        if b in (3, 27):
             s.riser(b, gain=.13)
-            s.drums(b, r="x.x.x.x.xxxxxxxx")
-        if b in (8, 16, 24, 32, 40):
-            s.crash(b, .18)
-    for start, m in ((8, mel), (12, mel), (16, mel), (20, mel), (24, mel2), (28, mel2), (32, mel), (36, mel), (40, mel)):
-        s.melody(start, m, gain=.15, bright=11)
-    return s.mix(pump=.6, hall=1.2, hall_gain=.24)
+            s.roll(b, 8, 8, 16, "r", 1)
+        if b in (4, 12, 20, 28, 36, 44):
+            s.crash(b, .16)
+    for start, m in ((0, riff), (4, riff), (8, riff), (12, riff2), (16, riff), (20, riff2), (24, riff), (28, riff), (32, riff), (36, riff2), (40, riff), (44, riff2)):
+        for st, note in m:
+            s.cowbell(start + st // 16, st % 16, note, gain=.21 if start else .14, pan=.1)
+    return s.mix(pump=.65, hall=1.1, hall_gain=.2)
 
 
-SONGS = {"neon_boulevard": neon_boulevard, "wuestenmond": wuestenmond, "jackpot": jackpot, "vollgas": vollgas}
+SONGS = {"sunset_strip": sunset_strip, "goldregen": goldregen, "nachtschicht": nachtschicht, "driftnacht": driftnacht}
 
 
 def main():

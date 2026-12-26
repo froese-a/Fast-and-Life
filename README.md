@@ -65,7 +65,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 **Musik und Sounds (neu):**
 - **Motorklang nach Seltenheit:** gewöhnlich leiser Vierzylinder, ungewöhnlich sportlicher Vierzylinder, selten V6, episch V8 mit Turbo-Zischen, **legendär** Rennmotor (Hypercars) oder tiefer V8 (Jeep, Pickup, Wüstenrenner), beide aus echten Rennwagen-Aufnahmen, mit Knallen aus dem Auspuff (beim Gaswegnehmen, im Schub, beim Anfahren mit Vollgas und beim Schalten). Episch knallt seltener. Elektroautos surren, Motorräder, Boote, Jetskis, Flugzeuge und Hubschrauber haben eigene Klänge.
 - **Umgebung:** Verkehr, Rennbots, Sirenen und Polizei-Heli hört man aus ihrer Richtung. Dazu Reifenquietschen, Schotter, Fahrtwind, Unfälle, Explosion und Hupe (H).
-- **Musik:** drei ruhige Stücke im Wechsel, bei Rennen und Fahndung ein schnelles.
+- **Musik:** Hip-Hop. Drei Stücke im Wechsel (Westcoast, Trap, Lo-Fi), bei Rennen und Fahndung schneller Drift-Phonk.
 - Lautstärke von Musik und Geräuschen einzeln in den Einstellungen, ganz links ist aus.
 
 **Fahrzeuge (neu):**

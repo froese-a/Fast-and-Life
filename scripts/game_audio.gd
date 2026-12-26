@@ -10,8 +10,8 @@ extends Node
 
 const FX := "res://assets/audio/fx/%s.wav"
 const MUSIC := "res://assets/audio/music/%s.mp3"
-const CALM: Array[String] = ["neon_boulevard", "jackpot", "wuestenmond"]
-const ACTION := "vollgas"
+const CALM: Array[String] = ["sunset_strip", "goldregen", "nachtschicht"]
+const ACTION := "driftnacht"
 const BUS_MUSIC := &"Musik"
 const BUS_FX := &"Effekte"
 const SILENT := -80.0

@@ -6,6 +6,7 @@ var frame := 0
 var fails := []
 var shots := ""
 var plain := 0.0      ## Tempo nach 2,5 s Vollgas ohne Nitro
+var air := 0.0        ## Tempo beim Zünden in der Luft
 var bottle: Dictionary
 
 
@@ -111,11 +112,25 @@ func _process(_d: float) -> bool:
 			_check(car.nitro_left == 0.0 and not car._nitro_fx[0].emitting, "Nitro hört nicht auf")
 			car.touch_gas = 0.0
 			_to_start()
-		900:
+			# Hoch in der Luft zünden: das Auto muss auch ohne Bodenkontakt schneller werden
+			main._set_nitros(1)
+			car.global_position.y += 40.0
+			car.linear_velocity = car.global_basis.z * 15.0
+			air = 15.0 * 3.6
+			_press(true)
+		853:
+			_press(false)
+			_check(car.nitro_left > 0.0, "Nitro zündet in der Luft nicht")
+		940:
+			_check(not car.rear_wheels.any(func(w): return w.is_in_contact()), "Auto ist schon gelandet")
+			print("Tempo in der Luft: %.0f auf %.0f km/h" % [air, car.speed_kmh])
+			_check(car.speed_kmh > air + 12.0, "Kein Schub in der Luft")
+			_to_start()
+		990:
 			main._exit_car()
 			main._set_nitros(0)
 			main.walker.global_position = ni.bottles[2].pos
-		905:
+		995:
 			_check(main.save.nitros == 0, "Zu Fuß eingesammelt")
 			_check(not main.hud._nitro_bar.visible, "Nitro-Anzeige zu Fuß sichtbar")
 			main._enter_own_car()
@@ -123,11 +138,11 @@ func _process(_d: float) -> bool:
 			main._set_nitros(1)
 			main._start_race(1)
 			_check(main.race.is_active(), "Rennen startet nicht")
-		1450:
+		1540:
 			# Im Rennen darf man gesammelte Flaschen zünden
 			_check(main.race.state == Race.State.RUNNING, "Rennen läuft nicht")
 			_press(true)
-		1453:
+		1543:
 			_press(false)
 			_check(main.save.nitros == 0 and main.car.nitro_left > 0.0, "Nitro geht im Rennen nicht")
 			print("FEHLER: ", fails if not fails.is_empty() else "keine")

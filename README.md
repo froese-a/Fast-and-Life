@@ -104,7 +104,7 @@ Prüfpunkt für Phase 3: **Ein Rennen ist spielbar.** (erreicht)
 
 **Nitro zum Einsammeln (neu):**
 - **Blaue Nitro-Flaschen** liegen auf den Straßen der Stadt, auf der Minikarte als kleine blaue Punkte. Mit Auto oder Motorrad drüberfahren sammelt sie ein, bis zu 5 passen in den Vorrat.
-- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Eine eingesammelte Flasche kommt nach 40 Sekunden an einer anderen Stelle wieder.
+- Die **Leertaste** (Touch: Flaschen-Symbol) zündet eine Flasche: 3 Sekunden starker Schub mit blauen Flammen, bis zu 30 % über der normalen Höchstgeschwindigkeit. Der Schub wirkt auch beim Springen in der Luft. Eine eingesammelte Flasche kommt nach 40 Sekunden an einer anderen Stelle wieder.
 - Im Stunt-Park bei der Stadt und auf der Karte Stuntpark (allein und online) liegen Flaschen an festen Plätzen, zum Beispiel vor dem Looping. Sie kommen nach 40 Sekunden an derselben Stelle wieder (`NITRO_SPOTS` in `scripts/online_map.gd`, `STUNT_NITROS` in `scripts/city.gd`).
 - Auf der Rennstrecke liegen keine Flaschen. Gesammelte darfst du im Rennen aber zünden, auch auf der Karte „Nur Rennstrecke“.
 

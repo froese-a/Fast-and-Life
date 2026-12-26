@@ -1817,7 +1817,7 @@ func use_nitro() -> bool:
 	return true
 
 
-## Schub von hinten, solange Räder am Boden sind. Bremsen unterbricht den Schub, die Zeit läuft weiter.
+## Schub nach vorn, auch beim Springen in der Luft. Bremsen unterbricht den Schub, die Zeit läuft weiter.
 func _update_nitro(delta: float, v_fwd: float, braking: bool) -> void:
 	if nitro_left <= 0.0:
 		return
@@ -1825,7 +1825,7 @@ func _update_nitro(delta: float, v_fwd: float, braking: bool) -> void:
 	if not is_player or not controls_enabled or exploded:
 		nitro_left = 0.0
 	var push := nitro_left > 0.0 and not braking and not reverse_mode
-	if push and rear_wheels.any(func(w): return w.is_in_contact()):
+	if push:
 		var top := top_speed_kmh / 3.6 * NITRO_TOP
 		var falloff := clampf(1.0 - pow(maxf(v_fwd, 0.0) / top, 3.0), 0.0, 1.0)
 		apply_central_force(global_basis.z * mass * NITRO_ACCEL * falloff)

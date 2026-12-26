@@ -129,6 +129,7 @@ func load_game() -> void:
 	for id in tuning:
 		tank_payout += Tuning.remove_tank(id, tuning[id])
 		Tuning.migrate(tuning[id])
+	Rewards.migrate_glows(self)
 	if not owned.has(current):
 		current = owned[0] if not owned.is_empty() else "pico"
 	# Die Börse gibt es nicht mehr: alte Aktien einmalig als Geld gutschreiben. Gleich speichern,

@@ -234,7 +234,7 @@ func _glow_section() -> void:
 	head.add_child(l)
 	_parts.add_child(head)
 	var info := Label.new()
-	info.text = "Einmal gekauft, passt die Farbe an alle deine Autos und Motorräder"
+	info.text = "Jedes Auto und Motorrad braucht seine eigene Farbe"
 	info.add_theme_font_size_override("font_size", 15)
 	info.add_theme_color_override("font_color", Color(0.7, 0.72, 0.8))
 	_parts.add_child(info)
@@ -250,8 +250,10 @@ func _glow_section() -> void:
 	for g in Rewards.GLOWS:
 		var gid: String = g[0]
 		var col: Color = g[2] if gid != "rainbow" else Rewards.RAINBOW_SWATCH
-		if Rewards.has_glow(save, gid):
+		if Rewards.car_has_glow(save, car_id, gid):
 			_glow_cell(col, g[1], "An" if on == gid else "Gekauft", on == gid, false, func(): _set_glow(gid))
+		elif Rewards.has_glow(save, gid):
+			_glow_cell(col, g[1], "Gratis", false, false, func(): _buy_glow(gid))
 		else:
 			var price := Rewards.garage_price(save, int(g[3]))
 			_glow_cell(col, g[1], SaveGame.fmt_money(price), false, save.money < price, func(): _buy_glow(gid))
@@ -301,7 +303,7 @@ func _swatch(col: Color, cb: Callable, tip: String, selected := false) -> Button
 
 ## Farbe kaufen und gleich einbauen
 func _buy_glow(gid: String) -> void:
-	if Rewards.buy_glow(save, gid):
+	if Rewards.buy_glow(save, car_id, gid):
 		_set_glow(gid)
 
 

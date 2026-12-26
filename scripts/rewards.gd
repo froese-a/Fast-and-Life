@@ -17,7 +17,7 @@ const PAINTS := [
 	["copper", "Kupfer", Color(0.72, 0.38, 0.2)],
 ]
 ## Unterbodenbeleuchtung: ID, Name, Farbe ("rainbow" wechselt die Farbe), Preis in der Turbo Garage.
-## Eine Farbe gehört einem danach für alle Autos und Motorräder. Manche gibt es auch als Belohnung.
+## Gekauft wird für jedes Auto und Motorrad einzeln. Eine Farbe als Belohnung ist für ein Fahrzeug gratis.
 const GLOWS := [
 	["blue", "Neon-Blau", Color(0.15, 0.5, 1.0), 2500],
 	["green", "Neon-Grün", Color(0.2, 1.0, 0.35), 2500],
@@ -67,32 +67,49 @@ static func has_paint(save: SaveGame, id: String) -> bool:
 	return data(save).paints.has(id)
 
 
+## Gewonnene Unterbodenfarbe, die noch gratis in ein Fahrzeug eingebaut werden kann
 static func has_glow(save: SaveGame, id: String) -> bool:
 	return data(save).glows.has(id)
 
 
-## Unterbodenfarbe kaufen (mit Gutschein, falls vorhanden). false: zu wenig Geld oder schon da
-static func buy_glow(save: SaveGame, id: String) -> bool:
+## Hat dieses Fahrzeug die Unterbodenfarbe schon? Jedes Auto und Motorrad braucht seine eigene.
+static func car_has_glow(save: SaveGame, car_id: String, id: String) -> bool:
+	return save.tune(car_id).get("glows_owned", []).has(id)
+
+
+## Unterbodenfarbe für ein Fahrzeug holen: gewonnen gratis, sonst kaufen (mit Gutschein, falls
+## vorhanden). false: zu wenig Geld oder schon da
+static func buy_glow(save: SaveGame, car_id: String, id: String) -> bool:
 	var g := glow(id)
-	if g.is_empty() or has_glow(save, id):
+	if g.is_empty() or car_has_glow(save, car_id, id):
 		return false
-	var price := garage_price(save, int(g[3]))
-	if save.money < price:
-		return false
-	save.money -= price
-	use_coupon(save, "garage")
-	data(save).glows.append(id)
+	if has_glow(save, id):
+		data(save).glows.erase(id)
+	else:
+		var price := garage_price(save, int(g[3]))
+		if save.money < price:
+			return false
+		save.money -= price
+		use_coupon(save, "garage")
+	_own_glow(save.tune(car_id), id)
 	return true
 
 
-## Ist die Unterbodenfarbe einer Belohnung schon gekauft, gibt es stattdessen ihren Preis als Geld
-static func swap_owned(save: SaveGame, r: Dictionary) -> Dictionary:
-	if not r.has("glow") or not has_glow(save, r.glow):
-		return r
-	var out := r.duplicate()
-	out.erase("glow")
-	out["money"] = int(r.get("money", 0)) + int(glow(r.glow)[3])
-	return out
+static func _own_glow(tune: Dictionary, id: String) -> void:
+	var owned: Array = tune.get("glows_owned", []).duplicate()
+	owned.append(id)
+	tune["glows_owned"] = owned
+
+
+## Früher galt eine Farbe für alle Fahrzeuge. Beim Laden alter Spielstände behält jedes Fahrzeug,
+## was eingebaut ist. Farben, die nirgends eingebaut sind, bleiben einmal gratis.
+static func migrate_glows(save: SaveGame) -> void:
+	for id in save.tuning:
+		var tune: Dictionary = save.tuning[id]
+		var on := String(tune.get("glow", ""))
+		if not glow(on).is_empty() and not tune.get("glows_owned", []).has(on):
+			_own_glow(tune, on)
+			data(save).glows.erase(on)
 
 
 ## Belohnung vergeben. r: {"money": int, "paint": id, "glow": id, "coupon": {"kind", "pct"}}
@@ -101,7 +118,7 @@ static func grant(save: SaveGame, r: Dictionary) -> void:
 	save.money += int(r.get("money", 0))
 	if r.has("paint") and not q.paints.has(r.paint):
 		q.paints.append(r.paint)
-	if r.has("glow") and not q.glows.has(r.glow):
+	if r.has("glow"):
 		q.glows.append(r.glow)
 	if r.has("coupon"):
 		q.coupons.append(r.coupon.duplicate())

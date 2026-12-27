@@ -128,8 +128,16 @@ const RAMP_NORMAL := 0.998        ## Boden steiler als etwa 3,5° gilt als Rampe
 const LINE_HOLD := 0.4           ## Sekunden, die das Motorrad nach Rampe oder Sprung noch die Spur hält
 const LINE_PULL := 50.0          ## wie kräftig
 const LINE_LOST := 0.5           ## mehr verdreht (rad): war ein Unfall, neue Richtung gilt
+const FLY_TURN := 3.0            ## Motorrad im Sprung: höchstens so schnell dreht es in die Flugrichtung (rad/s)
+const SLIDE_ANGLE := 0.6         ## Motorrad rollt schräger als das zur Fahrtrichtung (rad), etwa nach einem Sturz:
+const SLIDE_TURN := 5.0          ## dann dreht es so schnell wieder nach vorn (rad/s)
+const RAMP_STEER := 0.6          ## Motorrad auf der Rampe: nur so viel Lenkeinschlag, sonst springt es seitwärts ab
+const RAMP_SLOPE := 0.99         ## Rampen steiler als etwa 8° ziehen das Motorrad gerade
+const RAMP_ALIGN := 0.7          ## bis zu diesem Winkel schräg angefahren (rad), darüber ist es Absicht
+const RAMP_PULL := 1.6           ## höchstens so schnell dreht es sich zur Rampe hin (rad/s)
 var _line_time := 0.0
 var _line_dir := Vector3.ZERO
+var _sliding := false            ## dreht sich gerade wieder in die Fahrtrichtung
 const NOSE_ANGLE := 0.17         ## Nase so weit unten (rad): Fahrzeug kippt mit Hilfe zurück auf alle Räder
 var _ms := 1.0                   ## Motorräder: Kräfte passend zum kleinen Gewicht
 const BIKE_TRACK := 0.3          ## halbe Spurweite der Physik-Räder
@@ -970,20 +978,34 @@ func _hold_line(delta: float, handbrake: bool) -> void:
 	var heading := global_basis.x.cross(Vector3.UP)
 	var flat := Vector3(linear_velocity.x, 0, linear_velocity.z)
 	var v := flat.length()
+	var off := heading.signed_angle_to(flat, Vector3.UP) if v > 0.1 and heading.length() > 0.1 else 0.0
+	# Quer oder rückwärts aufgekommen (oder nach einem Sturz so weitergerollt), bis die Nase wieder vorn ist
+	_sliding = is_bike and not in_air and not handbrake and not reverse_mode and v > (3.0 if _sliding else 8.0) \
+			and absf(off) > (0.1 if _sliding else SLIDE_ANGLE)
+	if _sliding:
+		_line_time = LINE_HOLD
 	if _line_time <= 0.0 or handbrake or reverse_mode or heading.length() < 0.5 or v < 5.0:
 		_line_dir = heading
 		return
 	var want := 0.0
 	if in_air:
-		var off := heading.signed_angle_to(flat, Vector3.UP)
-		if absf(off) < PI / 3.0:
+		if is_bike:
+			want = clampf(off * 4.0, -FLY_TURN, FLY_TURN)
+		elif absf(off) < PI / 3.0:
 			want = clampf(off * 4.0, -1.5, 1.5)
+		_line_dir = heading
+	elif _sliding:
+		want = clampf(off * 6.0, -SLIDE_TURN, SLIDE_TURN)
 		_line_dir = heading
 	else:
 		# Richtung von vor dem Stoß merken und nur mit dem Lenker weiterdrehen
 		var base := front_wheels[0].position.z - rear_wheels[0].position.z
 		var most := grip_front * 9.81 / v
 		var turn := clampf(v * tan(_steer) / base, -most, most)
+		if is_bike:
+			var pull := _ramp_pull(n.normalized(), flat)
+			turn += pull
+			apply_central_force(Vector3.UP.cross(flat) * pull * mass)    # die Bahn dreht sich mit, nicht nur die Nase
 		_line_dir = _line_dir.rotated(Vector3.UP, turn * delta)
 		var back := heading.signed_angle_to(_line_dir, Vector3.UP)
 		if absf(back) > LINE_LOST:
@@ -993,6 +1015,29 @@ func _hold_line(delta: float, handbrake: bool) -> void:
 		want = turn + (back * 12.0 if is_bike else 0.0)
 	var acc := Vector3.UP * (want - angular_velocity.y) * LINE_PULL
 	apply_torque(get_inverse_inertia_tensor().inverse() * acc)
+
+
+## Schräg auf eine Rampe gefahren: So schnell (rad/s) dreht sich das Motorrad zur Rampe hin, damit es
+## geradeaus statt seitwärts abspringt. Wer lenkt, bestimmt selbst. Hügel im Gelände ziehen nicht.
+func _ramp_pull(n: Vector3, flat: Vector3) -> float:
+	if n.y > RAMP_SLOPE or _on_hill():
+		return 0.0
+	var off := flat.signed_angle_to(Vector3(-n.x, 0, -n.z), Vector3.UP)
+	var free := 1.0 - clampf(absf(_steer) / 0.05, 0.0, 1.0)
+	return clampf(off * 6.0, -RAMP_PULL, RAMP_PULL) * free * (1.0 - smoothstep(RAMP_ALIGN * 0.75, RAMP_ALIGN, absf(off)))
+
+
+func _on_hill() -> bool:
+	for w in front_wheels + rear_wheels:
+		if w.is_in_contact():
+			var body := w.get_contact_body()
+			return body != null and body.is_in_group(Terrain.HILLS)
+	return false
+
+
+## Fährt das Motorrad gerade eine Rampe hinauf?
+func _on_ramp() -> bool:
+	return is_bike and linear_velocity.y > 1.0 and _any_wheel_down() and _contact_normal().y < RAMP_SLOPE and not _on_hill()
 
 
 ## Nur die Hinterräder sind am Boden (Wheelie, Bodenwelle, Rampenkante)
@@ -1544,6 +1589,8 @@ func _physics_process(delta: float) -> void:
 	# --- Lenkung: bei hohem Tempo weniger Einschlag ---
 	var t := clampf(absf(v_fwd) / (top_speed_kmh / 3.6), 0.0, 1.0)
 	var steer_max := lerpf(steer_max_slow, steer_max_fast, sqrt(t))
+	if _on_ramp():
+		steer_max *= RAMP_STEER
 	var target := steer_in * steer_max
 	var rate := steer_speed * (1.8 if absf(target) < absf(_steer) else 1.0)
 	if is_player:
@@ -1602,7 +1649,14 @@ func can_flip() -> bool:
 func heading() -> Vector3:
 	if not _loop.is_empty():
 		return _loop.track.global_basis.x * _loop.face
-	return _flip_dir if _flip != 0 or _crashed else global_basis.z
+	if _flip != 0 or _crashed:
+		return _flip_dir
+	if can_flip():
+		# Aus der Querachse: stimmt auch, wenn die Nase steil nach oben oder über Kopf zeigt
+		var dir := global_basis.x.cross(Vector3.UP)
+		if dir.length() > 0.5:
+			return dir
+	return global_basis.z
 
 
 ## Dasselbe für alles, was der Spieler steuern kann (Auto, Boot, Figur)

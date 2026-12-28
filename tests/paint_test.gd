@@ -11,6 +11,7 @@ var fails: Array[String] = []
 var own := Color()
 var spot := Vector3.ZERO
 var out_dir := ""
+var money := 0
 
 
 func _initialize() -> void:
@@ -69,6 +70,17 @@ func _physics_process(_delta: float) -> bool:
 			_check(_paint_now() == own, "Lack ohne Polizeijagd geändert")
 			_away()
 			crime.set_wanted(2)
+			# Preis: je seltener, desto teurer
+			for i in range(1, CarData.PAINT_PRICES.size()):
+				_check(CarData.PAINT_PRICES[i] > CarData.PAINT_PRICES[i - 1], "Lackpreis steigt nicht mit der Seltenheit")
+			_check(CarData.paint_price("pico") < CarData.paint_price("vortex_falcon"), "legendäres Auto nicht teurer")
+			# Ohne genug Geld geht es nicht
+			var price := CarData.paint_price(main.car.model_id)
+			main.save.money = price - 1
+			_check(not main.can_respray(), "Lackieren ohne genug Geld möglich")
+			_check(main._building_subtitle({"kind": "paint"}).begins_with("Zu wenig Geld"), "kein Hinweis bei zu wenig Geld")
+			main.save.money = 50000
+			money = 50000
 		110:
 			# Pausieren mitten in der Jagd ändert nichts, dann einfahren
 			_drive_in()
@@ -78,6 +90,7 @@ func _physics_process(_delta: float) -> bool:
 			_shot("neuer_lack")
 			_check(_paint_now() != own, "kein neuer Lack bei Polizeijagd")
 			_check(crime.wanted == 0, "Polizei jagt trotz neuem Lack")
+			_check(main.save.money == money - CarData.paint_price(main.car.model_id), "falscher Preis bezahlt")
 			_check(not main.save.tune(main.save.current).has("color"), "Tarnlack ist im Spielstand gelandet")
 			# Auto neu aufbauen (z. B. nach der Garage): Tarnlack bleibt
 			_away()
@@ -125,11 +138,13 @@ func _physics_process(_delta: float) -> bool:
 			crime.steal(c, true)
 			own = _paint_now()
 			crime.set_wanted(2)
+			money = main.save.money
 			_drive_in()
 		390:
 			_shot("geklaut")
 			_check(crime.stolen_car == main.car, "geklautes Auto verloren")
 			_check(_paint_now() != own, "kein neuer Lack mit geklautem Auto")
+			_check(main.save.money == money - CarData.paint_price(main.car.model_id), "geklautes Auto: falscher Preis bezahlt")
 			_check(crime.wanted == 0, "Polizei jagt das umlackierte geklaute Auto")
 			_check(crime.own_car.disguise.a == 0.0 and main._disguises.is_empty(), "eigenes Auto hat den Tarnlack abbekommen")
 			_check(main.nav.has_target, "keine Route zum Hehler")

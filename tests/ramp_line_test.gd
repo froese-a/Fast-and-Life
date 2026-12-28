@@ -2,7 +2,8 @@ extends SceneTree
 ## Test für die Spur auf Rampen (ohne Bildschirm):
 ##   godot --headless --fixed-fps 120 -s tests/ramp_line_test.gd
 ## Prüft: Jedes Motorrad fährt bei Tempo 100 bis 280 ohne Lenken gerade über eine große Rampe, auch
-## leicht schräg oder am Rand angefahren, und dreht sich im Sprung nicht. Mit Lenken fährt es auf der
+## am Rand angefahren, und dreht sich im Sprung nicht. Schräg angefahren dreht es sich höchstens gerade zur
+## Rampe hin, nie weiter weg. Mit Lenken fährt es auf der
 ## Rampe weiter eine Kurve. Der Monstertruck dreht sich auch auf den schmalen Rampen des Stunt-Parks
 ## nicht, wenn er sie nur mit den Rädern einer Seite trifft.
 
@@ -82,6 +83,9 @@ func _physics_process(_d: float) -> bool:
 		var down: bool = (c.front_wheels + c.rear_wheels).any(func(w): return w.is_in_contact())
 		# Richtung aus der Querachse, damit die Neigung nicht mitzählt
 		var yaw := rad_to_deg(r.dir.signed_angle_to(c.global_basis.x.cross(Vector3.UP), Vector3.UP))
+		if c.is_bike and r.way[1] != 0.0:
+			# Schräg angefahren zieht die Rampe das Motorrad gerade: bis dorthin darf es sich drehen
+			yaw -= clampf(yaw, minf(0.0, -r.way[1]), maxf(0.0, -r.way[1]))
 		if c.position.z > RAMP_Z + r.len and not down:
 			r.flew = true
 			r.air = yaw if absf(yaw) > absf(r.air) else r.air

@@ -15,6 +15,15 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() < 500000;
     }
+    // Fortschritt der anderen Spiele auf der Games-Seite: jeder nur seinen eigenen, der Admin darf alle lesen
+    match /fortschritt/{uid}/spiele/{spiel} {
+      allow read, delete: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/geloescht/$(uid))
+        && spiel.matches('[a-z0-9-]{1,40}')
+        && request.resource.data.text is string
+        && request.resource.data.text.size() < 500000;
+    }
     // Vom Admin gelöschte Konten: Das Spiel meldet sie ab und kann nichts mehr speichern
     match /geloescht/{uid} {
       allow get: if admin() || (request.auth != null && request.auth.uid == uid);

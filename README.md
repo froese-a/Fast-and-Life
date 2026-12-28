@@ -295,6 +295,7 @@ Fast alles ist als lesbarer Text gespeichert, damit Claude es direkt bearbeiten 
 | `tests/nose_test.gd` | Test: Fahrzeuge fallen von den Vorderrädern schnell wieder auf alle Räder |
 | `tests/tip_test.gd` | Test: Autos kippen in engen Kurven, fallen aber nicht um |
 | `tests/ramp_line_test.gd` | Test: Motorräder und Monstertruck fahren ohne Lenken gerade über Rampen und drehen sich im Sprung nicht |
+| `tests/bike_camera_test.gd` | Test: Die Kamera bleibt beim Motorrad hinter der Fahrtrichtung, und schräg angefahrene Rampen ziehen es gerade (`-- --karte=stunt`) |
 | `tests/taxi_bike_test.gd` | Test: Taxi-Fahrgäste steigen nur ins Auto, nicht aufs Motorrad |
 | `tests/bridge_ramp_test.gd` | Test: schnell auf alle Brückenauffahrten fahren, ohne zurückzuprallen |
 | `tests/mine_test.gd` | Test: im Tagebau bis ganz unten fahren, ohne auf die Straße gesetzt zu werden |

@@ -28,6 +28,7 @@ const WATER_GAP := 1.1
 const WALL_GAP := 0.4        ## Abstand zu Wänden
 const PITCH_MIN := -0.15
 const PITCH_MIN_COCKPIT := -0.6
+const TURN_MAX := 4.0        ## höchstens so schnell schwenkt die Kamera hinter das Ziel (rad/s)
 const RETURN_DELAY_MOVING := 1.2
 const RETURN_DELAY_STANDING := 3.0
 
@@ -148,7 +149,10 @@ func _physics_process(delta: float) -> void:
 	# Beim Driften schaut die Kamera etwas in Fahrtrichtung
 	if vel.length() > 4.0 and vel.dot(car_fwd) > 0.0:
 		want = car_fwd.lerp(vel.normalized(), 0.35).normalized()
-	_dir = _flat(_dir.lerp(want, 1.0 - exp(-delta * 4.0)))
+	if _nose_is_off(car_fwd, vel):
+		want = vel.normalized() if vel.dot(_dir) > 0.0 else _dir
+	var turn := _dir.signed_angle_to(want, Vector3.UP) * (1.0 - exp(-delta * 4.0))
+	_dir = _flat(_dir.rotated(Vector3.UP, clampf(turn, -TURN_MAX * delta, TURN_MAX * delta)))
 	var view_dir := _dir.rotated(Vector3.UP, look_yaw)
 	var dist := (distance + _extra()) * GameSettings.cam_dist
 	var lift := height + GameSettings.cam_angle * 6.0 * GameSettings.cam_dist
@@ -168,6 +172,12 @@ func _physics_process(delta: float) -> void:
 	look_at(target.global_position + Vector3.UP * 1.1 + view_dir * 2.0, Vector3.UP)
 	if _loop_blend > 0.0:
 		_follow_loop(in_loop)
+
+
+## Motorrad und Monstertruck drehen sich nach Sprung oder Sturz manchmal quer oder rückwärts, obwohl sie
+## weiter vorwärts fliegen oder rollen. Dann zählt die Fahrtrichtung, sonst stünde die Kamera davor.
+func _nose_is_off(fwd: Vector3, vel: Vector3) -> bool:
+	return target is Car and target.can_flip() and not target.reverse_mode and vel.length() > 5.0 and vel.normalized().dot(fwd) < 0.5
 
 
 ## Im Looping fährt die Kamera wie in der Achterbahn hinter dem Auto mit, danach gleitet sie zurück

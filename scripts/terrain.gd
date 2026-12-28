@@ -15,6 +15,7 @@ static var Z1 := -20.0 if Gfx._read_small_map() else (OnlineMap.WORLD.end.y if G
 ## Abfragen, die nur festen Boden suchen, nehmen SOLID als Maske.
 const WATER_LAYER := 1 << 9
 const SOLID := 0xFFFFFFFF & ~WATER_LAYER
+const HILLS := &"hills"          ## Gruppe des Geländes: Hügel zählen für Motorräder nicht als Rampe
 const STEP := 10.0
 const BED := -4.5
 
@@ -417,6 +418,7 @@ func _build_collision() -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	var body := StaticBody3D.new()
+	body.add_to_group(HILLS)
 	body.add_child(cs)
 	add_child(body)
 

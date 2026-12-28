@@ -1,8 +1,8 @@
 extends SceneTree
 ## Unterbodenbeleuchtung (ohne Bildschirm):
 ##   godot --headless --fixed-fps 60 -s tests/underglow_test.gd -- --karte=klein
-## Prüft: Farben kaufen und einbauen in der Turbo Garage, eine Farbe gilt für alle Fahrzeuge, jedes
-## Auto und Motorrad leuchtet, der Schein liegt am Boden, schon gekaufte Belohnung gibt Geld.
+## Prüft: Farben kaufen und einbauen in der Turbo Garage, jedes Fahrzeug braucht seine eigene Farbe, jedes
+## Auto und Motorrad leuchtet, der Schein liegt am Boden, gewonnene Farbe ist einmal gratis.
 var main: Node3D
 var fails := []
 
@@ -35,12 +35,12 @@ func _run() -> void:
 	var ui: GarageUI = main.garage_ui
 	check(ui._glows.get_child_count() == Rewards.GLOWS.size() + 1, "alle Farben und Aus stehen zur Wahl")
 	ui._buy_glow("pink")
-	check(save.money == 500 and Rewards.has_glow(save, "pink"), "Pink kostet 3.500 $")
+	check(save.money == 500 and Rewards.car_has_glow(save, "pico", "pink"), "Pink kostet 3.500 $")
 	check(save.tune("pico").get("glow", "") == "pink", "gleich eingebaut")
 	check(ui._show._car._glow != null, "Vorschau leuchtet")
 	ui._buy_glow("pink")
 	ui._buy_glow("red")
-	check(save.money == 500 and not Rewards.has_glow(save, "red"), "nichts doppelt, nichts ohne Geld")
+	check(save.money == 500 and not Rewards.car_has_glow(save, "pico", "red"), "nichts doppelt, nichts ohne Geld")
 	ui._set_glow("")
 	check(not save.tune("pico").has("glow"), "ausschalten")
 	Rewards.grant(save, {"coupon": {"kind": "garage", "pct": 20}})
@@ -49,10 +49,25 @@ func _run() -> void:
 	check(save.money == 0 and Rewards.coupon_pct(save, "garage") == 0, "Gutschein gilt und ist verbraucht")
 	main._close_garage()
 
-	# Belohnung, die schon gekauft ist
-	var r := Rewards.swap_owned(save, {"money": 3000, "glow": "pink"})
-	check(not r.has("glow") and int(r.money) == 6500, "schon gekaufte Farbe als Belohnung gibt Geld")
-	check(Rewards.swap_owned(save, {"glow": "blue"}).get("glow", "") == "blue", "neue Farbe bleibt Belohnung")
+	# Jedes Fahrzeug kauft für sich
+	check(not Rewards.car_has_glow(save, "b_comet", "pink"), "Pink vom Pico gilt nicht fürs Motorrad")
+	check(not Rewards.buy_glow(save, "b_comet", "pink"), "ohne Geld auch dort nicht")
+	save.money = 3500
+	check(Rewards.buy_glow(save, "b_comet", "pink") and save.money == 0, "Motorrad zahlt noch einmal")
+
+	# Gewonnene Farbe: für ein Fahrzeug gratis
+	Rewards.grant(save, {"glow": "blue"})
+	check(Rewards.buy_glow(save, "pico", "blue") and save.money == 0, "gewonnene Farbe ist gratis")
+	check(not Rewards.buy_glow(save, "b_comet", "blue"), "aber nur für ein Fahrzeug")
+
+	# Alter Spielstand: Eingebautes bleibt, nicht eingebaute Farben sind einmal gratis
+	var old := SaveGame.new()
+	old.tuning = {"pico": {"glow": "red"}, "b_comet": {"glow": "red"}, "ranger": {}}
+	old.quests = {"glows": ["red", "green"]}
+	for k in 2:
+		Rewards.migrate_glows(old)
+	check(Rewards.car_has_glow(old, "pico", "red") and Rewards.car_has_glow(old, "b_comet", "red"), "alter Stand: Eingebautes bleibt")
+	check(not Rewards.car_has_glow(old, "ranger", "red") and old.quests.glows == ["green"], "alter Stand: Rest einmal gratis")
 
 	# Jedes Auto und Motorrad
 	var pose: Dictionary = main.city.nearest_road_pose(Vector3(0, 0, -600))

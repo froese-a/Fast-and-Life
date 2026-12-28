@@ -459,7 +459,6 @@ func _finish_task(t: Dictionary) -> void:
 
 
 func _give(r: Dictionary) -> void:
-	r = Rewards.swap_owned(save, r)
 	Rewards.grant(save, r)
 	save.save_game()
 	main.hud.set_money(save.money)

@@ -299,7 +299,7 @@
     var online = !!onlineKarte();
     if (modus === "konto" || !online && !await anmeldungPflicht()) return;
     await new Promise(function (weiter) {
-      var w = offen = fenster('<h2>Bitte melde dich an</h2><p>' + (online ? "Zum Online-Spielen" : "Zum Spielen") + ' brauchst du ' + (online ? "" : "gerade ") + 'ein Konto. Es ist kostenlos und schnell erstellt.</p>' + kontoHtml() +
+      var w = offen = fenster('<h2>Bitte melde dich an</h2><p>' + (online ? "Zum Online-Spielen" : "Zum Spielen") + ' brauchst du ' + (online ? "" : "gerade ") + 'ein Games-Konto. Es gilt für alle Spiele, ist kostenlos und schnell erstellt.</p>' + kontoHtml() +
         '<div class="ende"><button class="knopf start">Zur Startseite</button></div>', "Bitte melde dich an");
       w.querySelector(".start").onclick = function () { location.href = basis || "./"; };
       verbindeKonto(w, function () { offen = null; w.host.remove(); weiter(); });
@@ -517,7 +517,9 @@
           if (alt) { alt.stand = null; kopie = alt; kopie.schmutzig = true; modus = "konto"; merkeKopie(); }
           else await uebernimm(gastText, null);
         } else if (!alt || !alt.text) {
-          setzeKopie(c.text, c.stand, false);
+          // Auf der Games-Seite oder in einem anderen Spiel angemeldet, hier liegt noch Fortschritt ohne Konto
+          if (lohnt(gastText) && gastText !== c.text && await frageFortschritt(c.text) === 1) await uebernimm(gastText, c.stand);
+          else setzeKopie(c.text, c.stand, false);
         } else if (c.stand === alt.stand || c.geraet === geraet) {
           setzeKopie(alt.text, c.stand, alt.schmutzig, alt.erledigt);
         } else if (!alt.schmutzig || c.text === alt.text) {
@@ -537,6 +539,13 @@
         if (await frageOhneNetz() === 1) { nutzer = null; return; }
       }
     }
+  }
+
+  // Im Konto und ohne Konto liegt Fortschritt. 0 = der aus dem Konto, 1 = der von diesem Gerät
+  function frageFortschritt(imKonto) {
+    return frage("Welchen Fortschritt behalten?",
+      "In deinem Konto gibt es schon einen Spielstand. Der auf diesem Gerät ist ein anderer.",
+      ["Aus dem Konto: " + beschreibe(imKonto), "Von diesem Gerät: " + beschreibe(gastText) + " (ersetzt den im Konto)"]);
   }
 
   function frageOhneNetz() {
@@ -582,9 +591,7 @@
       } else {
         var w = 0;
         if (lohnt(gastText) && gastText !== c.text) {
-          w = await frage("Welchen Fortschritt behalten?",
-            "In deinem Konto gibt es schon einen Spielstand. Der auf diesem Gerät ist ein anderer.",
-            ["Aus dem Konto: " + beschreibe(c.text), "Von diesem Gerät: " + beschreibe(gastText) + " (ersetzt den im Konto)"]);
+          w = await frageFortschritt(c.text);
         }
         if (w === 1) {
           await uebernimm(gastText, c.stand);
@@ -616,7 +623,7 @@
   // Knopf auf der Startseite und im Startmenü
   async function abmeldenMitFrage() {
     if (offen || adminOffen || postOffen || modus !== "konto") return;
-    if (await frage("Abmelden?", "Du bist angemeldet als " + kontoName() + ". Dein Fortschritt bleibt im Konto, melde dich zum Weiterspielen einfach wieder an.", ["Abmelden", "Abbrechen"]) !== 0) return;
+    if (await frage("Abmelden?", "Du bist angemeldet als " + kontoName() + ". Das gilt für alle Spiele auf diesem Gerät. Dein Fortschritt bleibt im Konto, melde dich zum Weiterspielen einfach wieder an.", ["Abmelden", "Abbrechen"]) !== 0) return;
     try {
       await abmelden();
     } catch (e) {
@@ -698,7 +705,7 @@
     melde();
     if (!offen) return;
     var drin = modus === "konto", t;
-    if (!drin) t = "Melde dich an, dann liegt dein Fortschritt in deinem Konto und du kannst auf jedem Gerät weiterspielen. Was du bisher erreicht hast, bleibt erhalten.";
+    if (!drin) t = "Melde dich mit deinem Games-Konto an. Es gilt für alle Spiele, dein Fortschritt liegt darin und du kannst auf jedem Gerät weiterspielen. Was du bisher erreicht hast, bleibt erhalten.";
     else {
       t = "Angemeldet als " + kontoName() + ". ";
       if (abgehaengt) t += "Du spielst gerade auf einem anderen Gerät, hier wird nicht mehr gespeichert.";
@@ -855,7 +862,7 @@
   // Startseite: nur Anmelden und Abmelden
   function oeffneKonto() {
     if (offen) return;
-    var w = offen = fenster("<h2>Dein Konto</h2>" + kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Konto");
+    var w = offen = fenster("<h2>Dein Games-Konto</h2>" + kontoHtml() + '<div class="ende"><button class="knopf haupt">Fertig</button></div>', "Dein Konto");
     var zu = function () { offen = null; w.host.remove(); };
     w.querySelector(".ende .haupt").onclick = zu;
     w.addEventListener("keydown", function (e) { if (e.key === "Escape") zu(); });

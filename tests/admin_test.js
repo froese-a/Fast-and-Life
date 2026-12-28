@@ -143,7 +143,10 @@ await regeln(text);await oeffne('(du)');ok(await A.getByRole('button',{name:'Kon
 await oeffne('Leo');await A.getByRole('button',{name:'Konto löschen'}).click();await bild(A,'loeschen');await A.getByRole('button',{name:'Abbrechen'}).click();ok(await A.getByText('Autos (3)').isVisible(),'Löschen abgebrochen');
 // Zweites Gerät mit altem Stand, ist beim Löschen aus
 const lager=await L.context().storageState({indexedDB:true});
+const hof=FS+'v1/projects/demo-fal/databases/(default)/documents/fortschritt/'+await L.evaluate(()=>firebase.auth().currentUser.uid)+'/spiele/farm-tycoon',chef={headers:{Authorization:'Bearer owner'}};
+await fetch(hof,{method:'PATCH',...chef,body:'{"fields":{"text":{"stringValue":"{}"}}}'});const vorher=(await fetch(hof,chef)).status;
 await A.getByRole('button',{name:'Konto löschen'}).click();await A.locator('.wahl button').first().click();await A.getByText('Das Konto von Leo ist gelöscht.').waitFor();
+ok(vorher===200&&(await fetch(hof,chef)).status===404,'Fortschritt der anderen Spiele auch gelöscht');
 ok(await A.locator('.spieler',{hasText:'Leo'}).count()===0&&await A.getByText('Tschüss').count()===0,'Spieler und Nachricht aus der Liste weg');
 await L.evaluate(t=>Konto.speichern(t),S(9999,'Leo'));await L.getByText('Der Admin hat dieses Konto').waitFor();await bild(L,'geloescht');
 await L.evaluate('window.alt=1');await L.getByRole('button',{name:'OK'}).click();await L.waitForFunction('!window.alt&&window.gestartet');ok(await lade(L)==='text:'&&!await L.evaluate(()=>Konto.angemeldet()),'laufendes Spiel wird abgemeldet und lädt nichts wieder hoch');

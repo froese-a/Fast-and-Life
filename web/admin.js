@@ -190,6 +190,17 @@
       return liste;
     }
 
+    // Pfade zum Fortschritt eines Kontos in den anderen Spielen der Games-Seite
+    function spieleVon(uid) {
+      return k.anfrage("/fortschritt/" + uid + "/spiele?mask.fieldPaths=info").then(function (d) {
+        return (d.documents || []).map(function (x) { return "fortschritt/" + uid + "/spiele/" + x.name.split("/").pop(); });
+      }, function (e) {
+        if (e.status !== 403) throw e;
+        alteRegeln = true;       // noch Regeln ohne die anderen Spiele, dann gibt es dort auch nichts
+        return [];
+      });
+    }
+
     async function lade() {
       alteRegeln = ohneSchalter = ohneLoeschen = ohneSperren = false;
       var d = await Promise.all([alle("spielstaende"), alle("auftraege"), alle("post").catch(function (e) {
@@ -207,7 +218,7 @@
         if (e.status !== 403) throw e;
         alteRegeln = ohneSperren = true;
         return [];
-      })]);
+      }), spieleVon(k.uid)]);
       nurMitKonto = (((d[3].fields || {}).nurMitKonto) || {}).booleanValue === true;
       spieler = d[0].map(function (x) {
         var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [], sperren: [] };
@@ -282,10 +293,10 @@
       return /^\d+$/.test(t) && +t >= min && +t <= max ? +t : null;
     }
 
-    // Spielstand, Nachrichten und wartende Änderungen löschen. Die Markierung in geloescht/ meldet das
+    // Spielstand, Fortschritt der anderen Spiele, Nachrichten und wartende Änderungen löschen. Die Markierung in geloescht/ meldet das
     // Konto auf allen Geräten ab und verhindert, dass ein laufendes Spiel den Stand wieder hochlädt.
-    function loescheKonto(p) {
-      var weg = ["spielstaende/" + p.uid].concat(auftragPfade(p.wartet.concat(p.sperren)), p.gesperrt ? ["gesperrt/" + p.uid] : [],
+    async function loescheKonto(p) {
+      var weg = ["spielstaende/" + p.uid].concat(await spieleVon(p.uid), auftragPfade(p.wartet.concat(p.sperren)), p.gesperrt ? ["gesperrt/" + p.uid] : [],
         post.filter(function (n) { return n.uid === p.uid; }).map(function (n) { return "post/" + n.id; }));
       return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/geloescht/" + p.uid, fields: {} } }].concat(loesche(weg)) });
     }
@@ -451,7 +462,7 @@
         p.uid === k.uid ? null : el("h3", "Konto löschen"), p.uid === k.uid ? null : el("div.reihe", "", {}, [
           knopf("Konto löschen", async function () {
             if (ohneLoeschen) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
-            if (await sicher("Konto von " + p.name + " löschen?", "Geld, Autos und Nachrichten sind sofort weg, und das Konto wird abgemeldet. Das lässt sich nicht rückgängig machen.", "Konto löschen")) tu(function () { return loescheKonto(p); }, "Das Konto von " + p.name + " ist gelöscht.");
+            if (await sicher("Konto von " + p.name + " löschen?", "Geld, Autos und Nachrichten sind sofort weg, auch der Fortschritt in den anderen Spielen, und das Konto wird abgemeldet. Das lässt sich nicht rückgängig machen.", "Konto löschen")) tu(function () { return loescheKonto(p); }, "Das Konto von " + p.name + " ist gelöscht.");
           }, ".rot")])]));
       if (antworten) { text.scrollIntoView({ block: "center" }); text.focus(); }
     }
@@ -479,6 +490,7 @@
           if (da) await k.anfrage("/einstellungen/spiel").catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/geloescht/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/gesperrt/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
+          if (da) await k.anfrage("/fortschritt/" + k.uid + "/spiele?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
           if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }

@@ -813,6 +813,8 @@ const MODELS := {
 
 ## Seltenheit: Name und Farbe
 const RARITY_NAMES := ["Gewöhnlich", "Ungewöhnlich", "Selten", "Episch", "Legendär"]
+## Neuer Lack nach Seltenheit: gewöhnliche Autos am günstigsten, legendäre am teuersten
+const PAINT_PRICES := [1600, 2500, 4500, 9000, 18000]
 const RARITY_COLORS := [Color(0.75, 0.75, 0.78), Color(0.35, 0.85, 0.35), Color(0.3, 0.6, 1.0), Color(0.7, 0.35, 1.0), Color(1.0, 0.72, 0.15)]
 
 ## Reihenfolge im Autohändler
@@ -868,6 +870,10 @@ static func random_parked(rng: RandomNumberGenerator) -> String:
 
 static func rarity_name(id: String) -> String:
 	return RARITY_NAMES[get_model(id).rarity]
+
+
+static func paint_price(id: String) -> int:
+	return PAINT_PRICES[get_model(id).rarity]
 
 
 static func rarity_color(id: String) -> Color:

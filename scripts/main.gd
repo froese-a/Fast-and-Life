@@ -781,10 +781,11 @@ var _disguised_stolen: Array = []     # geklaute Autos mit Tarnlack (auch späte
 var _respraying := false
 
 
-## Nur bei Polizeijagd, mit dem eigenen oder einem geklauten Auto
+## Nur bei Polizeijagd, mit dem eigenen oder einem geklauten Auto und genug Geld
 func can_respray() -> bool:
 	return crime.wanted > 0 and not on_foot and riding == null \
-		and not _respraying and absf(car.speed_kmh) < RESPRAY_KMH
+		and not _respraying and absf(car.speed_kmh) < RESPRAY_KMH \
+		and save.money >= CarData.paint_price(car.model_id)
 
 
 ## Einfahren: Farbwolke, anderer Lack, die Polizei erkennt das Auto nicht mehr
@@ -800,6 +801,13 @@ func _respray() -> void:
 	# Inzwischen erwischt oder Auto weg?
 	if not is_instance_valid(c) or c != car or crime.wanted == 0:
 		return
+	var price := CarData.paint_price(c.model_id)
+	if save.money < price:
+		return
+	save.money -= price
+	save.save_game()
+	hud.set_money(save.money)
+	hud.show_toast("Umlackiert  -%s" % SaveGame.fmt_money(price), 3.5, Color(0.5, 1, 0.55))
 	c.set_disguise(col)
 	crime.set_wanted(0)
 	if c == crime.stolen_car:
@@ -1078,9 +1086,12 @@ func _building_subtitle(b: Dictionary) -> String:
 	if b.kind == "paint":
 		if on_foot:
 			return "Nur mit einem Auto"
+		var price := CarData.paint_price(car.model_id)
+		if save.money < price:
+			return "Zu wenig Geld: Lackieren kostet für dieses Auto %s" % SaveGame.fmt_money(price)
 		if crime.wanted > 0 and absf(car.speed_kmh) >= RESPRAY_KMH:
 			return "Fahr langsamer an der Säule vorbei"
-		return "Bei Polizeijagd dicht an die Säule fahren: neuer Lack, die Polizei verliert dich"
+		return "Bei Polizeijagd dicht an die Säule: neuer Lack für %s, Polizei verliert dich" % SaveGame.fmt_money(price)
 	if crime.wanted > 0 and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:
 		return "Geschlossen, solange die Polizei dich sucht"
 	if crime.stolen_car != null and b.kind in ["dealer", "garage", "home", "bank", "casino", "clothes"]:

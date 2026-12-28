@@ -8,7 +8,6 @@ signal closed
 
 const COLORS := [Color(0.85, 0.06, 0.08), Color(0.95, 0.75, 0.15), Color(0.15, 0.35, 0.75), Color(0.1, 0.65, 0.3),
 	Color(0.95, 0.95, 0.95), Color(0.08, 0.08, 0.1), Color(1.0, 0.3, 0.75), Color(0.95, 0.45, 0.1), Color(0.55, 0.2, 0.85)]
-const PAINT_PRICE := 1600
 const TUV_LIMIT := Tuning.TUV_LIMIT
 
 var save: SaveGame
@@ -136,11 +135,12 @@ func refresh() -> void:
 			b.pressed.connect(func(): _buy(key, price))
 		row.add_child(b)
 		_parts.add_child(row)
-	# Lack
+	# Lack: je seltener das Auto, desto teurer
+	var paint_price := CarData.paint_price(car_id)
 	var paint_row := HBoxContainer.new()
 	paint_row.add_theme_constant_override("separation", 6)
 	var pl := Label.new()
-	pl.text = "Lack (%s)" % SaveGame.fmt_money(PAINT_PRICE)
+	pl.text = "Lack (%s)" % SaveGame.fmt_money(paint_price)
 	pl.add_theme_font_size_override("font_size", 17)
 	pl.custom_minimum_size = Vector2(130, 0)
 	paint_row.add_child(pl)
@@ -155,7 +155,7 @@ func refresh() -> void:
 		cb.add_theme_stylebox_override("normal", sb)
 		cb.add_theme_stylebox_override("hover", sb)
 		cb.add_theme_stylebox_override("pressed", sb)
-		cb.disabled = save.money < PAINT_PRICE
+		cb.disabled = save.money < paint_price
 		cb.pressed.connect(func(): _paint(col))
 		paint_row.add_child(cb)
 	_parts.add_child(paint_row)
@@ -359,10 +359,10 @@ func _buy(key: String, price: int) -> void:
 
 
 func _paint(col: Color, free := false) -> void:
-	if save.money < PAINT_PRICE and not free:
+	var price := 0 if free else CarData.paint_price(car_id)
+	if save.money < price:
 		return
-	if not free:
-		save.money -= PAINT_PRICE
+	save.money -= price
 	save.tune(car_id)["color"] = col
 	save.save_game()
 	changed.emit()

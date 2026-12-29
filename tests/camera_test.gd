@@ -11,6 +11,8 @@ var hidden := 0         ## Bilder, in denen ein Hügel das Auto verdeckt
 var view := Vector3.ZERO
 const SPOT_FRAMES := 24
 var swipe_from := 0
+var steps: Array[float] = []    ## Drehung pro Bild beim Wischen (Grad)
+var last_view := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -27,7 +29,8 @@ func _touch(i: int, p: Vector2, on: bool) -> void:
 	root.push_input(e, true)
 
 
-func _drag(i: int, p: Vector2, rel: Vector2) -> void:
+## relative ist wie im Browser unbrauchbar, wenn sich mehrere Finger bewegen: absichtlich falsch
+func _drag(i: int, p: Vector2, rel := Vector2(300, -200)) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = i
 	e.position = p
@@ -164,25 +167,35 @@ func _wall_and_swipe(f: int) -> bool:
 		90:
 			_check(Input.is_action_pressed("gas"), "Gas mit dem Finger geht nicht")
 			_touch(1, Vector2(640, 300), true)
-			for i in 10:
-				_drag(1, Vector2(640 - i * 15, 300), Vector2(-15, 0))
 		200:
 			print("Fahren mit %.0f km/h, Finger liegt noch: Drehung %.2f" % [main.car.speed_kmh, cam.look_yaw])
 			_check(main.car.speed_kmh > 10.0, "Auto fährt beim Wischen nicht")
 			_check(absf(cam.look_yaw - 1.2) < 0.05, "Kamera bleibt beim Halten nicht gedreht (%.2f)" % cam.look_yaw)
 			_check(Input.is_action_pressed("gas"), "Wischen lässt das Gas los")
+			var mean: float = steps.reduce(func(x, y): return x + y) / steps.size()
+			print("Beim Wischen pro Bild %.1f° (%.1f bis %.1f)" % [mean, steps.min(), steps.max()])
+			_check(steps.min() > mean * 0.5 and steps.max() < mean * 1.5, "Kamera ruckelt beim Wischen")
+			# Sprung: in der Luft weiter wischen
+			main.car.global_position.y += 8.0
+			main.car.linear_velocity += Vector3.UP * 4.0
+		240:
+			var turned := rad_to_deg(_view().angle_to(Car.heading_of(main.car)))
+			print("Im Sprung (%.1f m hoch): Kamera %.0f° gedreht" % [main.car.global_position.y, turned])
+			_check(main.car.global_position.y > 2.5, "Auto ist nicht in der Luft")
+			_check(turned > 95.0, "Kamera dreht sich im Sprung nicht (%.0f°)" % turned)
 			# Loslassen über der Pause-Taste: darf nicht verloren gehen
 			var on_button: Vector2 = main.hud._pause_btn.get_global_rect().get_center()
-			_drag(1, on_button, Vector2.ZERO)
+			_drag(1, on_button)
 			_touch(1, on_button, false)
-		201:
+		241:
 			_check(not cam._dragging, "Loslassen über einem Knopf ging verloren")
+			cam.look_yaw = 1.0
 		420:
 			_check(absf(cam.look_yaw) < 0.1, "Kamera gleitet nicht zurück (%.2f)" % cam.look_yaw)
 			cam.cockpit = true
 			_touch(5, Vector2(640, 300), true)
-			_drag(5, Vector2(600, 300), Vector2(-50, 0))
-		422:
+			_drag(5, Vector2(600, 300))
+		434:
 			var off := rad_to_deg(_view().angle_to(main.car.global_basis.z))
 			print("Ich-Perspektive: Blick um %.0f° gedreht" % off)
 			_check(off > 15.0, "Wischen geht in der Ich-Perspektive nicht")
@@ -190,13 +203,13 @@ func _wall_and_swipe(f: int) -> bool:
 			_touch(0, Vector2(900, 300), false)
 			cam.cockpit = false
 			cam.snap_behind()
-		425:
+		436:
 			main._exit_car()
 		440:
 			# Laufen mit dem Joystick, mit der anderen Hand wischen: die Figur dreht sich mit
 			var js: Control = main.hud.joystick
 			_touch(0, js.global_position + js.size * 0.5, true)
-			_drag(0, js.global_position + js.size * 0.5 + Vector2(0, -80), Vector2(0, -80))
+			_drag(0, js.global_position + js.size * 0.5 + Vector2(0, -80))
 			view = main.walker.global_basis.z
 		470:
 			_check(main.walker.speed_kmh > 5.0, "Figur läuft nicht (%.1f km/h)" % main.walker.speed_kmh)
@@ -213,13 +226,23 @@ func _wall_and_swipe(f: int) -> bool:
 			# Im Stehen dreht sich nur die Kamera
 			view = main.walker.global_basis.z
 			_touch(1, Vector2(700, 300), true)
-			_drag(1, Vector2(600, 300), Vector2(-100, 0))
+			_drag(1, Vector2(600, 300))
 		630:
 			var turned := rad_to_deg(view.angle_to(main.walker.global_basis.z))
 			_check(turned < 1.0, "Figur dreht sich im Stehen (%.0f°)" % turned)
 			_check(absf(cam.look_yaw) > 0.7, "Kamera dreht sich im Stehen nicht")
 			print("FEHLER: ", "keine" if fails.is_empty() else ", ".join(fails))
 			quit(1 if fails.size() > 0 else 0)
+	var gas_at: Vector2 = main.hud._touch_buttons["gas"].global_position + Vector2(50, 100)
+	if f > 90 and f <= 120:
+		# Beide Finger bewegen sich, der Daumen zittert auf dem Gas
+		_drag(0, gas_at + Vector2(f % 3, f % 2))
+		_drag(1, Vector2(640 - (f - 90) * 5, 300))
+	if f > 100 and f <= 120:
+		steps.append(rad_to_deg(last_view.angle_to(_view())))
+	if f > 200 and f <= 215:
+		_drag(1, Vector2(490 - (f - 200) * 6, 300))
+	last_view = _view()
 	if f > 470 and f <= 490:
-		_drag(1, Vector2(700 - (f - 470) * 10, 300), Vector2(-10, 0))
+		_drag(1, Vector2(700 - (f - 470) * 10, 300))
 	return false

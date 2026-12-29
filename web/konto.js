@@ -199,7 +199,7 @@
 
   var takte = 0;
   setInterval(function () {
-    if (imSpiel && modus !== "konto" && ++takte % 10 === 0) pruefePflicht();
+    if (imSpiel && modus !== "konto" && ++takte % 10 === 0) { still(pruefeSperre()); pruefePflicht(); }
     if (haeltAn) { still(pruefeSperre()); return; }
     if (imSpiel) still(holeAuftraege().then(function () { return hochladen(); }));
   }, cfg && cfg.testTakt || HOCHLADEN_ALLE);
@@ -323,10 +323,13 @@
   var haeltAn = false;             // der Start wartet, bis die Sperre weg ist
 
   // Steht das Konto in gesperrt/<Nutzer-ID>? Ohne Netz gilt, was zuletzt bekannt war.
-  // Abgemeldet zählt das Konto, das in diesem Browser zuletzt gesperrt war. Den Eintrag fl_gesperrt
-  // teilt sich das Spiel mit der Games-Seite (konto/konto.js im Repository Games).
+  // Abgemeldet, und wenn Firebase nicht rechtzeitig lädt, zählt das Konto, das in diesem Browser zuletzt
+  // gesperrt oder angemeldet war. Die Einträge fl_gesperrt und games_zuletzt teilt sich das Spiel mit der
+  // Games-Seite (konto/konto.js im Repository Games).
   async function istGesperrt() {
-    var uid = nutzer ? nutzer.uid : lies("fl_gesperrt");
+    var uid = nutzer ? nutzer.uid
+      : auth ? lies("fl_gesperrt") || lies("games_zuletzt") : lies("games_zuletzt") || lies("fl_gesperrt");
+    if (nutzer) schreib("games_zuletzt", uid);
     if (!uid) return false;
     try {
       await anfrage("/gesperrt/" + uid);

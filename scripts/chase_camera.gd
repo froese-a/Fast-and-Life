@@ -14,13 +14,16 @@ var _loop_blend := 0.0
 ## Kamera per Wischen drehen (Touch) oder mit gedrückter Maus ziehen
 var hud: Hud
 var room := AABB()           ## In Innenräumen: Kamera bleibt im Raum
-var look_yaw := 0.0          # zusätzliche Drehung um das Auto (rad)
-var look_pitch := 0.0        # zusätzliche Höhe (rad)
+var look_yaw := 0.0          # gewünschte zusätzliche Drehung um das Auto (rad)
+var look_pitch := 0.0        # gewünschte zusätzliche Höhe (rad)
+var _yaw := 0.0              # gezeigte Drehung und Höhe: folgen den gewünschten weich
+var _pitch := 0.0
 var _dragging := false       # ein Finger dreht gerade die Kamera
 var _drag_index := 0         # welcher (Nummern können je nach Browser beliebig sein)
+var _drag_at := Vector2.ZERO # wo er zuletzt war
 var _mouse_drag := false
 var _since_drag := 99.0      # Sekunden seit dem letzten Wischen
-var _pos := Vector3.ZERO     # wo die Kamera ohne Hindernisse wäre
+var _pos := Vector3.ZERO     # wo die Kamera ohne Wischen und Hindernisse wäre
 var _raise := 0.0            # so viel höher (m), damit kein Hügel im Weg ist
 var _pull := 1.0             # Anteil des Abstands, der bis zur nächsten Wand frei ist
 const GROUND_GAP := 0.7      ## Mindesthöhe über dem Gelände
@@ -28,6 +31,7 @@ const WATER_GAP := 1.1
 const WALL_GAP := 0.4        ## Abstand zu Wänden
 const PITCH_MIN := -0.15
 const PITCH_MIN_COCKPIT := -0.6
+const LOOK_SMOOTH := 16.0    ## so schnell folgt das Bild dem Finger (höher = direkter)
 const TURN_MAX := 4.0        ## höchstens so schnell schwenkt die Kamera hinter das Ziel (rad/s)
 const RETURN_DELAY_MOVING := 1.2
 const RETURN_DELAY_STANDING := 3.0
@@ -46,7 +50,10 @@ func _input(event: InputEvent) -> void:
 		if not event.pressed:
 			_dragging = false
 	elif event is InputEventScreenDrag and _dragging and event.index == _drag_index:
-		_rotate_by(event.relative)
+		# Nicht event.relative: Im Browser verwechselt Godot dabei die Finger, sobald sich mehrere
+		# gleichzeitig bewegen (Daumen auf dem Gas), und das Bild springt hin und her
+		_rotate_by(event.position - _drag_at)
+		_drag_at = event.position
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_mouse_drag = false
@@ -54,9 +61,11 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		if event.pressed and not _dragging and (hud == null or not hud.is_on_touch_control(event.position)):
+		# Ein neuer Finger übernimmt, auch wenn das Loslassen des alten nie ankam
+		if event.pressed and (hud == null or not hud.is_on_touch_control(event.position)):
 			_dragging = true
 			_drag_index = event.index
+			_drag_at = event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		# Auf Touch-Geräten erzeugt der erste Finger auch Mausereignisse: die hier ignorieren
 		_mouse_drag = not (hud and hud.touch_active())
@@ -81,12 +90,17 @@ func _rotate_by(rel: Vector2) -> void:
 ## Grundrichtung mitdrehen, damit die Ansicht stehen bleibt
 func hold_view(turn: float) -> void:
 	_dir = _dir.rotated(Vector3.UP, turn)
+	_yaw -= turn
+	if target:
+		_pos = target.global_position + (_pos - target.global_position).rotated(Vector3.UP, turn)
 
 
 ## Sofort gerade hinter das Ziel, auch wenn vorher gewischt wurde
 func snap_behind() -> void:
 	look_yaw = 0.0
 	look_pitch = 0.0
+	_yaw = 0.0
+	_pitch = 0.0
 	_since_drag = 99.0
 	snap()
 
@@ -127,13 +141,16 @@ func _physics_process(delta: float) -> void:
 			var k := 1.0 - exp(-delta * 2.5)
 			look_yaw = lerp_angle(look_yaw, 0.0, k)
 			look_pitch = lerpf(look_pitch, 0.0, k)
+	var follow := 1.0 - exp(-delta * LOOK_SMOOTH)
+	_yaw = lerp_angle(_yaw, look_yaw, follow)
+	_pitch = lerpf(_pitch, look_pitch, follow)
 	# Mit Nitro weitet sich der Blick: das Tempo ist zu spüren
 	var nitro := 12.0 if target is Car and target.nitro_left > 0.0 else 0.0
 	fov = lerpf(fov, 70.0 + clampf(kmh / 220.0, 0.0, 1.0) * 14.0 + nitro, 1.0 - exp(-delta * 3.0))
 
 	if cockpit:
 		near = 0.25 if target is Ride else 0.1
-		var look := Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, -look_pitch)
+		var look := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch)
 		global_transform = target.cockpit_xf() * Transform3D(look, Vector3.ZERO)
 		return
 
@@ -153,10 +170,10 @@ func _physics_process(delta: float) -> void:
 		want = vel.normalized() if vel.dot(_dir) > 0.0 else _dir
 	var turn := _dir.signed_angle_to(want, Vector3.UP) * (1.0 - exp(-delta * 4.0))
 	_dir = _flat(_dir.rotated(Vector3.UP, clampf(turn, -TURN_MAX * delta, TURN_MAX * delta)))
-	var view_dir := _dir.rotated(Vector3.UP, look_yaw)
+	var view_dir := _dir.rotated(Vector3.UP, _yaw)
 	var dist := (distance + _extra()) * GameSettings.cam_dist
 	var lift := height + GameSettings.cam_angle * 6.0 * GameSettings.cam_dist
-	var desired := target.global_position - view_dir * dist * cos(look_pitch) + Vector3.UP * (lift + sin(look_pitch) * dist)
+	var desired := target.global_position - _dir * dist + Vector3.UP * lift
 	if flying:
 		# Beim Steigen etwas tiefer, beim Sinken höher, und bei hohem Tempo nicht zurückfallen
 		var v3: Vector3 = target.linear_velocity
@@ -164,8 +181,11 @@ func _physics_process(delta: float) -> void:
 		_pos += v3 * delta * 0.94
 	elif target is Car and target.in_flip():
 		_pos += target.linear_velocity * delta * 0.8      # nah dran bleiben: der Salto ist zu sehen
-	_pos = _pos.lerp(desired, 1.0 - exp(-delta * (14.0 if dragging else 8.0)))
-	global_position = _clear(_pos, delta)
+	_pos = _pos.lerp(desired, 1.0 - exp(-delta * 8.0))
+	# Erst danach um das Auto drehen: So folgt die Kamera dem Finger ohne Umweg, auch bei Tempo und im Sprung
+	var off := (_pos - target.global_position).rotated(Vector3.UP, _yaw)
+	off = Vector3(off.x * cos(_pitch), off.y + sin(_pitch) * dist, off.z * cos(_pitch))
+	global_position = _clear(target.global_position + off, delta)
 	if room.size != Vector3.ZERO:
 		var inner := room.grow(-0.35)
 		global_position = global_position.clamp(inner.position, inner.end)
@@ -184,8 +204,9 @@ func _nose_is_off(fwd: Vector3, vel: Vector3) -> bool:
 func _follow_loop(in_loop: bool) -> void:
 	if in_loop:
 		var b := target.global_basis.orthonormalized()
-		var at := target.global_position - b.z * (distance + _extra()) + b.y * (height + 0.6)
-		_loop_view = Transform3D(Basis.looking_at(target.global_position + b.y * 1.1 + b.z * 2.0 - at, b.y), at)
+		var ahead := b.z.rotated(b.y, _yaw)
+		var at := target.global_position - ahead * (distance + _extra()) + b.y * (height + 0.6)
+		_loop_view = Transform3D(Basis.looking_at(target.global_position + b.y * 1.1 + ahead * 2.0 - at, b.y), at)
 	else:
 		_loop_view.origin += target.linear_velocity * get_physics_process_delta_time()
 	global_transform = global_transform.orthonormalized().interpolate_with(_loop_view, smoothstep(0.0, 1.0, _loop_blend))

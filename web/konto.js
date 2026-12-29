@@ -89,10 +89,10 @@
 
   // Anfrage an Firestore. Wirft bei Fehlern, mit .status
   async function anfrage(pfad, inhalt) {
-    var t = await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
+    var kopf = { "Content-Type": "application/json" };
+    if (nutzer) kopf.Authorization = "Bearer " + await mitFrist(nutzer.getIdToken(), NETZ_WARTEN);
     var r = await mitFrist(fetch(server() + dokumente() + pfad, {
-      method: inhalt ? "POST" : "GET", cache: "no-store",
-      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      method: inhalt ? "POST" : "GET", cache: "no-store", headers: kopf,
       body: inhalt ? JSON.stringify(inhalt) : undefined
     }), NETZ_WARTEN);
     if (!r.ok) {
@@ -323,15 +323,22 @@
   var haeltAn = false;             // der Start wartet, bis die Sperre weg ist
 
   // Steht das Konto in gesperrt/<Nutzer-ID>? Ohne Netz gilt, was zuletzt bekannt war.
+  // Abgemeldet zählt das Konto, das in diesem Browser zuletzt gesperrt war. Den Eintrag fl_gesperrt
+  // teilt sich das Spiel mit der Games-Seite (konto/konto.js im Repository Games).
   async function istGesperrt() {
+    var uid = nutzer ? nutzer.uid : lies("fl_gesperrt");
+    if (!uid) return false;
     try {
-      await anfrage("/gesperrt/" + nutzer.uid);
-      schreib("fl_gesperrt", nutzer.uid);
+      await anfrage("/gesperrt/" + uid);
+      schreib("fl_gesperrt", uid);
       return true;
     } catch (e) {
-      if (e.status === 404 || e.status === 403) { weg("fl_gesperrt"); return false; }   // nicht gesperrt oder alte Regeln
+      if (e.status === 404 || e.status === 403) {        // nicht gesperrt oder alte Regeln
+        if (lies("fl_gesperrt") === uid) weg("fl_gesperrt");
+        return false;
+      }
       console.warn("Konto:", e.message);
-      return lies("fl_gesperrt") === nutzer.uid;
+      return lies("fl_gesperrt") === uid;
     }
   }
 
@@ -339,7 +346,7 @@
   // endet nicht). Absichtlich ohne Hinweis: Der Spieler soll den Grund nicht erkennen.
   // Ist die Sperre wieder weg, geht es von allein weiter.
   async function pruefeSperre() {
-    if (modus !== "konto") return;
+    if (!cfg) return;
     if (!await istGesperrt()) {
       if (haeltAn) location.reload();
       return;

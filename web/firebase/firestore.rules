@@ -1,44 +1,96 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Der Admin. Die Nutzer-ID steht nur in der Firebase-Konsole, nicht hier:
-    // Startseite mit ?admin öffnen, dort lassen sich die fertigen Regeln kopieren.
+    // Der Organisator. Die Nutzer-ID steht nur in der Firebase-Konsole, nicht hier: Im Admin-Bereich
+    // von Games oder auf der Startseite mit ?admin lassen sich die fertigen Regeln kopieren.
+    // Niemand kann ihm die Rechte nehmen, weil sie nur hier stehen und nicht in der Datenbank.
+    function organisatorId() {
+      return 'ADMIN_NUTZER_ID';
+    }
+    function organisator() {
+      return request.auth != null && request.auth.uid == organisatorId();
+    }
+    function gesperrt(uid) {
+      return exists(/databases/$(database)/documents/gesperrt/$(uid));
+    }
+    function ernannt(uid) {
+      return exists(/databases/$(database)/documents/admins/$(uid));
+    }
+    // Der Organisator und alle, die er zum Admin gemacht hat. Ein gesperrter Admin hat keine Rechte.
     function admin() {
-      return request.auth != null && request.auth.uid == 'ADMIN_NUTZER_ID';
+      return organisator() || (request.auth != null && ernannt(request.auth.uid) && !gesperrt(request.auth.uid));
+    }
+    // Wen darf man sperren? Der Organisator alle außer sich, Admins nur Spieler: weder ihn noch andere Admins.
+    function darfSperren(uid) {
+      return organisator() ? uid != organisatorId() : (admin() && uid != organisatorId() && !ernannt(uid));
+    }
+    // Zum Admin machen und wieder entfernen kann nur der Organisator
+    match /admins/{uid} {
+      allow read: if admin();
+      allow create, update, delete: if organisator();
+    }
+    // Namen aller Konten für die Spielerliste, jeder schreibt nur seinen eigenen.
+    // Ein Benutzername muss der sein, mit dem man sich anmeldet. Bei Google steht dort der Vorname.
+    function mitBenutzername() {
+      return request.auth.token.email.matches('.*@[a-z0-9-]+[.]firebaseapp[.]com');
+    }
+    match /konten/{uid} {
+      allow read: if admin();
+      allow delete: if organisator();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/geloescht/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'art', 'zeit'])
+        && request.resource.data.zeit == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && ((request.resource.data.art == 'name' && mitBenutzername()
+            && request.auth.token.email.split('@')[0] == request.resource.data.name.lower())
+          || (request.resource.data.art == 'google' && !mitBenutzername()));
     }
     // Spielstand: jeder nur seinen eigenen, der Admin darf alle lesen
     match /spielstaende/{uid} {
       allow read: if admin() || (request.auth != null && request.auth.uid == uid);
-      allow delete: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow delete: if organisator() || (request.auth != null && request.auth.uid == uid);
       allow create, update: if request.auth != null && request.auth.uid == uid
         && !exists(/databases/$(database)/documents/geloescht/$(uid))
+        && !gesperrt(uid)
         && request.resource.data.text is string
         && request.resource.data.text.size() < 500000;
     }
     // Fortschritt der anderen Spiele auf der Games-Seite: jeder nur seinen eigenen, der Admin darf alle lesen
     match /fortschritt/{uid}/spiele/{spiel} {
-      allow read, delete: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow delete: if organisator() || (request.auth != null && request.auth.uid == uid);
       allow create, update: if request.auth != null && request.auth.uid == uid
         && !exists(/databases/$(database)/documents/geloescht/$(uid))
+        && !gesperrt(uid)
         && spiel.matches('[a-z0-9-]{1,40}')
         && request.resource.data.text is string
         && request.resource.data.text.size() < 500000;
     }
-    // Vom Admin gelöschte Konten: Das Spiel meldet sie ab und kann nichts mehr speichern
+    // Dasselbe über alle Konten hinweg, für die Spielerliste auf der Games-Seite
+    match /{pfad=**}/spiele/{spiel} {
+      allow read: if admin();
+    }
+    // Vom Organisator gelöschte Konten: Das Spiel meldet sie ab und kann nichts mehr speichern
     match /geloescht/{uid} {
       allow get: if admin() || (request.auth != null && request.auth.uid == uid);
-      allow create, update: if admin() && uid != request.auth.uid;
+      allow create, update: if organisator() && uid != request.auth.uid;
     }
-    // Vom Admin gesperrte Konten: Das Spiel startet für sie nicht, bis der Eintrag wieder weg ist
+    // Vom Admin gesperrte Konten: Games und alle Spiele laden für sie nicht fertig und speichern nichts, bis
+    // der Eintrag wieder weg ist. Abfragen darf jeder, der die Nutzer-ID kennt: So gilt es im selben Browser
+    // auch nach dem Abmelden.
     match /gesperrt/{uid} {
-      allow get: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow get: if true;
       allow list: if admin();
-      allow create, update, delete: if admin() && uid != request.auth.uid;
+      allow create, update, delete: if darfSperren(uid);
     }
     // Änderungen vom Admin. Das Spiel des Spielers führt sie aus und löscht sie dann.
     match /auftraege/{id} {
       allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if admin()
+        && (organisator() || request.resource.data.uid != organisatorId())
         && request.resource.data.uid is string
         && request.resource.data.text is string
         && request.resource.data.text.size() < 2000;
@@ -63,9 +115,9 @@ service cloud.firestore {
       allow get: if true;
       allow create, update: if admin();
     }
-    // Daran erkennt die Webseite, ob sie den Admin-Knopf zeigen soll
+    // Daran erkennt die Webseite die Rolle: admin/zugang dürfen alle Admins lesen, admin/organisator nur er
     match /admin/{id} {
-      allow get: if admin();
+      allow get: if organisator() || (id == 'zugang' && admin());
     }
   }
 }

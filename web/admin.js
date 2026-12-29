@@ -1,8 +1,9 @@
 // Admin-Bereich: Liste aller Spieler mit Konto und Änderungen an ihren Spielständen.
 // Wird von konto.js erst geladen, wenn der Admin auf seinen Knopf tippt.
 //
-// Wer Admin ist, steht nur in den Firestore-Regeln. Ohne diese Rechte liefert Firebase nichts,
-// auch wenn jemand dieses Skript von Hand startet.
+// Der Organisator steht nur in den Firestore-Regeln, weitere Admins ernennt er auf der Games-Seite
+// (admin.html im Repository Games). Ohne diese Rechte liefert Firebase nichts, auch wenn jemand dieses
+// Skript von Hand startet.
 // Jede Änderung ist ein Auftrag (auftraege/<id>), den das Spiel des Spielers ausführt:
 // SaveGame.apply_admin in scripts/save_game.gd. fuehreAus() unten rechnet dasselbe für die Anzeige.
 (function () {
@@ -142,7 +143,7 @@
 
   window.AdminBereich = function (k) {
     var w = k.fenster("<div></div>", "Admin-Bereich"), inhalt = w.querySelector(".fenster > div"), auto = { autos: {}, kaufbar: [], statistik: [] };
-    var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, ohneSperren = false, nurMitKonto = false, offen = null, suche = "";
+    var spieler = [], post = [], alteRegeln = false, ohneSchalter = false, ohneLoeschen = false, ohneSperren = false, nurMitKonto = false, organisator = false, ohneAdmins = false, offen = null, suche = "";
     var stil = document.createElement("style");
     stil.textContent = STIL;
     w.appendChild(stil);
@@ -202,7 +203,7 @@
     }
 
     async function lade() {
-      alteRegeln = ohneSchalter = ohneLoeschen = ohneSperren = false;
+      alteRegeln = ohneSchalter = ohneLoeschen = ohneSperren = ohneAdmins = false;
       var d = await Promise.all([alle("spielstaende"), alle("auftraege"), alle("post").catch(function (e) {
         if (e.status !== 403) throw e;
         alteRegeln = true;       // in der Konsole stehen noch Regeln ohne Nachrichten
@@ -218,7 +219,15 @@
         if (e.status !== 403) throw e;
         alteRegeln = ohneSperren = true;
         return [];
-      }), spieleVon(k.uid)]);
+      }), spieleVon(k.uid), alle("admins").catch(function (e) {
+        if (e.status !== 403) throw e;
+        alteRegeln = ohneAdmins = true;
+        return [];
+      }), k.anfrage("/admin/organisator").then(function () { return true; }, function (e) {
+        if (e.status !== 403 && e.status !== 404) throw e;
+        return e.status === 404;     // darf lesen, nur steht dort nichts
+      })]);
+      organisator = d[8];
       nurMitKonto = (((d[3].fields || {}).nurMitKonto) || {}).booleanValue === true;
       spieler = d[0].map(function (x) {
         var f = x.fields || {}, p = { uid: x.name.split("/").pop(), google: (f.name || {}).stringValue || "", zeit: new Date(x.updateTime), wartet: [], sperren: [] };
@@ -234,6 +243,10 @@
       d[5].forEach(function (x) {
         var p = spieler.find(function (s) { return s.uid === x.name.split("/").pop(); });
         if (p) p.gesperrt = true;
+      });
+      d[7].forEach(function (x) {
+        var p = spieler.find(function (s) { return s.uid === x.name.split("/").pop(); });
+        if (p) p.rolle = ((x.fields || {}).organisator || {}).booleanValue ? "Organisator" : "Admin";
       });
       spieler.forEach(function (p) {
         p.wartet.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
@@ -278,7 +291,7 @@
       } catch (e) {
         console.warn("Admin:", e.message);
         inhalt.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
-        melde(e.text || "Das hat nicht geklappt. Prüf die Verbindung und versuch es noch mal.", true);
+        melde(e.text || (e.status === 403 && !organisator ? "Das darf nur der Organisator." : "") || "Das hat nicht geklappt. Prüf die Verbindung und versuch es noch mal.", true);
       }
     }
     function aendere(p, auftraege, fertig) {
@@ -297,6 +310,7 @@
     // Konto auf allen Geräten ab und verhindert, dass ein laufendes Spiel den Stand wieder hochlädt.
     async function loescheKonto(p) {
       var weg = ["spielstaende/" + p.uid].concat(await spieleVon(p.uid), auftragPfade(p.wartet.concat(p.sperren)), p.gesperrt ? ["gesperrt/" + p.uid] : [],
+        ohneAdmins ? [] : ["admins/" + p.uid, "konten/" + p.uid],
         post.filter(function (n) { return n.uid === p.uid; }).map(function (n) { return "post/" + n.id; }));
       return k.anfrage(":commit", { writes: [{ update: { name: k.dokumente + "/geloescht/" + p.uid, fields: {} } }].concat(loesche(weg)) });
     }
@@ -332,6 +346,7 @@
         spieler.filter(function (p) { return (p.name + " " + p.google).toLowerCase().indexOf(s) >= 0; }).forEach(function (p) {
           liste.appendChild(el("button.spieler", "", { type: "button", onclick: function () { offen = p.uid; zeigeSpieler(p.uid); } }, [bild(p.stand),
             el("span", p.name + (p.uid === k.uid ? " (du)" : ""), {}, [
+              p.rolle ? el("small.wartet", p.rolle) : null,
               el("small", p.kaputt ? "Spielstand nicht lesbar" : zahl(p.stand.geld) + " $  ·  " + plural(p.stand.autos.length, "Auto", "Autos") + (p.stand.statistik.since ? "  ·  Spielzeit: " + statText(p.stand.statistik.time, "zeit") : "")),
               p.stand.statistik.since ? el("small", "Heute gespielt: " + statText(heute(p.stand.statistik), "zeit")) : null,
               el("small", "Zuletzt gespielt: " + p.zeit.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })),
@@ -345,10 +360,15 @@
       var geld = el("input", "", { inputMode: "numeric", placeholder: "Betrag in $" }), text = el("input", "", { maxLength: 200, placeholder: "Nachricht" });
       geld.setAttribute("aria-label", "Geld für alle");
       text.setAttribute("aria-label", "Nachricht an alle");
-      function anAlle(a) { return function () { return auftrag(spieler.map(function (p) { return [p.uid, a]; })); }; }
+      // Am Konto des Organisators können andere Admins nichts ändern
+      var empfaenger = spieler.filter(function (p) { return organisator || p.rolle !== "Organisator"; });
+      function anAlle(a) { return function () { return auftrag(empfaenger.map(function (p) { return [p.uid, a]; })); }; }
+      var verwalten = el("p", "Admins ernennen und Spieler für die ganze Website sperren: ");
+      verwalten.appendChild(el("a", "Admin-Bereich von Games", { href: "../Games/admin.html" }));
       zeige([kopf("Spieler (" + spieler.length + ")"),
         el("p", "Hier stehen alle, die ein Konto haben. Wer ohne Konto spielt, hat seinen Spielstand nur auf dem eigenen Gerät."),
-        alteRegeln ? el("div.reihe", "", {}, [el("p.wartet", "Der Admin-Bereich kann etwas Neues. Dafür fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
+        organisator ? verwalten : null,
+        alteRegeln && organisator ? el("div.reihe", "", {}, [el("p.wartet", "Der Admin-Bereich kann etwas Neues. Dafür fehlen noch neue Regeln in Firebase."), knopf("Regeln erneuern", function () { zeigeEinrichten().catch(function (e) { console.warn("Admin:", e.message); melde("Die Regeln lassen sich gerade nicht laden. Prüf die Verbindung.", true); }); }, ".haupt")]) : null,
         post.length ? el("h3", "Nachrichten an dich (" + post.length + ")") : null].concat(zeigePost(post, true), [
         post.length ? el("h3", "Alle Spieler") : null,
         feld, liste, ohneSchalter ? null : el("h3", "Spielen ohne Konto"), ohneSchalter ? null : el("div.zeile", "", {}, [
@@ -363,7 +383,7 @@
         el("div.reihe", "", {}, [geld, knopf("Geld schenken", async function () {
           var n = liesZahl(geld, 1, MAX_GELD);
           if (n === null) return melde("Gib einen Betrag ohne Komma ein.", true);
-          if (await sicher("Allen Geld schenken?", plural(spieler.length, "Spieler bekommt ", "Spieler bekommen ") + zahl(n) + " $ dazu.", "Schenken")) tu(anAlle({ art: "geld_plus", wert: n }), "Alle bekommen " + zahl(n) + " $.");
+          if (await sicher("Allen Geld schenken?", plural(empfaenger.length, "Spieler bekommt ", "Spieler bekommen ") + zahl(n) + " $ dazu.", "Schenken")) tu(anAlle({ art: "geld_plus", wert: n }), "Alle bekommen " + zahl(n) + " $.");
         })]),
         el("div.reihe", "", {}, [text, knopf("Nachricht senden", async function () {
           var t = text.value.trim();
@@ -386,6 +406,7 @@
     function zeigeSpieler(uid, antworten) {
       var p = spieler.find(function (x) { return x.uid === uid; });
       if (!p) { offen = null; return zeigeListe(); }
+      var sperrbar = p.uid !== k.uid && (organisator || !p.rolle);
       var s = p.stand, felder = {}, briefe = post.filter(function (n) { return n.uid === uid; });
       var werte = el("div.felder", "", {}, FELDER.map(function (f) {
         var e = felder[f[0]] = el("input", "", { inputMode: "numeric", autocomplete: "off", value: zahl(s[f[0]]) });
@@ -453,13 +474,13 @@
           knopf("Ganzen Spielstand zurücksetzen", async function () {
             if (await sicher("Ganzen Spielstand zurücksetzen?", p.name + " fängt mit 3.000 $ und einem Pico Città von vorn an. Das lässt sich nicht rückgängig machen, sobald das Spiel es übernommen hat.", "Zurücksetzen")) aendere(p, [{ art: "neustart" }], "Spielstand zurückgesetzt.");
           }, ".rot")]),
-        p.uid === k.uid ? null : el("h3", p.gesperrt ? "Gesperrt" : "Sperren"), p.uid === k.uid ? null : el("p", p.gesperrt ? p.name + " kann mit diesem Konto nicht spielen, auch nicht online." : "Wer gesperrt ist, kann mit dem Konto nicht mehr spielen, auch nicht online. Das Spiel lädt dann einfach nicht fertig, einen Hinweis auf die Sperre gibt es nicht. Der Spielstand bleibt erhalten."),
-        p.uid === k.uid ? null : el("div.reihe", "", {}, [knopf(p.gesperrt ? "Spieler entsperren" : "Spieler sperren", async function () {
+        !sperrbar ? null : el("h3", p.gesperrt ? "Gesperrt" : "Sperren"), !sperrbar ? null : el("p", p.gesperrt ? p.name + " kann mit diesem Konto weder Games noch die Spiele benutzen, auch nicht online." : "Wer gesperrt ist, kann mit dem Konto weder Games noch ein Spiel benutzen, auch nicht online. Alles lädt dann einfach nicht fertig, einen Hinweis auf die Sperre gibt es nicht. Der Spielstand bleibt erhalten."),
+        !sperrbar ? null : el("div.reihe", "", {}, [knopf(p.gesperrt ? "Spieler entsperren" : "Spieler sperren", async function () {
           if (ohneSperren) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
           if (p.gesperrt) return tu(function () { return sperre(p, false); }, p.name + " kann wieder spielen.");
           if (await sicher(p.name + " sperren?", "Ein laufendes Spiel endet nach etwa einer halben Minute. Du kannst das jederzeit wieder aufheben.", "Sperren")) tu(function () { return sperre(p, true); }, p.name + " ist gesperrt.");
         }, p.gesperrt ? ".haupt" : ".rot")]),
-        p.uid === k.uid ? null : el("h3", "Konto löschen"), p.uid === k.uid ? null : el("div.reihe", "", {}, [
+        !organisator || p.uid === k.uid ? null : el("h3", "Konto löschen"), !organisator || p.uid === k.uid ? null : el("div.reihe", "", {}, [
           knopf("Konto löschen", async function () {
             if (ohneLoeschen) return melde("Dafür fehlen noch neue Regeln in Firebase. Geh zurück zur Liste und tippe auf „Regeln erneuern“.", true);
             if (await sicher("Konto von " + p.name + " löschen?", "Geld, Autos und Nachrichten sind sofort weg, auch der Fortschritt in den anderen Spielen, und das Konto wird abgemeldet. Das lässt sich nicht rückgängig machen.", "Konto löschen")) tu(function () { return loescheKonto(p); }, "Das Konto von " + p.name + " ist gelöscht.");
@@ -491,6 +512,7 @@
           if (da) await k.anfrage("/geloescht/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/gesperrt/" + k.uid).catch(function (e) { if (e.status === 403) da = false; });
           if (da) await k.anfrage("/fortschritt/" + k.uid + "/spiele?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
+          if (da) await k.anfrage("/admins?pageSize=1").catch(function (e) { if (e.status === 403) da = false; });
           if (da) start(); else melde("Noch nicht freigeschaltet. Neue Regeln brauchen manchmal eine Minute, versuch es dann noch mal.", true);
         })]), text]);
     }

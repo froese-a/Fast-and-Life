@@ -34,16 +34,18 @@ const OLD_TANK_PRICES := [800, 1800, 3500, 6000]
 const TUV_LIMIT := 7      ## mehr Leistungs- und Tempo-Stufen: nicht straßenzugelassen
 
 
-## Tuning ist doppelt so teuer wie früher (Grundpreise unten mal PRICE_SCALE)
-const PRICE_SCALE := 2.0
+## Wie teuer Tuning insgesamt ist (Grundpreise oben mal PRICE_SCALE)
+const PRICE_SCALE := 3.0
+## So teuer war es, als es noch den Tank gab: der wird zum alten Preis erstattet
+const OLD_TANK_SCALE := 2.0
 
 
 static func factor(id: String) -> float:
 	return clampf(CarData.get_model(id).price / 96000.0, 0.4, 6.0)
 
 
-static func price(id: String, base: int) -> int:
-	return int(round(base * PRICE_SCALE * factor(id) / 50.0) * 50)
+static func price(id: String, base: int, scale := PRICE_SCALE) -> int:
+	return int(round(base * scale * factor(id) / 50.0) * 50)
 
 
 ## Wie viel Schaden ein Aufprall anrichtet (1.0 = Serie, kleiner = robuster)
@@ -60,7 +62,7 @@ static func ram_factor(tune: Dictionary) -> float:
 static func remove_tank(id: String, tune: Dictionary) -> int:
 	var sum := 0
 	for i in clampi(int(tune.get("tank", 0)), 0, OLD_TANK_PRICES.size()):
-		sum += price(id, OLD_TANK_PRICES[i])
+		sum += price(id, OLD_TANK_PRICES[i], OLD_TANK_SCALE)
 	tune.erase("tank")
 	return sum
 

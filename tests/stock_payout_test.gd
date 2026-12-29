@@ -36,7 +36,7 @@ func _process(_d: float) -> bool:
 	frame += 1
 	if frame < 10:
 		return false
-	var tank: int = Tuning.price("pico", 800) + Tuning.price("pico", 1800)
+	var tank: int = 650 + 1450   # alter Kaufpreis der Stufen 1 und 2
 	var want := 1000 + 1505 + 440 + 90 + tank
 	var s: SaveGame = main.save
 	_check(s.money == want, "Gutschrift falsch: %d statt %d" % [s.money, want])
